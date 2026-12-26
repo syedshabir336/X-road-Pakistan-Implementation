@@ -150,11 +150,13 @@ services:
       BALOCHISTAN_CIVIL_BOOTSTRAP_USERS: ${BALOCHISTAN_CIVIL_BOOTSTRAP_USERS:-}
       BALOCHISTAN_CIVIL_AUTH_SECRET: ${BALOCHISTAN_CIVIL_AUTH_SECRET:-}
       BALOCHISTAN_CIVIL_ACCESS_TOKEN_TTL_SECONDS: ${BALOCHISTAN_CIVIL_ACCESS_TOKEN_TTL_SECONDS:-900}
+      BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT: ${BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT:-false}
+      BALOCHISTAN_CIVIL_XROAD_ALLOWED_CLIENTS: ${BALOCHISTAN_CIVIL_XROAD_ALLOWED_CLIENTS:-}
     ports:
       - "127.0.0.1:8600:8000"
     volumes:
       - balochistan-civil-data:/data
-    networks: [xroad-network]
+    networks: [ss5-civil-backend]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
       interval: 15s
@@ -245,7 +247,7 @@ services:
       - ss5-db-data:/var/lib/postgresql/16/main
       - ss5-conf-data:/etc/xroad
       - ss5-archive-data:/var/lib/xroad
-    networks: [xroad-network]
+    networks: [xroad-network, ss5-civil-backend]
     depends_on:
       cs:
         condition: service_started
@@ -304,3 +306,7 @@ networks:
   xroad-network:
     name: pakgov-xroad-network
     driver: bridge
+  ss5-civil-backend:
+    name: pakgov-ss5-civil-backend
+    driver: bridge
+    internal: true
