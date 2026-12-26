@@ -9,11 +9,11 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from .balochistan_civil_models import (
-    BalochistanCivilBase, CivilRegistration, CivilRegistrationAudit,
+    BalochistanCivilBase, CivilRegistration, CivilRegistrationAudit, LocalGovernmentOffice,
 )
 from .balochistan_civil_schemas import (
     CivilRegistrationAuditOut, CivilRegistrationCreate, CivilRegistrationOut,
-    CivilWorkflowAction,
+    CivilWorkflowAction, LocalGovernmentOfficeOut,
 )
 from .balochistan_civil_xroad_openapi import BALOCHISTAN_CIVIL_XROAD_OPENAPI
 
@@ -44,6 +44,15 @@ def get_db():
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     BalochistanCivilBase.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        if db.query(LocalGovernmentOffice).count() == 0:
+            db.add_all([
+                LocalGovernmentOffice(office_code="LG-DEMO-QTA", office_name="Quetta Municipal Corporation (Demo)", office_type="MUNICIPAL_CORPORATION", district_code="BA-SYN-QTA", district_name="Quetta (Demo)", tehsil_or_town="Quetta (Demo)", is_demo=True, data_classification="SYNTHETIC"),
+                LocalGovernmentOffice(office_code="LG-DEMO-GWD", office_name="Gwadar Municipal Committee (Demo)", office_type="MUNICIPAL_COMMITTEE", district_code="BA-SYN-GWD", district_name="Gwadar (Demo)", tehsil_or_town="Gwadar (Demo)", is_demo=True, data_classification="SYNTHETIC"),
+                LocalGovernmentOffice(office_code="LG-DEMO-TB", office_name="Turbat Town Committee (Demo)", office_type="TOWN_COMMITTEE", district_code="BA-SYN-TBT", district_name="Kech (Demo)", tehsil_or_town="Turbat (Demo)", is_demo=True, data_classification="SYNTHETIC"),
+                LocalGovernmentOffice(office_code="LG-DEMO-QTA-DC", office_name="Quetta District Council (Demo)", office_type="DISTRICT_COUNCIL", district_code="BA-SYN-QTA", district_name="Quetta (Demo)", tehsil_or_town="Rural Quetta (Demo)", is_demo=True, data_classification="SYNTHETIC"),
+            ])
+            db.commit()
     yield
 
 
@@ -77,6 +86,24 @@ def readiness(db: Session = Depends(get_db)):
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Civil registration database is not ready") from exc
     return {"status": "ready", "database": "reachable", "data_classification": "SYNTHETIC"}
+
+
+@app.get(
+    "/api/v1/balochistan/local-government-offices",
+    response_model=list[LocalGovernmentOfficeOut],
+    tags=["local-government"],
+)
+def list_local_government_offices(
+    office_type: str | None = Query(default=None, pattern="^(MUNICIPAL_CORPORATION|MUNICIPAL_COMMITTEE|TOWN_COMMITTEE|DISTRICT_COUNCIL)$"),
+    district_code: str | None = None,
+    db: Session = Depends(get_db),
+):
+    stmt = select(LocalGovernmentOffice).order_by(LocalGovernmentOffice.district_name, LocalGovernmentOffice.office_name)
+    if office_type:
+        stmt = stmt.where(LocalGovernmentOffice.office_type == office_type)
+    if district_code:
+        stmt = stmt.where(LocalGovernmentOffice.district_code == district_code)
+    return list(db.scalars(stmt).all())
 
 
 @app.post(
