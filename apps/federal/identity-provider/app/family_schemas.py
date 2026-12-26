@@ -20,6 +20,7 @@ class FamilyRelationshipRequestOut(BaseModel):
     related_citizen_id: str
     relationship_type: str
     status: str
+    related_party_status: str
     note: str
     decision_reason: str | None
     created_at: datetime
