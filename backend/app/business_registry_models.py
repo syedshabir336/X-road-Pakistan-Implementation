@@ -69,3 +69,18 @@ class BusinessOwnershipChange(BusinessRegistryBase):
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
     decided_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
     business:Mapped[Business]=relationship()
+
+
+class BusinessRegistryRegistrarCredential(BusinessRegistryBase):
+    __tablename__="business_registry_registrar_credentials"
+    __table_args__=(Index("ix_business_registry_registrar_credentials_registrar_id","registrar_id"),)
+    credential_id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    registrar_id:Mapped[str]=mapped_column(String(120),nullable=False)
+    authority:Mapped[str]=mapped_column(String(32),nullable=False)
+    province:Mapped[str|None]=mapped_column(String(32),nullable=True)
+    roles:Mapped[list]=mapped_column(JSON,nullable=False)
+    key_hash:Mapped[str]=mapped_column(String(64),unique=True,nullable=False)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+    expires_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+    revoked_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+    created_by:Mapped[str]=mapped_column(String(120),nullable=False)
