@@ -150,3 +150,16 @@ Authenticated citizens can view a bounded, multi-generation graph of their appro
 - The endpoint returns only synthetic records and explicitly identifies its source as `APPROVED_SYNTHETIC_RELATIONSHIPS`; it does not query or claim access to NADRA records.
 
 The graph is a consent-approved relationship network, not a legal genealogy engine. Relationship correction/dispute workflows, verified deceased/historical records, authoritative NADRA integration, and production identity/security controls remain out of scope and must not be inferred from this read-only view.
+
+
+## Family corrections and historical annotations
+
+- Citizens involved in an approved synthetic family link can submit a proposed relationship-type correction.
+- The other citizen must explicitly accept the proposed correction before centre staff can approve it.
+- Centre supervisors and NADRA demo administrators can review pending corrections within the existing centre-scoping rules; approved corrections update the synthetic relationship edge and retain a dedicated audit history.
+- The staff portal includes a Family corrections queue with decision and audit actions.
+- NADRA demo administrators can record synthetic deceased-member annotations, historical notes, and status clarifications against synthetic citizen records. These are separate historical annotations; they do not mutate the citizen's identity status or assert legal proof of death.
+- The family tree includes those annotations on the relevant synthetic person cards.
+- New SQLAlchemy tables are created through the application's existing metadata initialization. Deployments using externally managed schemas should apply the equivalent schema migration before deploying the application code.
+
+All these capabilities are demonstration workflows only. They do not amend, verify, or retrieve official NADRA records.
