@@ -168,6 +168,8 @@ def test_family_relationship_requires_supervisor_review_and_centre_scope(monkeyp
         )
         assert consent.status_code == 200
         assert consent.json()["related_party_status"] == "ACCEPTED"
+        requester_notices_after_consent = client.get("/api/v1/citizens/me/notifications", headers=citizen_headers).json()
+        assert "FAMILY_RELATIONSHIP_CONSENT_RECEIVED" in {item["event_type"] for item in requester_notices_after_consent}
 
         approved = client.post(f"/api/v1/centres/family-relationship-requests/{request_id}/decision",
             headers=supervisor_headers, json={"decision": "APPROVE", "reason": "Synthetic documents reviewed"})
@@ -182,3 +184,5 @@ def test_family_relationship_requires_supervisor_review_and_centre_scope(monkeyp
         notices = client.get("/api/v1/citizens/me/notifications", headers=citizen_headers).json()
         assert "FAMILY_RELATIONSHIP_SUBMITTED" in {item["event_type"] for item in notices}
         assert "FAMILY_RELATIONSHIP_APPROVED" in {item["event_type"] for item in notices}
+        target_notices_after_review = client.get("/api/v1/citizens/me/notifications", headers=target_headers).json()
+        assert "FAMILY_RELATIONSHIP_APPROVED" in {item["event_type"] for item in target_notices_after_review}
