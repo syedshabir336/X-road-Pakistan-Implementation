@@ -33,7 +33,7 @@ Endpoints:
 - POST /api/v1/business-registry/businesses/{business_id}/workflow (registrar-only)
 - GET /api/v1/business-registry/businesses/{business_id}
 - GET /api/v1/business-registry/verify/{registration_number}
-- GET /api/v1/business-registry/search?q=...
+- GET /api/v1/business-registry/search?q=...\n- POST /api/v1/business-registry/businesses/{business_id}/filings (active businesses only)\n- GET /api/v1/business-registry/businesses/{business_id}/filings (registrar-only)\n- POST /api/v1/business-registry/filings/{filing_id}/decision (registrar-only)
 
 Set BUSINESS_REGISTRY_DATABASE_URL to a dedicated PostgreSQL URL. The isolated prototype defaults to SQLite. Apply its independent migration chain from backend with: alembic -c business_registry_alembic.ini upgrade head. Compose starts the service on localhost port 8700 and applies this migration before Uvicorn. Set BUSINESS_REGISTRY_ADMIN_KEY to a long random secret before enabling registrar workflow; without it the workflow fails closed with HTTP 503. This shared-key gate is a temporary development scaffold, not production authentication. Replace it with individual authority-scoped registrar accounts, MFA, audit sessions and X-Road Security Server-enforced consumer identity before deployment.
 
@@ -56,3 +56,9 @@ Synthetic records and identity references only. Do not enter real CNICs, persona
 - Annual returns, statutory event filings, charges, branches, foreign-company particulars and dissolution.
 - Dedicated X-Road service publication and Security Server ACLs. Never trust a caller-supplied X-Road header as identity proof.
 - Provincial registrar adapters for all provinces and territories.
+
+## Statutory filing workflow (synthetic)
+
+The next increment records filing metadata independently from incorporation status. Supported filing categories are annual returns, director changes, registered-office changes, share allotments, charge registrations, beneficial-ownership updates, accounts filings and dissolution notices. Applicants may submit metadata only for an active registration. Registrar decisions are limited to ACCEPTED or REJECTED, are single-use, and record a decision timestamp and corresponding business-registry audit event. Filing listings and decisions require the configured registrar key.
+
+The filing payload is structured metadata, not a document-upload facility or a legal filing gateway. Do not submit real personal, financial, commercially confidential or identity data. Reporting obligations, statutory deadlines, validation rules and document evidence must be configured separately for each competent federal or provincial authority before any real-world use.
