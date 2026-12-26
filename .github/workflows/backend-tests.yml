@@ -15,6 +15,7 @@ on:
       - "compose.yaml"
       - "compose.dev.yaml"
       - ".env.example"
+      - "scripts/**"
       - ".github/workflows/backend-tests.yml"
 
 jobs:
