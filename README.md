@@ -124,6 +124,12 @@ Search supports `name`, `district`, `province`, and `limit`. Do not add real CNI
 
 See [`docs/xroad-bootstrap.md`](docs/xroad-bootstrap.md) for the member identifiers, SS1 OpenAPI import URL, SS2 client-proxy URL, and manual registration/access-right sequence. The federal consumer container listens on `http://localhost:8100`; it must be configured with the real local SS2 client-proxy URL only after the X-Road trust domain and provider access right are active.
 
+## Legal Texts
+
+- [UK General Data Protection Regulation (UK GDPR)](docs/legal/uk-gdpr.md) — project legal-reference note and official consolidated legislation link.
+
+The UK GDPR is included as a comparative reference; its applicability to this Pakistan-focused proof of concept must be assessed separately. The repository links to the official legislation rather than reproducing an incomplete statutory copy.
+
 ## Data and security boundaries
 
 - Seed data is generated from fictional names and locations; no external data source is used.
