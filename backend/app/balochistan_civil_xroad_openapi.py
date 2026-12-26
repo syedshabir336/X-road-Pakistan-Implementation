@@ -15,7 +15,16 @@ BALOCHISTAN_CIVIL_XROAD_OPENAPI = {
             "post": {
                 "operationId": "submitBalochistanCivilRegistration",
                 "summary": "Submit a synthetic birth, death or marriage registration",
-                "responses": {"201": {"description": "Synthetic application accepted"}},
+                "requestBody": {
+                    "required": True,
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CivilRegistrationCreate"}}},
+                },
+                "responses": {
+                    "201": {
+                        "description": "Synthetic application accepted",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CivilRegistration"}}},
+                    }
+                },
             },
             "get": {
                 "operationId": "listBalochistanCivilRegistrations",
@@ -25,7 +34,12 @@ BALOCHISTAN_CIVIL_XROAD_OPENAPI = {
                     {"name": "status", "in": "query", "required": False, "schema": {"type": "string"}},
                     {"name": "local_government_code", "in": "query", "required": False, "schema": {"type": "string"}},
                 ],
-                "responses": {"200": {"description": "Synthetic applications"}},
+                "responses": {
+                    "200": {
+                        "description": "Synthetic applications",
+                        "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/CivilRegistration"}}}},
+                    }
+                },
             },
         },
         "/api/v1/balochistan/civil-registrations/{registration_id}": {
@@ -33,7 +47,13 @@ BALOCHISTAN_CIVIL_XROAD_OPENAPI = {
                 "operationId": "getBalochistanCivilRegistration",
                 "summary": "Retrieve a synthetic registration",
                 "parameters": [{"name": "registration_id", "in": "path", "required": True, "schema": {"type": "string"}}],
-                "responses": {"200": {"description": "Registration details"}, "404": {"description": "Not found"}},
+                "responses": {
+                    "200": {
+                        "description": "Registration details",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CivilRegistration"}}},
+                    },
+                    "404": {"description": "Not found"},
+                },
             },
         },
         "/api/v1/balochistan/civil-registrations/{registration_id}/workflow": {
@@ -41,7 +61,17 @@ BALOCHISTAN_CIVIL_XROAD_OPENAPI = {
                 "operationId": "progressBalochistanCivilRegistration",
                 "summary": "Advance a synthetic registration workflow",
                 "parameters": [{"name": "registration_id", "in": "path", "required": True, "schema": {"type": "string"}}],
-                "responses": {"200": {"description": "Updated registration"}, "409": {"description": "Invalid workflow transition"}},
+                "requestBody": {
+                    "required": True,
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CivilWorkflowAction"}}},
+                },
+                "responses": {
+                    "200": {
+                        "description": "Updated registration",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CivilRegistration"}}},
+                    },
+                    "409": {"description": "Invalid workflow transition"},
+                },
             },
         },
         "/api/v1/balochistan/civil-registrations/{registration_id}/history": {
@@ -53,4 +83,49 @@ BALOCHISTAN_CIVIL_XROAD_OPENAPI = {
             },
         },
     },
+    "components": {
+        "schemas": {
+            "CivilRegistrationCreate": {
+                "type": "object",
+                "required": ["event_type", "local_government_code", "local_government_name", "district_code", "district_name", "tehsil_or_town", "event_date", "event_place", "subject_name", "applicant_name", "applicant_relationship"],
+                "properties": {
+                    "event_type": {"type": "string", "enum": ["BIRTH", "DEATH", "MARRIAGE"]},
+                    "local_government_code": {"type": "string"},
+                    "local_government_name": {"type": "string"},
+                    "district_code": {"type": "string"},
+                    "district_name": {"type": "string"},
+                    "tehsil_or_town": {"type": "string"},
+                    "event_date": {"type": "string", "format": "date"},
+                    "event_place": {"type": "string"},
+                    "subject_name": {"type": "string"},
+                    "father_or_groom_name": {"type": "string", "nullable": True},
+                    "mother_or_bride_name": {"type": "string", "nullable": True},
+                    "other_party_name": {"type": "string", "nullable": True},
+                    "applicant_name": {"type": "string"},
+                    "applicant_relationship": {"type": "string"},
+                    "supporting_reference": {"type": "string", "nullable": True}
+                }
+            },
+            "CivilWorkflowAction": {
+                "type": "object",
+                "required": ["action", "actor"],
+                "properties": {
+                    "action": {"type": "string", "enum": ["START_REVIEW", "APPROVE", "REJECT", "ISSUE_CERTIFICATE"]},
+                    "actor": {"type": "string"},
+                    "note": {"type": "string", "nullable": True}
+                }
+            },
+            "CivilRegistration": {
+                "type": "object",
+                "properties": {
+                    "registration_id": {"type": "string"},
+                    "registration_number": {"type": "string"},
+                    "event_type": {"type": "string", "enum": ["BIRTH", "DEATH", "MARRIAGE"]},
+                    "status": {"type": "string"},
+                    "certificate_number": {"type": "string", "nullable": True},
+                    "data_classification": {"type": "string", "enum": ["SYNTHETIC"]}
+                }
+            }
+        }
+    }
 }
