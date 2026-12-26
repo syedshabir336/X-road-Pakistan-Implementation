@@ -5,11 +5,13 @@ on:
     paths:
       - "backend/app/business_registry_*.py"
       - "backend/business_registry_migrations/**"
+      - "backend/business_registry_migrations/**"
       - "backend/tests/test_business_registry_api.py"
       - ".github/workflows/business-registry-tests.yml"
   pull_request:
     paths:
       - "backend/app/business_registry_*.py"
+      - "backend/business_registry_migrations/**"
       - "backend/tests/test_business_registry_api.py"
       - ".github/workflows/business-registry-tests.yml"
 
