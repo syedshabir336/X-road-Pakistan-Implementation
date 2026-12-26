@@ -1,0 +1,206 @@
+from datetime import datetime, timezone
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from .centre_security import require_centre_staff, require_role
+from .citizen_notifications import notify
+from .citizen_security import require_citizen
+from .database import get_db
+from .family_schemas import FamilyRelationshipCreate, FamilyRelationshipDecision
+from .models import (
+    Citizen, EnrolmentApplication, FamilyRelationship,
+    FamilyRelationshipAuditEvent, FamilyRelationshipRequest,
+)
+
+router = APIRouter(tags=["family-relationships"])
+
+
+def _staff_can_review(db: Session, staff: dict, requester_id: str, related_id: str) -> bool:
+    if "NADRA_ADMIN" in staff["roles"]:
+        return True
+    rows = db.scalars(select(EnrolmentApplication).where(
+        EnrolmentApplication.centre_id == staff["centre_id"],
+        EnrolmentApplication.citizen_id.in_([requester_id, related_id]),
+    )).all()
+    return {row.citizen_id for row in rows} == {requester_id, related_id}
+
+
+def _request_out(row: FamilyRelationshipRequest) -> dict:
+    return {
+        "request_id": row.request_id,
+        "requester_citizen_id": row.requester_citizen_id,
+        "related_citizen_id": row.related_citizen_id,
+        "relationship_type": row.relationship_type,
+        "status": row.status,
+        "note": row.note,
+        "decision_reason": row.decision_reason,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+    }
+
+
+@router.post("/api/v1/citizens/me/family-relationship-requests", status_code=201)
+def submit_relationship_request(
+    payload: FamilyRelationshipCreate,
+    citizen_id: str = Depends(require_citizen),
+    db: Session = Depends(get_db),
+):
+    if payload.related_citizen_id == citizen_id:
+        raise HTTPException(status_code=422, detail="A citizen cannot create a relationship with themselves")
+    target = db.get(Citizen, payload.related_citizen_id)
+    requester = db.get(Citizen, citizen_id)
+    if not target or not requester:
+        raise HTTPException(status_code=404, detail="Synthetic citizen record not found")
+    if target.data_classification != "SYNTHETIC" or requester.data_classification != "SYNTHETIC":
+        raise HTTPException(status_code=403, detail="Only synthetic demonstration records are supported")
+    existing_link = db.scalar(select(FamilyRelationship).where(or_(
+        (FamilyRelationship.requester_citizen_id == citizen_id) & (FamilyRelationship.related_citizen_id == target.citizen_id),
+        (FamilyRelationship.requester_citizen_id == target.citizen_id) & (FamilyRelationship.related_citizen_id == citizen_id),
+    )))
+    if existing_link:
+        raise HTTPException(status_code=409, detail="A relationship between these synthetic records already exists")
+    pending = db.scalar(select(FamilyRelationshipRequest).where(
+        FamilyRelationshipRequest.requester_citizen_id == citizen_id,
+        FamilyRelationshipRequest.related_citizen_id == target.citizen_id,
+        FamilyRelationshipRequest.status == "PENDING",
+    ))
+    if pending:
+        raise HTTPException(status_code=409, detail="A matching relationship request is already pending")
+
+    row = FamilyRelationshipRequest(
+        request_id=str(uuid.uuid4()),
+        requester_citizen_id=citizen_id,
+        related_citizen_id=target.citizen_id,
+        relationship_type=payload.relationship_type,
+        status="PENDING",
+        note=payload.note.strip(),
+    )
+    db.add(row)
+    db.flush()
+    db.add(FamilyRelationshipAuditEvent(
+        request_id=row.request_id, event_type="SUBMITTED",
+        actor_id=citizen_id, details="Citizen submitted a synthetic family relationship request",
+    ))
+    notify(db, citizen_id, "FAMILY_RELATIONSHIP_SUBMITTED")
+    db.commit()
+    db.refresh(row)
+    return _request_out(row)
+
+
+@router.get("/api/v1/citizens/me/family-relationship-requests")
+def list_my_relationship_requests(
+    citizen_id: str = Depends(require_citizen),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(select(FamilyRelationshipRequest).where(
+        FamilyRelationshipRequest.requester_citizen_id == citizen_id,
+    ).order_by(FamilyRelationshipRequest.created_at.desc()).limit(100)).all()
+    return [_request_out(row) for row in rows]
+
+
+@router.get("/api/v1/citizens/me/family-relationships")
+def list_my_relationships(
+    citizen_id: str = Depends(require_citizen),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(select(FamilyRelationship).where(or_(
+        FamilyRelationship.requester_citizen_id == citizen_id,
+        FamilyRelationship.related_citizen_id == citizen_id,
+    )).order_by(FamilyRelationship.created_at.desc())).all()
+    return [{
+        "relationship_id": row.relationship_id,
+        "related_citizen_id": row.related_citizen_id if row.requester_citizen_id == citizen_id else row.requester_citizen_id,
+        "relationship_type": row.relationship_type if row.requester_citizen_id == citizen_id else "RELATED_TO_REQUESTER",
+        "created_at": row.created_at,
+    } for row in rows]
+
+
+@router.get("/api/v1/centres/family-relationship-requests")
+def list_centre_relationship_requests(
+    status: str = Query(default="PENDING", pattern="^(PENDING|APPROVED|REJECTED)$"),
+    limit: int = Query(default=50, ge=1, le=100),
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    rows = db.scalars(select(FamilyRelationshipRequest).where(
+        FamilyRelationshipRequest.status == status,
+    ).order_by(FamilyRelationshipRequest.created_at.asc()).limit(limit)).all()
+    return [_request_out(row) for row in rows if _staff_can_review(
+        db, staff, row.requester_citizen_id, row.related_citizen_id,
+    )]
+
+
+@router.post("/api/v1/centres/family-relationship-requests/{request_id}/decision")
+def decide_relationship_request(
+    request_id: str,
+    payload: FamilyRelationshipDecision,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    row = db.get(FamilyRelationshipRequest, request_id)
+    if not row or not _staff_can_review(db, staff, row.requester_citizen_id, row.related_citizen_id):
+        raise HTTPException(status_code=404, detail="Family relationship request not found")
+    if row.status != "PENDING":
+        raise HTTPException(status_code=409, detail="Only pending family relationship requests can be decided")
+
+    now = datetime.now(timezone.utc)
+    row.reviewed_by = staff["staff_id"]
+    row.decision_reason = payload.reason.strip()
+    row.updated_at = now
+    if payload.decision == "APPROVE":
+        duplicate = db.scalar(select(FamilyRelationship).where(or_(
+            (FamilyRelationship.requester_citizen_id == row.requester_citizen_id) & (FamilyRelationship.related_citizen_id == row.related_citizen_id),
+            (FamilyRelationship.requester_citizen_id == row.related_citizen_id) & (FamilyRelationship.related_citizen_id == row.requester_citizen_id),
+        )))
+        if duplicate:
+            raise HTTPException(status_code=409, detail="A relationship between these records already exists")
+        row.status = "APPROVED"
+        db.add(FamilyRelationship(
+            relationship_id=str(uuid.uuid4()),
+            requester_citizen_id=row.requester_citizen_id,
+            related_citizen_id=row.related_citizen_id,
+            relationship_type=row.relationship_type,
+            approved_request_id=row.request_id,
+        ))
+        event_type = "APPROVED"
+        notice_type = "FAMILY_RELATIONSHIP_APPROVED"
+    else:
+        row.status = "REJECTED"
+        event_type = "REJECTED"
+        notice_type = "FAMILY_RELATIONSHIP_REJECTED"
+
+    db.add(FamilyRelationshipAuditEvent(
+        request_id=row.request_id, event_type=event_type,
+        actor_id=staff["staff_id"], details=payload.reason.strip(),
+    ))
+    notify(db, row.requester_citizen_id, notice_type)
+    db.commit()
+    db.refresh(row)
+    return _request_out(row)
+
+
+@router.get("/api/v1/centres/family-relationship-requests/{request_id}/audit")
+def relationship_request_audit(
+    request_id: str,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    row = db.get(FamilyRelationshipRequest, request_id)
+    if not row or not _staff_can_review(db, staff, row.requester_citizen_id, row.related_citizen_id):
+        raise HTTPException(status_code=404, detail="Family relationship request not found")
+    events = db.scalars(select(FamilyRelationshipAuditEvent).where(
+        FamilyRelationshipAuditEvent.request_id == request_id,
+    ).order_by(FamilyRelationshipAuditEvent.event_id)).all()
+    return [{
+        "event_id": event.event_id,
+        "event_type": event.event_type,
+        "actor_id": event.actor_id,
+        "details": event.details,
+        "occurred_at": event.occurred_at,
+    } for event in events]
