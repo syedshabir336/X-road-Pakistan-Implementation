@@ -27,90 +27,157 @@ def birth_payload(**overrides):
 
 def configured_users():
     return {
-        "provincial-admin": {"subject": "provincial-admin", "role": "PROVINCIAL_ADMIN", **hash_password("provincial-demo-password")},
-        "registrar-quetta": {"subject": "registrar-quetta", "role": "REGISTRAR", "office_code": "LG-DEMO-QTA", **hash_password("registrar-demo-password")},
-        "auditor-quetta": {"subject": "auditor-quetta", "role": "AUDITOR", "office_code": "LG-DEMO-QTA", **hash_password("auditor-demo-password")},
-        "district-admin-gwadar": {"subject": "district-admin-other", "role": "DISTRICT_ADMIN", "district_code": "BA-SYN-GWD", **hash_password("district-demo-password")},
+        "provincial-admin": {"subject": "provincial-admin", "roles": ["PROVINCIAL_ADMIN", "SYSTEM_ADMINISTRATOR"], **hash_password("provincial-demo-password")},
+        "registrar-quetta": {"subject": "registrar-quetta", "roles": ["REGISTRAR"], "office_code": "LG-DEMO-QTA", **hash_password("registrar-demo-password")},
+        "auditor-quetta": {"subject": "auditor-quetta", "roles": ["AUDITOR"], "office_code": "LG-DEMO-QTA", **hash_password("auditor-demo-password")},
+        "district-admin-gwadar": {"subject": "district-admin-other", "roles": ["DISTRICT_ADMIN"], "district_code": "BA-SYN-GWD", **hash_password("district-demo-password")},
     }
 
 
 def login(client, username, password):
     response = client.post("/auth/token", json={"username": username, "password": password})
-    assert response.status_code == 200
+    assert response.status_code == 200, response.text
     assert response.json()["token_type"] == "bearer"
     return response.json()["access_token"]
 
 
 def setup_auth(monkeypatch):
     monkeypatch.setenv("BALOCHISTAN_CIVIL_AUTH_SECRET", "test-only-secret-at-least-32-bytes-long")
-    monkeypatch.setenv("BALOCHISTAN_CIVIL_DEMO_USERS", json.dumps(configured_users()))
+    monkeypatch.setenv("BALOCHISTAN_CIVIL_BOOTSTRAP_USERS", json.dumps(configured_users()))
 
 
-def test_civil_registration_api_contract_and_workflow(monkeypatch):
+def test_client(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     monkeypatch.setattr(civil, "engine", engine)
     monkeypatch.setattr(civil, "SessionLocal", sessionmaker(bind=engine, autoflush=False, autocommit=False))
     setup_auth(monkeypatch)
+    BalochistanCivilBase.metadata.create_all(bind=engine)
+    client = TestClient(civil.app)
+    client.__enter__()
+    return client, engine
+
+
+def close_client(client, engine):
+    client.__exit__(None, None, None)
+    engine.dispose()
+
+
+def test_civil_registration_api_contract_and_workflow(monkeypatch):
+    client, engine = test_client(monkeypatch)
     try:
-        BalochistanCivilBase.metadata.create_all(bind=engine)
-        with TestClient(civil.app) as client:
-            registrar = login(client, "registrar-quetta", "registrar-demo-password")
-            provincial = login(client, "provincial-admin", "provincial-demo-password")
-            auditor = login(client, "auditor-quetta", "auditor-demo-password")
-            other_district = login(client, "district-admin-gwadar", "district-demo-password")
+        registrar = login(client, "registrar-quetta", "registrar-demo-password")
+        provincial = login(client, "provincial-admin", "provincial-demo-password")
+        auditor = login(client, "auditor-quetta", "auditor-demo-password")
+        other_district = login(client, "district-admin-gwadar", "district-demo-password")
 
-            offices = client.get("/api/v1/balochistan/local-government-offices")
-            assert offices.status_code == 200 and offices.json()
-            assert all(x["data_classification"] == "SYNTHETIC" for x in offices.json())
-            assert client.post("/api/v1/balochistan/civil-registrations", json=birth_payload()).status_code == 401
-            assert client.post("/api/v1/balochistan/civil-registrations", headers=auth("not-a-token"), json=birth_payload()).status_code == 401
-            assert client.post("/api/v1/balochistan/civil-registrations", headers=auth(auditor), json=birth_payload()).status_code == 403
-            assert client.post("/api/v1/balochistan/civil-registrations", headers=auth(other_district), json=birth_payload()).status_code == 403
-            assert client.post("/api/v1/balochistan/civil-registrations", headers=auth(registrar), json=birth_payload(local_government_code="UNKNOWN")).status_code == 422
+        offices = client.get("/api/v1/balochistan/local-government-offices")
+        assert offices.status_code == 200 and offices.json()
+        assert all(x["data_classification"] == "SYNTHETIC" for x in offices.json())
+        assert client.post("/api/v1/balochistan/civil-registrations", json=birth_payload()).status_code == 401
+        assert client.post("/api/v1/balochistan/civil-registrations", headers=auth("not-a-token"), json=birth_payload()).status_code == 401
+        assert client.post("/api/v1/balochistan/civil-registrations", headers=auth(auditor), json=birth_payload()).status_code == 403
+        assert client.post("/api/v1/balochistan/civil-registrations", headers=auth(other_district), json=birth_payload()).status_code == 403
+        assert client.post("/api/v1/balochistan/civil-registrations", headers=auth(registrar), json=birth_payload(local_government_code="UNKNOWN")).status_code == 422
 
-            created = client.post("/api/v1/balochistan/civil-registrations", headers=auth(registrar), json=birth_payload())
-            assert created.status_code == 201
-            record = created.json()
-            assert record["status"] == "SUBMITTED" and record["data_classification"] == "SYNTHETIC"
-            record_id = record["registration_id"]
+        created = client.post("/api/v1/balochistan/civil-registrations", headers=auth(registrar), json=birth_payload())
+        assert created.status_code == 201
+        record = created.json()
+        assert record["status"] == "SUBMITTED" and record["data_classification"] == "SYNTHETIC"
+        record_id = record["registration_id"]
 
-            started = client.post(f"/api/v1/balochistan/civil-registrations/{record_id}/workflow",
-                headers=auth(registrar), json={"action": "START_REVIEW", "actor": "forged-actor"})
-            assert started.status_code == 200 and started.json()["status"] == "UNDER_REVIEW"
-            approved = client.post(f"/api/v1/balochistan/civil-registrations/{record_id}/workflow",
-                headers=auth(provincial), json={"action": "APPROVE"})
-            assert approved.status_code == 200 and approved.json()["status"] == "APPROVED"
-            issued = client.post(f"/api/v1/balochistan/civil-registrations/{record_id}/workflow",
-                headers=auth(provincial), json={"action": "ISSUE_CERTIFICATE"})
-            assert issued.status_code == 200 and issued.json()["status"] == "CERTIFICATE_ISSUED"
-            assert issued.json()["certificate_number"].startswith("BA-DEMO-BRC-")
+        started = client.post(f"/api/v1/balochistan/civil-registrations/{record_id}/workflow",
+            headers=auth(registrar), json={"action": "START_REVIEW", "actor": "forged-actor"})
+        assert started.status_code == 200 and started.json()["status"] == "UNDER_REVIEW"
+        approved = client.post(f"/api/v1/balochistan/civil-registrations/{record_id}/workflow",
+            headers=auth(provincial), json={"action": "APPROVE"})
+        assert approved.status_code == 200 and approved.json()["status"] == "APPROVED"
+        issued = client.post(f"/api/v1/balochistan/civil-registrations/{record_id}/workflow",
+            headers=auth(provincial), json={"action": "ISSUE_CERTIFICATE"})
+        assert issued.status_code == 200 and issued.json()["status"] == "CERTIFICATE_ISSUED"
+        assert issued.json()["certificate_number"].startswith("BA-DEMO-BRC-")
 
-            history = client.get(f"/api/v1/balochistan/civil-registrations/{record_id}/history", headers=auth(provincial))
-            assert history.status_code == 200
-            assert [x["new_status"] for x in history.json()] == ["SUBMITTED", "UNDER_REVIEW", "APPROVED", "CERTIFICATE_ISSUED"]
-            assert history.json()[1]["actor"] == "registrar-quetta"
-            assert history.json()[1]["actor"] != "forged-actor"
-            invalid = client.post(f"/api/v1/balochistan/civil-registrations/{record_id}/workflow",
-                headers=auth(provincial), json={"action": "ISSUE_CERTIFICATE"})
-            assert invalid.status_code == 409
+        history = client.get(f"/api/v1/balochistan/civil-registrations/{record_id}/history", headers=auth(provincial))
+        assert history.status_code == 200
+        assert [x["new_status"] for x in history.json()] == ["SUBMITTED", "UNDER_REVIEW", "APPROVED", "CERTIFICATE_ISSUED"]
+        assert history.json()[1]["actor"] == "registrar-quetta"
+        assert history.json()[1]["actor"] != "forged-actor"
+        invalid = client.post(f"/api/v1/balochistan/civil-registrations/{record_id}/workflow",
+            headers=auth(provincial), json={"action": "ISSUE_CERTIFICATE"})
+        assert invalid.status_code == 409
     finally:
-        engine.dispose()
+        close_client(client, engine)
+
+
+def test_database_backed_roles_and_immediate_account_deactivation(monkeypatch):
+    client, engine = test_client(monkeypatch)
+    try:
+        admin = login(client, "provincial-admin", "provincial-demo-password")
+        token = login(client, "registrar-quetta", "registrar-demo-password")
+        whoami = client.get("/api/v1/admin/me", headers=auth(token))
+        assert whoami.status_code == 200 and whoami.json()["roles"] == ["REGISTRAR"]
+
+        users = client.get("/api/v1/admin/users", headers=auth(admin))
+        assert users.status_code == 200 and len(users.json()) == 4
+        registrar = next(item for item in users.json() if item["username"] == "registrar-quetta")
+        updated = client.put(f"/api/v1/admin/users/{registrar['user_id']}/roles",
+            headers=auth(admin), json={"roles": ["REGISTRAR", "AUDITOR"]})
+        assert updated.status_code == 200 and set(updated.json()["roles"]) == {"REGISTRAR", "AUDITOR"}
+        # Roles are read from the database on each request, not trusted from stale token claims.
+        assert set(client.get("/api/v1/admin/me", headers=auth(token)).json()["roles"]) == {"REGISTRAR", "AUDITOR"}
+
+        disabled = client.patch(f"/api/v1/admin/users/{registrar['user_id']}/status",
+            headers=auth(admin), json={"is_active": False})
+        assert disabled.status_code == 200 and disabled.json()["is_active"] is False
+        assert client.get("/api/v1/admin/me", headers=auth(token)).status_code == 401
+        assert client.post("/api/v1/admin/users", headers=auth(token), json={}).status_code == 401
+    finally:
+        close_client(client, engine)
+
+
+def test_role_scoped_api_key_is_one_time_and_revocable(monkeypatch):
+    client, engine = test_client(monkeypatch)
+    try:
+        admin = login(client, "provincial-admin", "provincial-demo-password")
+        created = client.post("/api/v1/admin/api-keys", headers=auth(admin),
+            json={"name": "registration automation", "roles": ["REGISTRATION_OFFICER"]})
+        assert created.status_code == 201
+        key_data = created.json()
+        key_header = {"Authorization": f"X-Road-ApiKey token={key_data['key']}"}
+        assert client.get("/api/v1/admin/me", headers=key_header).status_code == 200
+        assert client.get("/api/v1/admin/users", headers=key_header).status_code == 403
+        listed = client.get("/api/v1/admin/api-keys", headers=auth(admin))
+        assert listed.status_code == 200
+        assert listed.json()[0]["api_key_id"] == key_data["api_key_id"]
+        assert "key" not in listed.json()[0]
+        revoked = client.delete(f"/api/v1/admin/api-keys/{key_data['api_key_id']}", headers=auth(admin))
+        assert revoked.status_code == 200
+        assert client.get("/api/v1/admin/me", headers=key_header).status_code == 401
+    finally:
+        close_client(client, engine)
+
+
+def test_api_key_management_is_denied_to_non_admin(monkeypatch):
+    client, engine = test_client(monkeypatch)
+    try:
+        registrar = login(client, "registrar-quetta", "registrar-demo-password")
+        response = client.post("/api/v1/admin/api-keys", headers=auth(registrar),
+            json={"name": "not allowed", "roles": ["OBSERVER"]})
+        assert response.status_code == 403
+    finally:
+        close_client(client, engine)
 
 
 def test_login_rejects_bad_password_and_tampered_tokens(monkeypatch):
-    from fastapi import HTTPException
-    from app.balochistan_civil_schemas import CivilAuthLogin
-
-    setup_auth(monkeypatch)
+    client, engine = test_client(monkeypatch)
     try:
-        civil.login(CivilAuthLogin(username="registrar-quetta", password="incorrect-password"))
-        assert False, "Invalid password must not issue a token"
-    except HTTPException as exc:
-        assert exc.status_code == 401
-    token = issue_access_token(configured_users()["registrar-quetta"])
-    body, signature = token.split(".", 1)
-    tampered = body + "." + ("A" if signature[0] != "A" else "B") + signature[1:]
-    assert verify_access_token(tampered) is None
+        bad = client.post("/auth/token", json={"username": "registrar-quetta", "password": "incorrect-password"})
+        assert bad.status_code == 401
+        token = login(client, "registrar-quetta", "registrar-demo-password")
+        body, signature = token.split(".", 1)
+        tampered = body + "." + ("A" if signature[0] != "A" else "B") + signature[1:]
+        assert verify_access_token(tampered) is None
+    finally:
+        close_client(client, engine)
 
 
 def test_expired_access_token_is_rejected(monkeypatch):
