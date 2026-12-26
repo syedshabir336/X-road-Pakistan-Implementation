@@ -417,7 +417,7 @@ def list_registrations(
     status: str | None = None,
     local_government_code: str | None = None,
     limit: int = Query(default=20, ge=1, le=100),
-    user: dict = Depends(current_user),
+    user: dict = Depends(authenticated_user),
     db: Session = Depends(get_db),
 ):
     stmt = select(CivilRegistration).order_by(CivilRegistration.created_at.desc())
@@ -447,7 +447,7 @@ def list_registrations(
     response_model=CivilRegistrationOut,
     tags=["civil-registration"],
 )
-def get_registration(registration_id: str, user: dict = Depends(current_user), db: Session = Depends(get_db)):
+def get_registration(registration_id: str, user: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
     record = db.get(CivilRegistration, registration_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Civil registration record not found")
@@ -463,7 +463,7 @@ def get_registration(registration_id: str, user: dict = Depends(current_user), d
 def progress_registration(
     registration_id: str,
     payload: CivilWorkflowAction,
-    user: dict = Depends(current_user),
+    user: dict = Depends(authenticated_user),
     db: Session = Depends(get_db),
 ):
     record = db.get(CivilRegistration, registration_id)
@@ -500,7 +500,7 @@ def progress_registration(
     response_model=list[CivilRegistrationAuditOut],
     tags=["civil-registration-workflow"],
 )
-def registration_history(registration_id: str, user: dict = Depends(current_user), db: Session = Depends(get_db)):
+def registration_history(registration_id: str, user: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
     record = db.get(CivilRegistration, registration_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Civil registration record not found")
