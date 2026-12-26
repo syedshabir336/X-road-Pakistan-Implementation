@@ -140,6 +140,30 @@ def test_family_relationship_requires_supervisor_review_and_centre_scope(monkeyp
         denied = client.post(f"/api/v1/centres/family-relationship-requests/{request_id}/decision",
             headers=other_headers, json={"decision": "APPROVE", "reason": "Wrong centre"})
         assert denied.status_code == 404
+        consent_required = client.post(f"/api/v1/centres/family-relationship-requests/{request_id}/decision",
+            headers=supervisor_headers, json={"decision": "APPROVE", "reason": "Waiting for second-party consent"})
+        assert consent_required.status_code == 409
+
+        target_activation = client.post(
+            f"/api/v1/centres/enrolments/{application_ids[1]}/activation-code",
+            headers=supervisor_headers,
+        )
+        assert target_activation.status_code == 200
+        target_session = client.post("/api/v1/citizen-accounts/activate", json={
+            "citizen_id": citizen_ids[1],
+            "activation_code": target_activation.json()["activation_code"],
+            "password": "Synthetic-Target-Password-73!",
+        })
+        assert target_session.status_code == 200
+        target_headers = {"Authorization": "Bearer " + target_session.json()["access_token"]}
+        consent = client.post(
+            f"/api/v1/citizens/me/family-relationship-requests/{request_id}/consent",
+            headers=target_headers,
+            json={"decision": "ACCEPT", "reason": "I confirm this synthetic relationship"},
+        )
+        assert consent.status_code == 200
+        assert consent.json()["related_party_status"] == "ACCEPTED"
+
         approved = client.post(f"/api/v1/centres/family-relationship-requests/{request_id}/decision",
             headers=supervisor_headers, json={"decision": "APPROVE", "reason": "Synthetic documents reviewed"})
         assert approved.status_code == 200
@@ -149,7 +173,7 @@ def test_family_relationship_requires_supervisor_review_and_centre_scope(monkeyp
         assert links.json()[0]["related_citizen_id"] == citizen_ids[1]
         audit = client.get(f"/api/v1/centres/family-relationship-requests/{request_id}/audit",
             headers=supervisor_headers)
-        assert [event["event_type"] for event in audit.json()] == ["SUBMITTED", "APPROVED"]
+        assert [event["event_type"] for event in audit.json()] == ["SUBMITTED", "RELATED_PARTY_ACCEPT", "APPROVED"]
         notices = client.get("/api/v1/citizens/me/notifications", headers=citizen_headers).json()
         assert "FAMILY_RELATIONSHIP_SUBMITTED" in {item["event_type"] for item in notices}
         assert "FAMILY_RELATIONSHIP_APPROVED" in {item["event_type"] for item in notices}
