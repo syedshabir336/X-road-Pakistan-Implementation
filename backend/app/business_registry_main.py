@@ -157,6 +157,11 @@ def decide_ownership_change(change_id:str,payload:OwnershipChangeDecision,actor:
         db.query(BusinessOwner).filter(BusinessOwner.business_id==business.business_id).delete(synchronize_session=False)
         for owner in change.proposed_owners:
             db.add(BusinessOwner(owner_id=str(uuid4()),business_id=business.business_id,**owner))
+        if change.authorized_share_capital is not None:
+            business.authorized_share_capital=change.authorized_share_capital
+        if change.paid_up_share_capital is not None:
+            business.paid_up_share_capital=change.paid_up_share_capital
+        business.currency=change.currency
         change.status="ACCEPTED"
     else:
         change.status="REJECTED"
