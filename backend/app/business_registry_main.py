@@ -1,5 +1,5 @@
 """National Business Registry API; synthetic implementation, not a statutory registrar."""
-import os,re
+import os,re,json,hmac
 from datetime import datetime,timezone
 from contextlib import asynccontextmanager
 from uuid import uuid4
@@ -22,10 +22,38 @@ def get_db():
     try: yield db
     finally: db.close()
 def require_registrar_key(x_registry_admin_key:str|None=Header(default=None)):
-    expected=os.getenv("BUSINESS_REGISTRY_ADMIN_KEY")
-    if not expected: raise HTTPException(status_code=503,detail="Registrar workflow is disabled until BUSINESS_REGISTRY_ADMIN_KEY is configured.")
-    if not x_registry_admin_key or x_registry_admin_key!=expected: raise HTTPException(status_code=401,detail="Registrar authentication required.")
-    return "configured-registrar"
+    configured=os.getenv("BUSINESS_REGISTRY_REGISTRAR_KEYS","[]")
+    try:
+        credentials=json.loads(configured)
+        if not isinstance(credentials,list): raise ValueError("Registrar credentials must be a JSON list.")
+    except (TypeError,ValueError):
+        raise HTTPException(status_code=503,detail="BUSINESS_REGISTRY_REGISTRAR_KEYS must contain a valid JSON list.")
+    if x_registry_admin_key:
+        for item in credentials:
+            if isinstance(item,dict) and isinstance(item.get("api_key"),str) and hmac.compare_digest(x_registry_admin_key,item["api_key"]):
+                required={"registrar_id","authority","roles"}
+                if not required.issubset(item) or not isinstance(item["roles"],list):
+                    raise HTTPException(status_code=503,detail="A registrar credential entry is incomplete.")
+                if item["authority"] not in {"FEDERAL_SECP","PROVINCIAL_REGISTRAR"}:
+                    raise HTTPException(status_code=503,detail="A registrar credential has an invalid authority.")
+                if item["authority"]=="PROVINCIAL_REGISTRAR" and item.get("province") not in PROVINCES:
+                    raise HTTPException(status_code=503,detail="A provincial registrar credential requires a valid province.")
+                return {"registrar_id":str(item["registrar_id"]),"authority":item["authority"],"province":item.get("province"),"roles":item["roles"],"legacy":False}
+        legacy=os.getenv("BUSINESS_REGISTRY_ADMIN_KEY")
+        if legacy and hmac.compare_digest(x_registry_admin_key,legacy):
+            return {"registrar_id":"legacy-development-registrar","authority":"*","province":None,"roles":["REGISTRAR","SUPERVISOR","AUDITOR"],"legacy":True}
+    if not credentials and not os.getenv("BUSINESS_REGISTRY_ADMIN_KEY"):
+        raise HTTPException(status_code=503,detail="Registrar workflow is disabled until registrar credentials are configured.")
+    raise HTTPException(status_code=401,detail="Registrar authentication required.")
+
+def authorize_registrar(actor:dict,business:Business,write:bool=True):
+    allowed={"REGISTRAR","SUPERVISOR"} if write else {"REGISTRAR","SUPERVISOR","AUDITOR"}
+    if not allowed.intersection(actor["roles"]):
+        raise HTTPException(status_code=403,detail="Registrar role does not permit this operation.")
+    if actor["authority"]!="*" and actor["authority"]!=business.registering_authority:
+        raise HTTPException(status_code=403,detail="Registrar authority is outside this business's jurisdiction.")
+    if actor["authority"]=="PROVINCIAL_REGISTRAR" and actor["province"]!=business.jurisdiction_province:
+        raise HTTPException(status_code=403,detail="Provincial registrar is outside this business's province.")
 def normalize_name(value:str)->str: return re.sub(r"\s+"," ",value).strip().casefold()
 @asynccontextmanager
 async def lifespan(_:FastAPI):
@@ -64,14 +92,16 @@ def progress_business(business_id:str,action:BusinessWorkflowAction,actor:str=De
     business=db.get(Business,business_id)
     if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
     if action.action not in TRANSITIONS.get(business.status,set()): raise HTTPException(status_code=409,detail=f"Invalid transition from {business.status} to {action.action}.")
+    authorize_registrar(actor,business,write=True)
     previous=business.status; business.status=action.action
     if action.action=="ACTIVE": business.registration_number=f"{PREFIX[business.registering_authority]}-{uuid4().hex[:12].upper()}"
-    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="STATUS_CHANGED",previous_status=previous,new_status=business.status,actor=actor,note=action.note))
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="STATUS_CHANGED",previous_status=previous,new_status=business.status,actor=actor["registrar_id"],note=action.note))
     db.commit(); db.refresh(business); return business
 @app.get("/api/v1/business-registry/businesses/{business_id}",response_model=BusinessOut)
 def get_business(business_id:str,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
     business=db.get(Business,business_id)
     if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
+    authorize_registrar(actor,business,write=False)
     return business
 @app.get("/api/v1/business-registry/verify/{registration_number}",response_model=PublicBusinessOut)
 def verify_business(registration_number:str,db:Session=Depends(get_db)):
@@ -101,18 +131,22 @@ def submit_statutory_filing(business_id:str,payload:StatutoryFilingCreate,db:Ses
 
 @app.get("/api/v1/business-registry/businesses/{business_id}/filings",response_model=list[StatutoryFilingOut])
 def list_statutory_filings(business_id:str,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
-    if db.get(Business,business_id) is None: raise HTTPException(status_code=404,detail="Business application not found.")
+    business=db.get(Business,business_id)
+    if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
+    authorize_registrar(actor,business,write=False)
     return db.scalars(select(BusinessStatutoryFiling).where(BusinessStatutoryFiling.business_id==business_id).order_by(BusinessStatutoryFiling.created_at.desc())).all()
 
 @app.post("/api/v1/business-registry/filings/{filing_id}/decision",response_model=StatutoryFilingOut)
 def decide_statutory_filing(filing_id:str,payload:StatutoryFilingDecision,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
     filing=db.get(BusinessStatutoryFiling,filing_id)
     if filing is None: raise HTTPException(status_code=404,detail="Statutory filing not found.")
+    business=db.get(Business,filing.business_id)
+    authorize_registrar(actor,business,write=True)
     if filing.status!="SUBMITTED": raise HTTPException(status_code=409,detail="Only submitted filings can receive a registrar decision.")
     filing.status=payload.decision
     filing.registrar_note=payload.registrar_note
     filing.decided_at=datetime.now(timezone.utc)
-    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=filing.business_id,event_type=f"STATUTORY_FILING_{payload.decision}",previous_status="SUBMITTED",new_status=payload.decision,actor=actor,note=payload.registrar_note or filing.filing_type))
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=filing.business_id,event_type=f"STATUTORY_FILING_{payload.decision}",previous_status="SUBMITTED",new_status=payload.decision,actor=actor["registrar_id"],note=payload.registrar_note or filing.filing_type))
     db.commit(); db.refresh(filing); return filing
 
 @app.post("/api/v1/business-registry/businesses/{business_id}/ownership-changes",response_model=OwnershipChangeOut,status_code=status.HTTP_201_CREATED)
@@ -144,15 +178,18 @@ def submit_ownership_change(business_id:str,payload:OwnershipChangeCreate,db:Ses
 
 @app.get("/api/v1/business-registry/businesses/{business_id}/ownership-changes",response_model=list[OwnershipChangeOut])
 def list_ownership_changes(business_id:str,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
-    if db.get(Business,business_id) is None: raise HTTPException(status_code=404,detail="Business registration not found.")
+    business=db.get(Business,business_id)
+    if business is None: raise HTTPException(status_code=404,detail="Business registration not found.")
+    authorize_registrar(actor,business,write=False)
     return db.scalars(select(BusinessOwnershipChange).where(BusinessOwnershipChange.business_id==business_id).order_by(BusinessOwnershipChange.created_at.desc())).all()
 
 @app.post("/api/v1/business-registry/ownership-changes/{change_id}/decision",response_model=OwnershipChangeOut)
 def decide_ownership_change(change_id:str,payload:OwnershipChangeDecision,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
     change=db.get(BusinessOwnershipChange,change_id)
     if change is None: raise HTTPException(status_code=404,detail="Ownership change request not found.")
-    if change.status!="SUBMITTED": raise HTTPException(status_code=409,detail="Only submitted ownership changes can receive a decision.")
     business=db.get(Business,change.business_id)
+    authorize_registrar(actor,business,write=True)
+    if change.status!="SUBMITTED": raise HTTPException(status_code=409,detail="Only submitted ownership changes can receive a decision.")
     if payload.decision=="ACCEPTED":
         db.query(BusinessOwner).filter(BusinessOwner.business_id==business.business_id).delete(synchronize_session=False)
         for owner in change.proposed_owners:
@@ -169,5 +206,5 @@ def decide_ownership_change(change_id:str,payload:OwnershipChangeDecision,actor:
     change.decided_at=datetime.now(timezone.utc)
     db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business.business_id,
         event_type=f"OWNERSHIP_CHANGE_{change.status}",previous_status="SUBMITTED",new_status=change.status,
-        actor=actor,note=payload.registrar_note or change.reason))
+        actor=actor["registrar_id"],note=payload.registrar_note or change.reason))
     db.commit(); db.refresh(change); return change
