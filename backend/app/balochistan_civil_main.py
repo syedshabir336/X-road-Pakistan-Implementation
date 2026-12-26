@@ -96,10 +96,16 @@ def bootstrap_users(db: Session):
         required = {"subject", "password_salt", "password_hash"}
         if not required.issubset(entry):
             raise RuntimeError(f"Bootstrap user {username!r} is missing credentials.")
+        try:
+            district_code, office_code = validate_user_scope(
+                db, sorted(set(roles)), entry.get("district_code"), entry.get("office_code")
+            )
+        except HTTPException as exc:
+            raise RuntimeError(f"Bootstrap user {username!r} has invalid jurisdiction: {exc.detail}") from exc
         user = CivilUser(
             user_id=str(uuid4()), username=username, subject=entry["subject"],
             password_salt=entry["password_salt"], password_hash=entry["password_hash"],
-            is_active=True, district_code=entry.get("district_code"), office_code=entry.get("office_code"),
+            is_active=True, district_code=district_code, office_code=office_code,
         )
         db.add(user)
         db.flush()
@@ -190,7 +196,6 @@ TRANSITIONS = {
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     with SessionLocal() as db:
-        bootstrap_users(db)
         if db.query(LocalGovernmentOffice).count() == 0:
             db.add_all([
                 LocalGovernmentOffice(office_code="LG-DEMO-QTA", office_name="Quetta Municipal Corporation (Demo)", office_type="MUNICIPAL_CORPORATION", district_code="BA-SYN-QTA", district_name="Quetta (Demo)", tehsil_or_town="Quetta (Demo)", is_demo=True, data_classification="SYNTHETIC"),
@@ -199,6 +204,8 @@ async def lifespan(_: FastAPI):
                 LocalGovernmentOffice(office_code="LG-DEMO-QTA-DC", office_name="Quetta District Council (Demo)", office_type="DISTRICT_COUNCIL", district_code="BA-SYN-QTA", district_name="Quetta (Demo)", tehsil_or_town="Rural Quetta (Demo)", is_demo=True, data_classification="SYNTHETIC"),
             ])
             db.commit()
+        # The office directory must exist before bootstrap jurisdiction is validated.
+        bootstrap_users(db)
     yield
 
 
@@ -282,7 +289,6 @@ def create_user(payload: CivilUserCreate, actor: dict = Depends(authenticated_us
     )
     db.add(account)
     db.flush()
-    roles = sorted(set(payload.roles))
     db.add_all([CivilUserRole(user_id=account.user_id, role=role) for role in roles])
     security_event(db, actor["subject"], "USER_CREATED", account.username, ",".join(roles))
     db.commit()
