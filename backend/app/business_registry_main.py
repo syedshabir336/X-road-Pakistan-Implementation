@@ -80,3 +80,10 @@ def verify_business(registration_number:str,db:Session=Depends(get_db)):
 @app.get("/api/v1/business-registry/search",response_model=list[PublicBusinessOut])
 def search_businesses(q:str=Query(min_length=2,max_length=100),limit:int=Query(default=20,ge=1,le=100),db:Session=Depends(get_db)):
     return db.scalars(select(Business).where(Business.status=="ACTIVE",Business.name.ilike(f"%{q.strip()}%")).order_by(Business.name).limit(limit)).all()
+
+
+from .business_registry_xroad_openapi import BUSINESS_REGISTRY_XROAD_OPENAPI
+
+@app.get("/xroad/openapi.json", include_in_schema=False)
+def xroad_openapi():
+    return BUSINESS_REGISTRY_XROAD_OPENAPI
