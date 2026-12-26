@@ -53,6 +53,23 @@ def has_role(user: dict, *roles: str) -> bool:
     return bool(set(user.get("roles", [])) & set(roles))
 
 
+def validate_user_scope(db: Session, roles: list[str], district_code: str | None, office_code: str | None):
+    """Validate and normalize the jurisdiction attached to a human account."""
+    office_roles = {"LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR"}
+    if "DISTRICT_ADMIN" in roles and not district_code:
+        raise HTTPException(status_code=422, detail="DISTRICT_ADMIN accounts require a district_code.")
+    if set(roles) & office_roles and not office_code:
+        raise HTTPException(status_code=422, detail="Local-government, Registrar and Auditor accounts require an office_code.")
+    office = db.get(LocalGovernmentOffice, office_code) if office_code else None
+    if office_code and office is None:
+        raise HTTPException(status_code=422, detail="The assigned office_code does not exist.")
+    if office is not None:
+        if district_code and district_code != office.district_code:
+            raise HTTPException(status_code=422, detail="The office_code does not belong to the assigned district_code.")
+        district_code = office.district_code
+    return district_code, office_code
+
+
 def security_event(db: Session, actor: str, event_type: str, target: str, details: str | None = None):
     db.add(CivilSecurityAudit(
         event_id=str(uuid4()), actor=actor, event_type=event_type,
@@ -252,6 +269,8 @@ def create_user(payload: CivilUserCreate, actor: dict = Depends(authenticated_us
         raise HTTPException(status_code=403, detail="System Administrator role required.")
     if db.scalar(select(CivilUser).where(CivilUser.username == payload.username)) or db.scalar(select(CivilUser).where(CivilUser.subject == payload.subject)):
         raise HTTPException(status_code=409, detail="Username or subject already exists.")
+    roles = sorted(set(payload.roles))
+    district_code, office_code = validate_user_scope(db, roles, payload.district_code, payload.office_code)
     try:
         password = hash_password(payload.password)
     except ValueError as exc:
@@ -259,7 +278,7 @@ def create_user(payload: CivilUserCreate, actor: dict = Depends(authenticated_us
     account = CivilUser(
         user_id=str(uuid4()), username=payload.username, subject=payload.subject,
         password_salt=password["password_salt"], password_hash=password["password_hash"],
-        is_active=True, district_code=payload.district_code, office_code=payload.office_code,
+        is_active=True, district_code=district_code, office_code=office_code,
     )
     db.add(account)
     db.flush()
@@ -278,8 +297,10 @@ def update_user_roles(user_id: str, payload: CivilUserRolesUpdate, actor: dict =
     account = db.get(CivilUser, user_id)
     if account is None:
         raise HTTPException(status_code=404, detail="User not found.")
-    db.query(CivilUserRole).filter_by(user_id=user_id).delete()
     roles = sorted(set(payload.roles))
+    district_code, office_code = validate_user_scope(db, roles, account.district_code, account.office_code)
+    account.district_code, account.office_code = district_code, office_code
+    db.query(CivilUserRole).filter_by(user_id=user_id).delete()
     db.add_all([CivilUserRole(user_id=user_id, role=role) for role in roles])
     security_event(db, actor["subject"], "USER_ROLES_CHANGED", account.username, ",".join(roles))
     db.commit()
