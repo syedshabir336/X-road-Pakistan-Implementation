@@ -29,9 +29,9 @@ if [[ ! "$approved_status" =~ ^2[0-9][0-9]$ ]]; then
 fi
 
 denied_status="$(request_status "$XROAD_DENIED_OFFICE_URL" "$XROAD_DENIED_CLIENT_ID" "$tmpdir/denied.json")"
-if [[ "$denied_status" =~ ^2[0-9][0-9]$ ]]; then
-  echo "FAIL: unapproved consumer unexpectedly received HTTP ${denied_status}." >&2
+if [[ "$denied_status" != "403" ]]; then
+  echo "FAIL: registered but unapproved consumer expected HTTP 403, received HTTP ${denied_status}." >&2
   exit 1
 fi
 
-echo "PASS: approved consumer succeeded (HTTP ${approved_status}); unapproved consumer was denied (HTTP ${denied_status})."
+echo "PASS: approved consumer succeeded (HTTP ${approved_status}); unapproved consumer received HTTP 403."
