@@ -5,16 +5,15 @@ credentials in their respective remit. No CNIC or real student data is accepted.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, create_engine, select
+from fastapi import Depends, FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 DATABASE_URL = os.getenv("EDUCATION_DATABASE_URL", "sqlite:///./education_synthetic.db")
@@ -123,10 +122,8 @@ def actor_from_header(authorization: str | None = Header(default=None)) -> Actor
     except json.JSONDecodeError:
         raise HTTPException(status_code=503, detail="EDUCATION_API_KEYS is invalid JSON")
     entry = configured.get(token)
-    if not isinstance(entry, dict) or not entry.get("actor_id") or entry.get("role") not in {
-        "NATIONAL_ADMIN", "SCHOOL_REGISTRAR", "BOARD_OFFICER", "IBCC_OFFICER",
-        "UNIVERSITY_REGISTRAR", "HEC_OFFICER",
-    }:
+    roles = {"NATIONAL_ADMIN", "SCHOOL_REGISTRAR", "BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER"}
+    if not isinstance(entry, dict) or not entry.get("actor_id") or entry.get("role") not in roles:
         raise HTTPException(status_code=403, detail="Invalid or unauthorized API key")
     return Actor(entry["actor_id"], entry["role"], entry.get("institution_id"))
 
@@ -151,6 +148,8 @@ def owned_institution(db: Session, actor: Actor, allowed: set[str] | None = None
     institution = db.get(Institution, actor.institution_id)
     if not institution or (allowed and institution.institution_type not in allowed):
         raise HTTPException(status_code=403, detail="Institution is not registered for this operation")
+    if institution.recognition_status != "RECOGNIZED":
+        raise HTTPException(status_code=403, detail="Institution is not recognized for registry operations")
     return institution
 
 
@@ -208,7 +207,7 @@ app = FastAPI(title="Pakistan National Education Records — Synthetic Demonstra
 
 @app.on_event("startup")
 def startup():
-    # create_all is for this isolated demo only; production requires reviewed Alembic migrations.
+    # Demo only; production must use reviewed Alembic migrations.
     Base.metadata.create_all(bind=engine)
 
 
@@ -226,7 +225,8 @@ def register_institution(payload: InstitutionIn, actor: Actor = Depends(require(
     if db.get(Institution, payload.institution_id):
         raise HTTPException(status_code=409, detail="Institution already exists")
     row = Institution(**payload.model_dump(), data_classification="SYNTHETIC")
-    db.add(row); audit(db, actor, "INSTITUTION_REGISTERED", "institution", row.institution_id)
+    db.add(row)
+    audit(db, actor, "INSTITUTION_REGISTERED", "institution", row.institution_id)
     db.commit()
     return {"institution_id": row.institution_id, "recognition_status": row.recognition_status, "data_classification": "SYNTHETIC"}
 
@@ -238,7 +238,8 @@ def register_student(payload: StudentIn, actor: Actor = Depends(require("SCHOOL_
     if db.get(Student, payload.student_ref) or db.scalar(select(Student).where(Student.identity_subject_ref == payload.identity_subject_ref)):
         raise HTTPException(status_code=409, detail="Student reference already registered")
     row = Student(**payload.model_dump(), data_classification="SYNTHETIC")
-    db.add(row); audit(db, actor, "STUDENT_REGISTERED", "student", row.student_ref, {"institution_id": institution.institution_id})
+    db.add(row)
+    audit(db, actor, "STUDENT_REGISTERED", "student", row.student_ref, {"institution_id": institution.institution_id})
     db.commit()
     return {"student_ref": row.student_ref, "data_classification": row.data_classification}
 
@@ -248,11 +249,13 @@ def create_enrollment(payload: EnrollmentIn, actor: Actor = Depends(require("SCH
     institution = owned_institution(db, actor, {"SCHOOL", "UNIVERSITY"})
     if not db.get(Student, payload.student_ref):
         raise HTTPException(status_code=404, detail="Student not found")
-    if payload.level not in {"PRIMARY", "MIDDLE", "MATRIC", "INTERMEDIATE", "UNDERGRADUATE", "POSTGRADUATE", "DOCTORAL"}:
-        raise HTTPException(status_code=422, detail="Unsupported education level")
+    allowed_levels = {"PRIMARY", "MIDDLE", "MATRIC", "INTERMEDIATE"} if institution.institution_type == "SCHOOL" else {"UNDERGRADUATE", "POSTGRADUATE", "DOCTORAL"}
+    if payload.level not in allowed_levels:
+        raise HTTPException(status_code=422, detail="Education level is not valid for this institution type")
     row = Enrollment(enrollment_id=str(uuid.uuid4()), student_ref=payload.student_ref, institution_id=institution.institution_id,
                      program=payload.program, level=payload.level, start_date=payload.start_date, end_date=payload.end_date)
-    db.add(row); audit(db, actor, "ENROLLMENT_CREATED", "enrollment", row.enrollment_id, {"student_ref": row.student_ref})
+    db.add(row)
+    audit(db, actor, "ENROLLMENT_CREATED", "enrollment", row.enrollment_id, {"student_ref": row.student_ref})
     db.commit()
     return {"enrollment_id": row.enrollment_id, "student_ref": row.student_ref, "institution_id": row.institution_id, "status": row.status}
 
@@ -263,11 +266,13 @@ def add_academic_event(enrollment_id: str, payload: AcademicEventIn, actor: Acto
     enrollment = db.get(Enrollment, enrollment_id)
     if not enrollment or enrollment.institution_id != institution.institution_id:
         raise HTTPException(status_code=404, detail="Enrollment not found for this institution")
-    if payload.event_type not in {"CLASS_PROGRESSION", "ATTENDANCE_SUMMARY", "SEMESTER_RESULT", "TRANSFER", "ACADEMIC_STANDING", "GRADUATION_RECOMMENDATION"}:
-        raise HTTPException(status_code=422, detail="Unsupported academic event")
+    allowed_events = {"CLASS_PROGRESSION", "ATTENDANCE_SUMMARY", "TRANSFER"} if institution.institution_type == "SCHOOL" else {"SEMESTER_RESULT", "ACADEMIC_STANDING", "GRADUATION_RECOMMENDATION", "TRANSFER"}
+    if payload.event_type not in allowed_events:
+        raise HTTPException(status_code=422, detail="Academic event is not valid for this institution type")
     row = AcademicEvent(event_id=str(uuid.uuid4()), enrollment_id=enrollment_id, event_type=payload.event_type,
                         academic_period=payload.academic_period, payload_json=json.dumps(payload.payload, sort_keys=True), recorded_by=actor.actor_id)
-    db.add(row); audit(db, actor, "ACADEMIC_EVENT_RECORDED", "academic_event", row.event_id, {"enrollment_id": enrollment_id})
+    db.add(row)
+    audit(db, actor, "ACADEMIC_EVENT_RECORDED", "academic_event", row.event_id, {"enrollment_id": enrollment_id})
     db.commit()
     return {"event_id": row.event_id, "event_type": row.event_type, "recorded_at": row.recorded_at}
 
@@ -277,18 +282,24 @@ def issue_credential(payload: CredentialIn, actor: Actor = Depends(require("BOAR
     allowed = {"BISE"} if actor.role == "BOARD_OFFICER" else {"UNIVERSITY"}
     institution = owned_institution(db, actor, allowed)
     enrollment = db.get(Enrollment, payload.enrollment_id)
-    if not enrollment or enrollment.institution_id != institution.institution_id:
-        raise HTTPException(status_code=404, detail="Enrollment not found for issuer institution")
-    if actor.role == "BOARD_OFFICER" and payload.credential_type not in {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"}:
-        raise HTTPException(status_code=403, detail="Boards may issue only board examination credentials")
-    if actor.role == "UNIVERSITY_REGISTRAR" and payload.credential_type not in {"TRANSCRIPT", "DEGREE", "DIPLOMA"}:
-        raise HTTPException(status_code=403, detail="Universities may issue only their academic credentials")
+    if not enrollment:
+        raise HTTPException(status_code=404, detail="Enrollment not found")
+    if actor.role == "BOARD_OFFICER":
+        if enrollment.level not in {"MATRIC", "INTERMEDIATE"} or payload.credential_type not in {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"}:
+            raise HTTPException(status_code=403, detail="Boards may issue Matric/Intermediate credentials only for eligible school records")
+        if payload.credential_type == "MATRIC_CERTIFICATE" and enrollment.level != "MATRIC":
+            raise HTTPException(status_code=422, detail="Matric credential requires a Matric enrollment")
+        if payload.credential_type == "INTERMEDIATE_CERTIFICATE" and enrollment.level != "INTERMEDIATE":
+            raise HTTPException(status_code=422, detail="Intermediate credential requires an Intermediate enrollment")
+    elif enrollment.institution_id != institution.institution_id or payload.credential_type not in {"TRANSCRIPT", "DEGREE", "DIPLOMA"}:
+        raise HTTPException(status_code=403, detail="University may issue credentials only for its own enrollments")
     if len(payload.source_hash) != 64 or any(c not in "0123456789abcdefABCDEF" for c in payload.source_hash):
         raise HTTPException(status_code=422, detail="source_hash must be a SHA-256 hex digest")
     row = Credential(credential_id=str(uuid.uuid4()), student_ref=enrollment.student_ref, enrollment_id=enrollment.enrollment_id,
                      issuer_institution_id=institution.institution_id, **payload.model_dump(), verification_status="PENDING",
                      data_classification="SYNTHETIC")
-    db.add(row); audit(db, actor, "CREDENTIAL_ISSUED", "credential", row.credential_id, {"credential_type": row.credential_type})
+    db.add(row)
+    audit(db, actor, "CREDENTIAL_ISSUED", "credential", row.credential_id, {"credential_type": row.credential_type})
     db.commit()
     return {"credential_id": row.credential_id, "verification_status": row.verification_status, "data_classification": "SYNTHETIC"}
 
@@ -322,11 +333,13 @@ def student_history(student_ref: str, actor: Actor = Depends(require("NATIONAL_A
     student = db.get(Student, student_ref)
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
-    if actor.role not in {"NATIONAL_ADMIN"}:
+    if actor.role != "NATIONAL_ADMIN":
+        if actor.role in {"IBCC_OFFICER", "HEC_OFFICER"}:
+            raise HTTPException(status_code=403, detail="Authorities should use credential-specific verification, not unrestricted student history")
         if not actor.institution_id:
             raise HTTPException(status_code=403, detail="Institution-bound access required")
         linked = db.scalar(select(Enrollment).where(Enrollment.student_ref == student_ref, Enrollment.institution_id == actor.institution_id))
-        if not linked and actor.role not in {"IBCC_OFFICER", "HEC_OFFICER"}:
+        if not linked:
             raise HTTPException(status_code=404, detail="Student history not found for this institution")
     enrollments = db.scalars(select(Enrollment).where(Enrollment.student_ref == student_ref)).all()
     result = []
