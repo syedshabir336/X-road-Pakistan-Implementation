@@ -147,6 +147,9 @@ services:
     command: ["sh", "-c", "alembic upgrade head && uvicorn app.balochistan_civil_main:app --host 0.0.0.0 --port 8000"]
     environment:
       BALOCHISTAN_CIVIL_DATABASE_URL: sqlite:////data/balochistan_civil_synthetic.db
+      BALOCHISTAN_CIVIL_DEMO_USERS: ${BALOCHISTAN_CIVIL_DEMO_USERS:-}
+      BALOCHISTAN_CIVIL_AUTH_SECRET: ${BALOCHISTAN_CIVIL_AUTH_SECRET:-}
+      BALOCHISTAN_CIVIL_ACCESS_TOKEN_TTL_SECONDS: ${BALOCHISTAN_CIVIL_ACCESS_TOKEN_TTL_SECONDS:-900}
     ports:
       - "127.0.0.1:8600:8000"
     volumes:
