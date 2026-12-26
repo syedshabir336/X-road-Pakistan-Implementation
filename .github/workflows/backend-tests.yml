@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - "backend/**"
+      - "compose.yaml"
+      - ".env.example"
       - ".github/workflows/backend-tests.yml"
   pull_request:
     paths:
@@ -25,3 +27,6 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
+      - name: Validate Docker Compose configuration
+        working-directory: .
+        run: docker compose config --quiet
