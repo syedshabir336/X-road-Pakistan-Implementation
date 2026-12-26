@@ -136,3 +136,26 @@ BALOCHISTAN_CIVIL_XROAD_OPENAPI = {
         }
     }
 }
+
+
+# Keep the service description explicit about the X-Road caller identity and
+# the separate application-user bearer token required by protected operations.
+for _path, _path_item in BALOCHISTAN_CIVIL_XROAD_OPENAPI["paths"].items():
+    for _method, _operation in _path_item.items():
+        if _method not in {"get", "post", "put", "patch", "delete"}:
+            continue
+        _operation.setdefault("parameters", []).append({
+            "name": "X-Road-Client",
+            "in": "header",
+            "required": True,
+            "description": "Authenticated X-Road consumer member/subsystem identifier. The provider Security Server independently enforces service access rights.",
+            "schema": {"type": "string"},
+        })
+        if _path == "/api/v1/balochistan/local-government-offices" and _method == "get":
+            _operation["security"] = []
+        else:
+            _operation["security"] = [{"BearerAuth": []}]
+
+BALOCHISTAN_CIVIL_XROAD_OPENAPI["components"]["securitySchemes"] = {
+    "BearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}
+}
