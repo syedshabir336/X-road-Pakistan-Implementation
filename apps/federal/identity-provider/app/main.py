@@ -5,6 +5,7 @@ import uuid
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -420,3 +421,8 @@ def get_family(family_id: str, staff: dict = Depends(require_centre_staff), db: 
     return list(db.scalars(
         select(Citizen).where(Citizen.family_id == family_id).order_by(Citizen.citizen_id)
     ).all())
+
+
+# Serve the same-origin citizen and centre portal after registering API routes.
+app.mount("/portal", StaticFiles(directory="portal"), name="portal")
+app.mount("/", StaticFiles(directory="portal", html=True), name="portal-home")
