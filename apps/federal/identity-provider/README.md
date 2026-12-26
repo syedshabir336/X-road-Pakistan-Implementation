@@ -166,3 +166,20 @@ The graph is a consent-approved relationship network, not a legal genealogy engi
 - New SQLAlchemy tables are created through the application's existing metadata initialization. Deployments using externally managed schemas should apply the equivalent schema migration before deploying the application code.
 
 All these capabilities are demonstration workflows only. They do not amend, verify, or retrieve official NADRA records.
+
+
+## Synthetic fraud-risk and family-network screening
+
+The staff portal now includes a **Fraud screening** workspace for NADRA demo administrators. It runs explainable rule-based checks against synthetic citizen, enrolment, approved family-link, and historical-annotation data.
+
+- `POST /api/v1/centres/fraud-scans` runs a scan and records its execution summary.
+- `GET /api/v1/centres/fraud-findings?status=OPEN&limit=100` lists findings; supported statuses are `OPEN`, `INVESTIGATING`, `CONFIRMED_ANOMALY`, `CLEARED`, and `ALL`. An optional severity filter supports `LOW`, `MEDIUM`, `HIGH`, and `CRITICAL`.
+- `GET /api/v1/centres/fraud-scans` lists recent scan runs.
+- `POST /api/v1/centres/fraud-findings/{finding_id}/review` records an officer decision and reason.
+- `GET /api/v1/centres/fraud-findings/{finding_id}/audit` returns the finding's detection and review audit trail.
+
+Current rules flag cross-table duplicate identity identifiers, exact duplicate profile attributes, invalid or future dates of birth, implausible parent/child age gaps, duplicate family edges, directed parent/child lineage cycles, unusually large family-reference clusters, records without approved family links, and active-status conflicts with synthetic deceased annotations. Findings include a severity, a triage score, a concise explanation, and structured evidence. Re-running a scan refreshes matching findings rather than creating a new copy each time.
+
+**Important safeguards:** these are indicators for human investigation, not findings of fraud, proof that a person is fictitious, or legal determinations. A record without family links may be entirely legitimate. The scanner never suspends a record, changes identity status, denies a service, or edits source identity data. Scan and review endpoints are restricted to the `NADRA_ADMIN` demo role. The implementation is limited to synthetic demonstration data and is not connected to NADRA or any live government registry.
+
+The new scan, finding, and audit tables are created by the application's existing SQLAlchemy metadata initialization. Deployments with externally managed schemas must apply equivalent migrations before rollout.
