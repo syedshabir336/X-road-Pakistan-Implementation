@@ -51,3 +51,20 @@ class BusinessStatutoryFiling(BusinessRegistryBase):
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
     decided_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
     business:Mapped[Business]=relationship()
+
+class BusinessOwnershipChange(BusinessRegistryBase):
+    __tablename__="business_registry_ownership_changes"
+    __table_args__=(Index("ix_business_registry_ownership_changes_business_status","business_id","status"),)
+    change_id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    business_id:Mapped[str]=mapped_column(ForeignKey("business_registry_businesses.business_id"),index=True)
+    proposed_owners:Mapped[list]=mapped_column(JSON,nullable=False)
+    authorized_share_capital:Mapped[int|None]=mapped_column(Integer,nullable=True)
+    paid_up_share_capital:Mapped[int|None]=mapped_column(Integer,nullable=True)
+    currency:Mapped[str]=mapped_column(String(3),default="PKR")
+    reason:Mapped[str]=mapped_column(String(1000))
+    status:Mapped[str]=mapped_column(String(20),default="SUBMITTED",index=True)
+    submitted_by:Mapped[str]=mapped_column(String(120))
+    registrar_note:Mapped[str|None]=mapped_column(Text,nullable=True)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+    decided_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+    business:Mapped[Business]=relationship()
