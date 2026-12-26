@@ -30,6 +30,14 @@ CONNECT_ARGS = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite")
 engine = create_engine(DATABASE_URL, connect_args=CONNECT_ARGS, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
 VALID_ROLES = {
     "PROVINCIAL_ADMIN", "DISTRICT_ADMIN", "LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR",
     "REGISTRATION_OFFICER", "SYSTEM_ADMINISTRATOR", "SECURITY_OFFICER",
@@ -83,11 +91,6 @@ def bootstrap_users(db: Session):
     db.commit()
 
 
-def current_user(authorization: str | None = Header(default=None), db: Session = Depends(lambda: None)):
-    # FastAPI overrides this dependency below with the request-scoped DB session.
-    raise RuntimeError("current_user dependency must be bound to get_db")
-
-
 def authenticated_user(
     authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
@@ -138,14 +141,6 @@ TRANSITIONS = {
     ("UNDER_REVIEW", "REJECT"): "REJECTED",
     ("APPROVED", "ISSUE_CERTIFICATE"): "CERTIFICATE_ISSUED",
 }
-
-
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 
 @asynccontextmanager
