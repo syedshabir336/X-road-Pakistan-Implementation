@@ -22,13 +22,9 @@ def get_db():
     try: yield db
     finally: db.close()
 def require_registrar_key(x_registry_admin_key:str|None=Header(default=None),db:Session=Depends(get_db)):
-    configured=os.getenv("BUSINESS_REGISTRY_REGISTRAR_KEYS","[]")
-    try:
-        credentials=json.loads(configured)
-        if not isinstance(credentials,list): raise ValueError("Registrar credentials must be a JSON list.")
-    except (TypeError,ValueError):
-        raise HTTPException(status_code=503,detail="BUSINESS_REGISTRY_REGISTRAR_KEYS must contain a valid JSON list.")
     if x_registry_admin_key:
+        # Managed credentials are checked first so a broken transitional JSON setting
+        # cannot prevent a valid database-issued credential from authenticating.
         pepper=os.getenv("BUSINESS_REGISTRY_CREDENTIAL_PEPPER")
         if pepper:
             digest=hmac.new(pepper.encode(),x_registry_admin_key.encode(),hashlib.sha256).hexdigest()
@@ -41,21 +37,47 @@ def require_registrar_key(x_registry_admin_key:str|None=Header(default=None),db:
                 if stored.revoked_at is not None or (expiry is not None and expiry<=now):
                     raise HTTPException(status_code=401,detail="Registrar credential is expired or revoked.")
                 return {"registrar_id":stored.registrar_id,"authority":stored.authority,"province":stored.province,"roles":stored.roles,"legacy":False}
+        configured=os.getenv("BUSINESS_REGISTRY_REGISTRAR_KEYS","[]")
+        try:
+            credentials=json.loads(configured)
+            if not isinstance(credentials,list): raise ValueError("Registrar credentials must be a JSON list.")
+        except (TypeError,ValueError):
+            raise HTTPException(status_code=503,detail="BUSINESS_REGISTRY_REGISTRAR_KEYS must contain a valid JSON list.")
         for item in credentials:
-            if isinstance(item,dict) and isinstance(item.get("api_key"),str) and hmac.compare_digest(x_registry_admin_key,item["api_key"]):
-                required={"registrar_id","authority","roles"}
-                if not required.issubset(item) or not isinstance(item["roles"],list):
-                    raise HTTPException(status_code=503,detail="A registrar credential entry is incomplete.")
-                if item["authority"] not in {"FEDERAL_SECP","PROVINCIAL_REGISTRAR"}:
-                    raise HTTPException(status_code=503,detail="A registrar credential has an invalid authority.")
-                if item["authority"]=="PROVINCIAL_REGISTRAR" and item.get("province") not in PROVINCES:
-                    raise HTTPException(status_code=503,detail="A provincial registrar credential requires a valid province.")
-                return {"registrar_id":str(item["registrar_id"]),"authority":item["authority"],"province":item.get("province"),"roles":item["roles"],"legacy":False}
+            if not isinstance(item,dict) or not isinstance(item.get("api_key"),str):
+                continue
+            if not hmac.compare_digest(x_registry_admin_key,item["api_key"]):
+                continue
+            required={"registrar_id","authority","roles"}
+            if not required.issubset(item):
+                raise HTTPException(status_code=503,detail="A registrar credential entry is incomplete.")
+            registrar_id=item["registrar_id"]
+            authority=item["authority"]
+            roles=item["roles"]
+            province=item.get("province")
+            if not isinstance(registrar_id,str) or not registrar_id.strip() or len(registrar_id)>120:
+                raise HTTPException(status_code=503,detail="A registrar credential has an invalid registrar_id.")
+            if authority not in {"FEDERAL_SECP","PROVINCIAL_REGISTRAR"}:
+                raise HTTPException(status_code=503,detail="A registrar credential has an invalid authority.")
+            if not isinstance(roles,list) or not roles or any(role not in {"REGISTRAR","SUPERVISOR","AUDITOR"} for role in roles) or len(set(roles))!=len(roles):
+                raise HTTPException(status_code=503,detail="A registrar credential has invalid roles.")
+            if authority=="PROVINCIAL_REGISTRAR" and province not in PROVINCES:
+                raise HTTPException(status_code=503,detail="A provincial registrar credential requires a valid province.")
+            if authority=="FEDERAL_SECP" and province is not None:
+                raise HTTPException(status_code=503,detail="A federal SECP credential cannot specify a province.")
+            return {"registrar_id":registrar_id.strip(),"authority":authority,"province":province,"roles":roles,"legacy":False}
         legacy=os.getenv("BUSINESS_REGISTRY_ADMIN_KEY")
         if legacy and hmac.compare_digest(x_registry_admin_key,legacy):
             return {"registrar_id":"legacy-development-registrar","authority":"*","province":None,"roles":["REGISTRAR","SUPERVISOR","AUDITOR"],"legacy":True}
-    if not credentials and not os.getenv("BUSINESS_REGISTRY_ADMIN_KEY"):
-        raise HTTPException(status_code=503,detail="Registrar workflow is disabled until registrar credentials are configured.")
+    else:
+        configured=os.getenv("BUSINESS_REGISTRY_REGISTRAR_KEYS","[]")
+        try:
+            credentials=json.loads(configured)
+            if not isinstance(credentials,list): raise ValueError("Registrar credentials must be a JSON list.")
+        except (TypeError,ValueError):
+            raise HTTPException(status_code=503,detail="BUSINESS_REGISTRY_REGISTRAR_KEYS must contain a valid JSON list.")
+        if not credentials and not os.getenv("BUSINESS_REGISTRY_ADMIN_KEY"):
+            raise HTTPException(status_code=503,detail="Registrar workflow is disabled until registrar credentials are configured.")
     raise HTTPException(status_code=401,detail="Registrar authentication required.")
 
 def authorize_registrar(actor:dict,business:Business,write:bool=True):
@@ -156,7 +178,7 @@ def progress_business(business_id:str,action:BusinessWorkflowAction,actor:dict=D
     db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="STATUS_CHANGED",previous_status=previous,new_status=business.status,actor=actor["registrar_id"],note=action.note))
     db.commit(); db.refresh(business); return business
 @app.get("/api/v1/business-registry/businesses/{business_id}",response_model=BusinessOut)
-def get_business(business_id:str,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
+def get_business(business_id:str,actor:dict=Depends(require_registrar_key),db:Session=Depends(get_db)):
     business=db.get(Business,business_id)
     if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
     authorize_registrar(actor,business,write=False)
@@ -188,14 +210,14 @@ def submit_statutory_filing(business_id:str,payload:StatutoryFilingCreate,db:Ses
     db.commit(); db.refresh(filing); return filing
 
 @app.get("/api/v1/business-registry/businesses/{business_id}/filings",response_model=list[StatutoryFilingOut])
-def list_statutory_filings(business_id:str,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
+def list_statutory_filings(business_id:str,actor:dict=Depends(require_registrar_key),db:Session=Depends(get_db)):
     business=db.get(Business,business_id)
     if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
     authorize_registrar(actor,business,write=False)
     return db.scalars(select(BusinessStatutoryFiling).where(BusinessStatutoryFiling.business_id==business_id).order_by(BusinessStatutoryFiling.created_at.desc())).all()
 
 @app.post("/api/v1/business-registry/filings/{filing_id}/decision",response_model=StatutoryFilingOut)
-def decide_statutory_filing(filing_id:str,payload:StatutoryFilingDecision,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
+def decide_statutory_filing(filing_id:str,payload:StatutoryFilingDecision,actor:dict=Depends(require_registrar_key),db:Session=Depends(get_db)):
     filing=db.get(BusinessStatutoryFiling,filing_id)
     if filing is None: raise HTTPException(status_code=404,detail="Statutory filing not found.")
     business=db.get(Business,filing.business_id)
@@ -235,14 +257,14 @@ def submit_ownership_change(business_id:str,payload:OwnershipChangeCreate,db:Ses
     db.commit(); db.refresh(change); return change
 
 @app.get("/api/v1/business-registry/businesses/{business_id}/ownership-changes",response_model=list[OwnershipChangeOut])
-def list_ownership_changes(business_id:str,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
+def list_ownership_changes(business_id:str,actor:dict=Depends(require_registrar_key),db:Session=Depends(get_db)):
     business=db.get(Business,business_id)
     if business is None: raise HTTPException(status_code=404,detail="Business registration not found.")
     authorize_registrar(actor,business,write=False)
     return db.scalars(select(BusinessOwnershipChange).where(BusinessOwnershipChange.business_id==business_id).order_by(BusinessOwnershipChange.created_at.desc())).all()
 
 @app.post("/api/v1/business-registry/ownership-changes/{change_id}/decision",response_model=OwnershipChangeOut)
-def decide_ownership_change(change_id:str,payload:OwnershipChangeDecision,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
+def decide_ownership_change(change_id:str,payload:OwnershipChangeDecision,actor:dict=Depends(require_registrar_key),db:Session=Depends(get_db)):
     change=db.get(BusinessOwnershipChange,change_id)
     if change is None: raise HTTPException(status_code=404,detail="Ownership change request not found.")
     business=db.get(Business,change.business_id)
