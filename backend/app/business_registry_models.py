@@ -35,3 +35,4 @@ class BusinessRegistryEvent(BusinessRegistryBase):
     event_type:Mapped[str]=mapped_column(String(48)); previous_status:Mapped[str|None]=mapped_column(String(24),nullable=True)
     new_status:Mapped[str]=mapped_column(String(24)); actor:Mapped[str]=mapped_column(String(120))
     note:Mapped[str|None]=mapped_column(Text,nullable=True); occurred_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+    business:Mapped[Business]=relationship(back_populates="events")
