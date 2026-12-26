@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.sindh_main import app
 
 
 def test_sindh_directory_is_synthetic_and_seeded():
