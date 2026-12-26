@@ -1,0 +1,32 @@
+name: department-boundary-validation
+
+on:
+  push:
+    paths:
+      - "apps/**"
+      - "compose.yaml"
+      - "scripts/check-department-boundaries.py"
+      - ".github/workflows/department-boundary-validation.yml"
+  pull_request:
+    paths:
+      - "apps/**"
+      - "compose.yaml"
+      - "scripts/check-department-boundaries.py"
+      - ".github/workflows/department-boundary-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-boundaries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check standalone app boundaries
+        run: python scripts/check-department-boundaries.py
+      - name: Validate Compose configuration
+        run: docker compose --env-file .env.example config --quiet
