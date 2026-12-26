@@ -64,8 +64,10 @@ def submit_relationship_request(
     if existing_link:
         raise HTTPException(status_code=409, detail="A relationship between these synthetic records already exists")
     pending = db.scalar(select(FamilyRelationshipRequest).where(
-        FamilyRelationshipRequest.requester_citizen_id == citizen_id,
-        FamilyRelationshipRequest.related_citizen_id == target.citizen_id,
+        or_(
+            (FamilyRelationshipRequest.requester_citizen_id == citizen_id) & (FamilyRelationshipRequest.related_citizen_id == target.citizen_id),
+            (FamilyRelationshipRequest.requester_citizen_id == target.citizen_id) & (FamilyRelationshipRequest.related_citizen_id == citizen_id),
+        ),
         FamilyRelationshipRequest.status == "PENDING",
     ))
     if pending:
@@ -85,8 +87,8 @@ def submit_relationship_request(
         request_id=row.request_id, event_type="SUBMITTED",
         actor_id=citizen_id, details="Citizen submitted a synthetic family relationship request",
     ))
-    notify(db, citizen_id, "FAMILY_RELATIONSHIP_SUBMITTED", row.request_id)
-    notify(db, target.citizen_id, "FAMILY_RELATIONSHIP_CONSENT_REQUIRED", row.request_id)
+    notify(db, citizen_id, "FAMILY_RELATIONSHIP_SUBMITTED")
+    notify(db, target.citizen_id, "FAMILY_RELATIONSHIP_CONSENT_REQUIRED")
     db.commit()
     db.refresh(row)
     return _request_out(row)
@@ -119,7 +121,7 @@ def respond_to_relationship_request(
         details=payload.reason.strip(),
     ))
     if payload.decision == "DECLINE":
-        notify(db, row.requester_citizen_id, "FAMILY_RELATIONSHIP_REJECTED", row.request_id)
+        notify(db, row.requester_citizen_id, "FAMILY_RELATIONSHIP_REJECTED")
     db.commit()
     db.refresh(row)
     return _request_out(row)
@@ -217,7 +219,7 @@ def decide_relationship_request(
         request_id=row.request_id, event_type=event_type,
         actor_id=staff["staff_id"], details=payload.reason.strip(),
     ))
-    notify(db, row.requester_citizen_id, notice_type, row.request_id)
+    notify(db, row.requester_citizen_id, notice_type)
     db.commit()
     db.refresh(row)
     return _request_out(row)
