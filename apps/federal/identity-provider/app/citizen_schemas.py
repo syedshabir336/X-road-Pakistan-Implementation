@@ -33,3 +33,37 @@ class CitizenSelfOut(BaseModel):
     identity_status: str
     family_id: str
     data_classification: str
+
+
+from datetime import datetime
+from typing import Any, Literal
+
+class ProfileChangeCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    full_name: str | None = Field(default=None, min_length=2, max_length=160)
+    province: str | None = Field(default=None, min_length=2, max_length=40)
+    district: str | None = Field(default=None, min_length=2, max_length=80)
+    tehsil: str | None = Field(default=None, min_length=2, max_length=80)
+    present_address: str | None = Field(default=None, min_length=3, max_length=240)
+    permanent_address: str | None = Field(default=None, min_length=3, max_length=240)
+    note: str | None = Field(default=None, max_length=500)
+
+class CardRequestCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    card_type: Literal["NEW", "REPLACEMENT", "RENEWAL"]
+    note: str | None = Field(default=None, max_length=500)
+
+class ServiceDecision(BaseModel):
+    decision: Literal["APPROVE", "REJECT"]
+    reason: str = Field(min_length=3, max_length=500)
+
+class ServiceRequestOut(BaseModel):
+    request_id: str
+    request_type: str
+    status: str
+    payload: dict[str, Any]
+    citizen_note: str
+    decision_reason: str | None
+    card_reference: str | None
+    created_at: datetime
+    updated_at: datetime
