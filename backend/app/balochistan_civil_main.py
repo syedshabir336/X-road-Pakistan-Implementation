@@ -92,7 +92,7 @@ def bootstrap_users(db: Session):
 
 
 def check_xroad_client(client: str | None):
-    require_xroad = os.getenv("BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT", "false").lower() in {"1", "true", "yes"}
+    require_xroad = os.getenv("BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT", "true").lower() in {"1", "true", "yes"}
     allowed = {
         item.strip() for item in os.getenv("BALOCHISTAN_CIVIL_XROAD_ALLOWED_CLIENTS", "").split(",")
         if item.strip()
