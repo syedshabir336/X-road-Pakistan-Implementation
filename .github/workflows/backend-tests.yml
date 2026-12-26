@@ -31,6 +31,11 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
-      - name: Validate Docker Compose configuration
+      - name: Validate private-by-default civil API topology
         working-directory: .
-        run: docker compose config --quiet
+        run: |
+          docker compose config --format json | python -c 'import json,sys; s=json.load(sys.stdin)["services"]["balochistan-civil-api"]; assert not s.get("ports"); assert s["environment"]["BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT"] == "true"; assert "ss5-civil-backend" in s["networks"]'
+      - name: Validate developer-only override
+        working-directory: .
+        run: |
+          docker compose -f compose.yaml -f compose.dev.yaml config --format json | python -c 'import json,sys; s=json.load(sys.stdin)["services"]["balochistan-civil-api"]; assert s["environment"]["BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT"] == "false"; assert any(p.get("published") == "8600" and p.get("host_ip") == "127.0.0.1" for p in s["ports"])'
