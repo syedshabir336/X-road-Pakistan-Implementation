@@ -106,7 +106,7 @@ def test_ownership_change_requires_registrar_approval_and_preserves_history(clie
         "reason":"Synthetic transfer and capital update","submitted_by":"SYNTHETIC-APPLICANT-001"})
     assert change.status_code==201 and change.json()["status"]=="SUBMITTED"
     change_id=change.json()["change_id"]
-    assert client.get(f"/api/v1/business-registry/businesses/{business_id}").status_code==200
+    assert client.get(f"/api/v1/business-registry/businesses/{business_id}").status_code==401
     denied=client.post(f"/api/v1/business-registry/ownership-changes/{change_id}/decision",json={"decision":"ACCEPTED"})
     assert denied.status_code==401
     decision=client.post(f"/api/v1/business-registry/ownership-changes/{change_id}/decision",headers=headers,json={"decision":"ACCEPTED"})
