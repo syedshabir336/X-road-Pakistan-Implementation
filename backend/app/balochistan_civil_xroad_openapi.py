@@ -11,6 +11,17 @@ BALOCHISTAN_CIVIL_XROAD_OPENAPI = {
     },
     "servers": [{"url": "http://pakgov-balochistan-civil:8000"}],
     "paths": {
+        "/api/v1/balochistan/local-government-offices": {
+            "get": {
+                "operationId": "listBalochistanLocalGovernmentOffices",
+                "summary": "List synthetic local-government offices by type or district",
+                "parameters": [
+                    {"name": "office_type", "in": "query", "required": False, "schema": {"type": "string", "enum": ["MUNICIPAL_CORPORATION", "MUNICIPAL_COMMITTEE", "TOWN_COMMITTEE", "DISTRICT_COUNCIL"]}},
+                    {"name": "district_code", "in": "query", "required": False, "schema": {"type": "string"}}
+                ],
+                "responses": {"200": {"description": "Synthetic local-government offices"}}
+            }
+        },
         "/api/v1/balochistan/civil-registrations": {
             "post": {
                 "operationId": "submitBalochistanCivilRegistration",
