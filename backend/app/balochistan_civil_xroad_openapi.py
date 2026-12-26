@@ -98,14 +98,10 @@ BALOCHISTAN_CIVIL_XROAD_OPENAPI = {
         "schemas": {
             "CivilRegistrationCreate": {
                 "type": "object",
-                "required": ["event_type", "local_government_code", "local_government_name", "district_code", "district_name", "tehsil_or_town", "event_date", "event_place", "subject_name", "applicant_name", "applicant_relationship"],
+                "required": ["event_type", "local_government_code", "event_date", "event_place", "subject_name", "applicant_name", "applicant_relationship"],
                 "properties": {
                     "event_type": {"type": "string", "enum": ["BIRTH", "DEATH", "MARRIAGE"]},
                     "local_government_code": {"type": "string"},
-                    "local_government_name": {"type": "string"},
-                    "district_code": {"type": "string"},
-                    "district_name": {"type": "string"},
-                    "tehsil_or_town": {"type": "string"},
                     "event_date": {"type": "string", "format": "date"},
                     "event_place": {"type": "string"},
                     "subject_name": {"type": "string"},
