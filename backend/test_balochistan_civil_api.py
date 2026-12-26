@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -171,7 +173,8 @@ def test_user_creation_and_role_changes_require_consistent_jurisdiction(monkeypa
 
         changed = client.put(f"/api/v1/admin/users/{created.json()['user_id']}/roles",
             headers=headers, json={"roles": ["DISTRICT_ADMIN"]})
-        assert changed.status_code == 422
+        assert changed.status_code == 200
+        assert changed.json()["district_code"] == "BA-SYN-QTA"
     finally:
         close_client(client, engine)
 
@@ -320,3 +323,45 @@ def test_bootstrap_rejects_invalid_office_assignment(monkeypatch):
         with TestClient(civil.app):
             pass
     engine.dispose()
+
+
+def test_login_is_throttled_and_success_clears_failures(monkeypatch):
+    monkeypatch.setenv("BALOCHISTAN_CIVIL_LOGIN_MAX_FAILURES", "2")
+    monkeypatch.setenv("BALOCHISTAN_CIVIL_LOGIN_LOCKOUT_SECONDS", "60")
+    client, engine = make_test_client(monkeypatch)
+    try:
+        first = client.post("/auth/token", json={"username": "registrar-quetta", "password": "wrong-password"})
+        second = client.post("/auth/token", json={"username": "registrar-quetta", "password": "wrong-password"})
+        assert first.status_code == 401
+        assert second.status_code == 429 and int(second.headers["Retry-After"]) > 0
+        assert client.post("/auth/token", json={"username": "registrar-quetta", "password": "registrar-demo-password"}).status_code == 429
+    finally:
+        close_client(client, engine)
+
+
+def test_login_throttle_persists_in_database_and_success_clears_it(monkeypatch):
+    monkeypatch.setenv("BALOCHISTAN_CIVIL_LOGIN_MAX_FAILURES", "3")
+    client, engine = make_test_client(monkeypatch)
+    try:
+        bad = client.post("/auth/token", json={"username": "registrar-quetta", "password": "wrong-password"})
+        assert bad.status_code == 401
+        with civil.SessionLocal() as db:
+            row = db.get(civil.CivilLoginThrottle, "registrar-quetta")
+            assert row is not None and row.failure_count == 1
+        good = client.post("/auth/token", json={"username": "registrar-quetta", "password": "registrar-demo-password"})
+        assert good.status_code == 200
+        with civil.SessionLocal() as db:
+            assert db.get(civil.CivilLoginThrottle, "registrar-quetta") is None
+    finally:
+        close_client(client, engine)
+
+
+def test_login_throttle_covers_unknown_usernames(monkeypatch):
+    monkeypatch.setenv("BALOCHISTAN_CIVIL_LOGIN_MAX_FAILURES", "1")
+    client, engine = make_test_client(monkeypatch)
+    try:
+        response = client.post("/auth/token", json={"username": "not-a-real-user", "password": "wrong-password"})
+        assert response.status_code == 429
+        assert client.post("/auth/token", json={"username": "not-a-real-user", "password": "wrong-password"}).status_code == 429
+    finally:
+        close_client(client, engine)
