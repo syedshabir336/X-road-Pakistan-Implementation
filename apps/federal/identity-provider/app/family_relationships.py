@@ -340,14 +340,17 @@ def get_my_family_tree(
     }
 
 
-def _correction_out(row: FamilyRelationshipCorrectionRequest) -> dict:
+def _correction_out(row: FamilyRelationshipCorrectionRequest, viewer_id: str | None = None) -> dict:
+    reverse_view = viewer_id == row.other_citizen_id
+    current_type = _INVERSE_RELATIONSHIPS[row.current_relationship_type] if reverse_view else row.current_relationship_type
+    proposed_type = _INVERSE_RELATIONSHIPS[row.proposed_relationship_type] if reverse_view else row.proposed_relationship_type
     return {
         "correction_id": row.correction_id,
         "relationship_id": row.relationship_id,
         "requester_citizen_id": row.requester_citizen_id,
         "other_citizen_id": row.other_citizen_id,
-        "current_relationship_type": row.current_relationship_type,
-        "proposed_relationship_type": row.proposed_relationship_type,
+        "current_relationship_type": current_type,
+        "proposed_relationship_type": proposed_type,
         "requester_reason": row.requester_reason,
         "other_party_status": row.other_party_status,
         "other_party_reason": row.other_party_reason,
@@ -367,7 +370,7 @@ def list_my_family_corrections(
         FamilyRelationshipCorrectionRequest.requester_citizen_id == citizen_id,
         FamilyRelationshipCorrectionRequest.other_citizen_id == citizen_id,
     )).order_by(FamilyRelationshipCorrectionRequest.created_at.desc()).limit(100)).all()
-    return [_correction_out(row) for row in rows]
+    return [_correction_out(row, citizen_id) for row in rows]
 
 
 @router.post("/api/v1/citizens/me/family-relationships/{relationship_id}/corrections", status_code=201)
@@ -384,8 +387,10 @@ def submit_family_correction(
     second = db.get(Citizen, link.related_citizen_id)
     if not first or not second or first.data_classification != "SYNTHETIC" or second.data_classification != "SYNTHETIC":
         raise HTTPException(status_code=403, detail="Corrections are limited to synthetic demonstration relationships")
-    if payload.proposed_relationship_type == link.relationship_type:
+    current_for_citizen = link.relationship_type if citizen_id == link.requester_citizen_id else _INVERSE_RELATIONSHIPS[link.relationship_type]
+    if payload.proposed_relationship_type == current_for_citizen:
         raise HTTPException(status_code=422, detail="Proposed relationship type is unchanged")
+    canonical_proposed_type = payload.proposed_relationship_type if citizen_id == link.requester_citizen_id else _INVERSE_RELATIONSHIPS[payload.proposed_relationship_type]
     pending = db.scalar(select(FamilyRelationshipCorrectionRequest).where(
         FamilyRelationshipCorrectionRequest.relationship_id == relationship_id,
         FamilyRelationshipCorrectionRequest.status == "PENDING",
@@ -397,7 +402,7 @@ def submit_family_correction(
         correction_id=str(uuid.uuid4()), relationship_id=relationship_id,
         requester_citizen_id=citizen_id, other_citizen_id=other_id,
         current_relationship_type=link.relationship_type,
-        proposed_relationship_type=payload.proposed_relationship_type,
+        proposed_relationship_type=canonical_proposed_type,
         requester_reason=payload.reason.strip(),
     )
     db.add(row)
@@ -409,7 +414,7 @@ def submit_family_correction(
     notify(db, other_id, "FAMILY_RELATIONSHIP_CORRECTION_CONSENT_REQUIRED")
     db.commit()
     db.refresh(row)
-    return _correction_out(row)
+    return _correction_out(row, citizen_id)
 
 
 @router.post("/api/v1/citizens/me/family-corrections/{correction_id}/consent")
@@ -437,7 +442,7 @@ def respond_to_family_correction(
     notify(db, row.requester_citizen_id, "FAMILY_RELATIONSHIP_CORRECTION_" + payload.decision)
     db.commit()
     db.refresh(row)
-    return _correction_out(row)
+    return _correction_out(row, citizen_id)
 
 
 @router.get("/api/v1/centres/family-corrections")
