@@ -37,6 +37,7 @@
       } else if(state.section==="queue") await staffQueue();
       else if(state.section==="service-queue") await staffServiceQueue();
       else if(state.section==="correction-queue") await staffCorrectionQueue();
+      else if(state.section==="family-history") await staffFamilyHistory();
     }catch(e){content.innerHTML=`<div class="empty">${escapeHtml(e.message)}</div>`;if(/session|authentication|expired/i.test(e.message)) logout(false);}
   }
   async function overview(){
@@ -117,6 +118,14 @@
     $("#refresh-queue").onclick=staffQueue;
     $$("[data-decision]",content).forEach(b=>b.onclick=async()=>{const reason=$("#reason-"+CSS.escape(b.dataset.id)).value;try{await api(`/api/v1/centres/family-relationship-requests/${encodeURIComponent(b.dataset.id)}/decision`,{method:"POST",body:JSON.stringify({decision:b.dataset.decision,reason})});toast("Decision recorded.");staffQueue();}catch(e){toast(e.message,true);}});
     $$("[data-audit]",content).forEach(b=>b.onclick=async()=>{try{const events=await api(`/api/v1/centres/family-relationship-requests/${encodeURIComponent(b.dataset.audit)}/audit`);$("#audit-"+CSS.escape(b.dataset.audit)).innerHTML=`<div class="meta"><strong>Audit history</strong><br>${events.map(ev=>escapeHtml(ev.event_type)+" · "+escapeHtml(ev.actor_id)+" · "+date(ev.occurred_at)).join("<br>")}</div>`;}catch(e){toast(e.message,true);}});
+  }
+
+
+  async function staffFamilyHistory(){
+    content.innerHTML='<div class="section-head"><div><h2>Family member history</h2><p>Record synthetic deceased-member annotations and historical clarifications. These notes do not alter a citizen identity status or an authoritative record.</p></div></div><form id="history-form" class="card form-card"><label class="field">Synthetic citizen ID<input name="citizen_id" required maxlength="32"></label><div class="form-grid"><label class="field">Event type<select name="event_type"><option value="DECEASED_RECORDED">Deceased recorded (synthetic)</option><option value="HISTORICAL_NOTE">Historical relationship note</option><option value="STATUS_CLARIFICATION">Status clarification</option></select></label><label class="field">Effective date<input name="effective_date" type="date" required></label></div><label class="field">Evidence/context note<textarea name="note" minlength="3" maxlength="500" required></textarea></label><button class="button button-primary">Record history annotation</button><button class="button button-secondary" type="button" id="load-history">Load history</button></form><div id="history-results"></div>';
+    $("#history-form").onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));const citizenId=data.citizen_id;delete data.citizen_id;try{await api("/api/v1/citizens/"+encodeURIComponent(citizenId)+"/family-history-events",{method:"POST",body:JSON.stringify(data)});toast("Synthetic family history annotation recorded.");loadHistory(citizenId);}catch(err){toast(err.message,true);}};
+    $("#load-history").onclick=()=>loadHistory($("#history-form [name=citizen_id]").value.trim());
+    async function loadHistory(citizenId){if(!citizenId){toast("Enter a synthetic citizen ID.",true);return;}try{const rows=await api("/api/v1/citizens/"+encodeURIComponent(citizenId)+"/family-history-events");$("#history-results").innerHTML='<div class="section-head"><div><h2>Recorded history</h2></div></div>'+(rows.map(row=>'<article class="card"><div class="card-top"><div><h3>'+escapeHtml(row.event_type.replaceAll("_"," "))+'</h3><div class="meta">Effective '+escapeHtml(row.effective_date)+' · Recorded by '+escapeHtml(row.recorded_by)+'</div></div>'+chip("SYNTHETIC")+'</div><div class="meta">'+escapeHtml(row.note)+'</div></article>').join("")||'<div class="empty">No history annotations found.</div>');}catch(err){toast(err.message,true);}}
   }
 
   async function staffCorrectionQueue(){
