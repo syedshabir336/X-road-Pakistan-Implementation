@@ -132,8 +132,9 @@ def submit_ownership_change(business_id:str,payload:OwnershipChangeCreate,db:Ses
     next_paid=payload.paid_up_share_capital if payload.paid_up_share_capital is not None else business.paid_up_share_capital
     if next_authorized is not None and next_paid is not None and next_paid>next_authorized:
         raise HTTPException(status_code=422,detail="Paid-up share capital cannot exceed authorized share capital.")
+    current_owners=[{"full_name":o.full_name,"identity_reference":o.identity_reference,"role":o.role,"ownership_percent":o.ownership_percent,"is_beneficial_owner":o.is_beneficial_owner} for o in db.scalars(select(BusinessOwner).where(BusinessOwner.business_id==business_id)).all()]
     change=BusinessOwnershipChange(change_id=str(uuid4()),business_id=business_id,
-        proposed_owners=[o.model_dump() for o in payload.owners],
+        previous_owners=current_owners,proposed_owners=[o.model_dump() for o in payload.owners],
         authorized_share_capital=payload.authorized_share_capital,paid_up_share_capital=payload.paid_up_share_capital,
         currency=payload.currency,reason=payload.reason,status="SUBMITTED",submitted_by=payload.submitted_by)
     db.add(change)
