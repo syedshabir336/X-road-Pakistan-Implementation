@@ -125,3 +125,47 @@ def test_xroad_client_uses_configured_ca_bundle(monkeypatch):
     monkeypatch.setattr(httpx, "Client", client_factory)
     verify_identity_via_xroad(IdentityVerifyRequest(cnic="00000-0000000-0"))
     assert seen["verify"] == "/etc/ssl/certs/xroad-test-ca.pem"
+
+
+def test_nadra_request_has_generated_correlation_id_and_uses_bounded_timeout(monkeypatch):
+    import uuid
+
+    monkeypatch.setenv("XROAD_NADRA_VERIFY_URL", "https://security-server.example/r1/demo")
+    monkeypatch.setenv("XROAD_CLIENT_ID", "GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL")
+    monkeypatch.setenv("XROAD_TIMEOUT_SECONDS", "7")
+    seen = {}
+
+    def handler(request):
+        seen["request_id"] = request.headers["X-Request-ID"]
+        seen["client"] = request.headers["X-Road-Client"]
+        return httpx.Response(200, json={
+            "verified": True,
+            "citizen_id": "PK-SYN-000001",
+            "identity_status": "ACTIVE",
+            "data_classification": "SYNTHETIC",
+            "message": "Matched synthetic demonstration record.",
+        })
+
+    real_client = httpx.Client
+
+    def client_factory(**kwargs):
+        seen["timeout"] = kwargs["timeout"]
+        return real_client(transport=httpx.MockTransport(handler), **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", client_factory)
+    verify_identity_via_xroad(IdentityVerifyRequest(cnic="00000-0000000-0"))
+
+    uuid.UUID(seen["request_id"])
+    assert seen["client"] == "GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL"
+    assert seen["timeout"].read == 7.0
+    assert seen["timeout"].connect == 5.0
+
+
+@pytest.mark.parametrize("timeout", ["0", "61", "not-a-number"])
+def test_nadra_client_rejects_unsafe_timeout_configuration(monkeypatch, timeout):
+    monkeypatch.setenv("XROAD_NADRA_VERIFY_URL", "https://security-server.example/r1/demo")
+    monkeypatch.setenv("XROAD_CLIENT_ID", "GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL")
+    monkeypatch.setenv("XROAD_TIMEOUT_SECONDS", timeout)
+
+    with pytest.raises(XRoadNotConfigured):
+        verify_identity_via_xroad(IdentityVerifyRequest(cnic="00000-0000000-0"))
