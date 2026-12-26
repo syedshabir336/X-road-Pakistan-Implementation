@@ -1,0 +1,130 @@
+name: pakistan-digital-government
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: pakgov-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pakistan_gov}
+      POSTGRES_USER: ${POSTGRES_USER:-pakistan_gov}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-only-change-me}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pakistan_gov} -d ${POSTGRES_DB:-pakistan_gov}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  nadra-api:
+    build: ./backend
+    container_name: pakgov-synthetic-nadra
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://pakistan_gov:local-demo-only-change-me@db:5432/pakistan_gov}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # X-Road 7 local development/test trust domain.
+  # Test CA and default UI credentials are NEVER production-safe.
+  ca:
+    image: ghcr.io/nordic-institute/xrddev-testca:latest
+    container_name: pakgov-xroad-ca
+    ports:
+      - "127.0.0.1:8888:8888"
+    volumes:
+      - ca-data:/home/ca
+    networks: [xroad-network]
+    restart: unless-stopped
+
+  cs:
+    image: niis/xroad-central-server:noble-7.8.3
+    container_name: pakgov-xroad-cs
+    hostname: cs
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - cs-db-data:/var/lib/postgresql/16/main
+      - cs-conf-data:/etc/xroad
+    networks: [xroad-network]
+    depends_on: [ca]
+    restart: unless-stopped
+
+  # SS1: management services + NADRA-style provider security server.
+  ss1:
+    image: niis/xroad-security-server-sidecar:7.8.3
+    container_name: pakgov-xroad-ss1
+    hostname: ss1
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:1000:4000"
+      - "127.0.0.1:1080:8080"
+      - "127.0.0.1:1443:8443"
+    volumes:
+      - ss1-db-data:/var/lib/xroad
+      - ss1-conf-data:/etc/xroad
+    networks: [xroad-network]
+    depends_on: [cs, ca, nadra-api]
+    restart: unless-stopped
+
+  # SS2: federal/agency consumer.
+  ss2:
+    image: niis/xroad-security-server-sidecar:7.8.3
+    container_name: pakgov-xroad-ss2
+    hostname: ss2
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:2000:4000"
+      - "127.0.0.1:2080:8080"
+      - "127.0.0.1:2443:8443"
+    volumes:
+      - ss2-db-data:/var/lib/xroad
+      - ss2-conf-data:/etc/xroad
+    networks: [xroad-network]
+    depends_on: [cs, ca]
+    restart: unless-stopped
+
+  # SS3: provincial agency/provider security server placeholder.
+  ss3:
+    image: niis/xroad-security-server-sidecar:7.8.3
+    container_name: pakgov-xroad-ss3
+    hostname: ss3
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:3000:4000"
+      - "127.0.0.1:3080:8080"
+      - "127.0.0.1:3443:8443"
+    volumes:
+      - ss3-db-data:/var/lib/xroad
+      - ss3-conf-data:/etc/xroad
+    networks: [xroad-network]
+    depends_on: [cs, ca]
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  ca-data:
+  cs-db-data:
+  cs-conf-data:
+  ss1-db-data:
+  ss1-conf-data:
+  ss2-db-data:
+  ss2-conf-data:
+  ss3-db-data:
+  ss3-conf-data:
+
+networks:
+  xroad-network:
+    name: pakgov-xroad-network
+    driver: bridge
