@@ -9,7 +9,7 @@ Each application must own its runtime entry point, dependency lock/requirements,
 
 Shared protocol code belongs in a separately versioned `packages/` library; it must not contain department-specific business rules or data models.
 
-The extracted `apps/` directories are the active source for root Compose services. The legacy `backend/` tree is retained temporarily for compatibility regression tests and migration reference; it is not the build context for deployed Compose services. Do not add new features to the legacy copy. Retire it only after compatibility tests and migration assets have been deliberately relocated or replaced.
+The extracted `apps/` directories are the active source for root Compose services. See the [legacy backend retirement audit](../docs/legacy-backend-retirement.md) for the remaining compatibility suite, migration references, and required deletion gates. The legacy `backend/` tree is retained temporarily for compatibility regression tests and migration reference; it is not the build context for deployed Compose services. Do not add new features to the legacy copy. Retire it only after compatibility tests and migration assets have been deliberately relocated or replaced.
 
 
 ## Independent image publishing
