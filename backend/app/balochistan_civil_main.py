@@ -9,12 +9,15 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from .balochistan_civil_auth import issue_access_token, verify_access_token, verify_password
+from .balochistan_civil_auth import generate_api_key, hash_api_key, hash_password, issue_access_token, verify_access_token, verify_password
 from .balochistan_civil_models import (
-    CivilRegistration, CivilRegistrationAudit, LocalGovernmentOffice,
+    CivilApiKey, CivilApiKeyRole, CivilRegistration, CivilRegistrationAudit, CivilSecurityAudit,
+    CivilUser, CivilUserRole, LocalGovernmentOffice,
 )
 from .balochistan_civil_schemas import (
-    CivilAuthLogin, CivilAuthTokenOut, CivilRegistrationAuditOut, CivilRegistrationCreate, CivilRegistrationOut,
+    CivilApiKeyCreate, CivilApiKeyCreated, CivilApiKeyOut, CivilAuthLogin, CivilAuthTokenOut,
+    CivilRegistrationAuditOut, CivilRegistrationCreate, CivilRegistrationOut, CivilUserCreate,
+    CivilUserOut, CivilUserRolesUpdate, CivilUserStatusUpdate,
     CivilWorkflowAction, LocalGovernmentOfficeOut,
 )
 from .balochistan_civil_xroad_openapi import BALOCHISTAN_CIVIL_XROAD_OPENAPI
@@ -27,33 +30,105 @@ CONNECT_ARGS = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite")
 engine = create_engine(DATABASE_URL, connect_args=CONNECT_ARGS, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
-VALID_ROLES = {"PROVINCIAL_ADMIN", "DISTRICT_ADMIN", "LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR"}
+VALID_ROLES = {
+    "PROVINCIAL_ADMIN", "DISTRICT_ADMIN", "LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR",
+    "REGISTRATION_OFFICER", "SYSTEM_ADMINISTRATOR", "SECURITY_OFFICER",
+    "SERVICE_ADMINISTRATOR", "OBSERVER",
+}
+XROAD_API_KEY_ROLES = {
+    "REGISTRATION_OFFICER", "SYSTEM_ADMINISTRATOR", "SECURITY_OFFICER",
+    "SERVICE_ADMINISTRATOR", "OBSERVER",
+}
 
-def load_users() -> dict:
+
+def has_role(user: dict, *roles: str) -> bool:
+    return bool(set(user.get("roles", [])) & set(roles))
+
+
+def security_event(db: Session, actor: str, event_type: str, target: str, details: str | None = None):
+    db.add(CivilSecurityAudit(
+        event_id=str(uuid4()), actor=actor, event_type=event_type,
+        target=target, details=details,
+    ))
+
+
+def bootstrap_users(db: Session):
+    raw = os.getenv("BALOCHISTAN_CIVIL_BOOTSTRAP_USERS", "")
+    if not raw:
+        return
     try:
-        users = json.loads(os.getenv("BALOCHISTAN_CIVIL_DEMO_USERS", "{}"))
+        users = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise HTTPException(status_code=503, detail="Authentication configuration is invalid.") from exc
-    if not isinstance(users, dict) or not users:
-        raise HTTPException(status_code=503, detail="No users configured; authentication is disabled.")
-    return users
+        raise RuntimeError("BALOCHISTAN_CIVIL_BOOTSTRAP_USERS must be valid JSON.") from exc
+    if not isinstance(users, dict):
+        raise RuntimeError("BALOCHISTAN_CIVIL_BOOTSTRAP_USERS must be a JSON object.")
+    for username, entry in users.items():
+        if not isinstance(entry, dict) or db.query(CivilUser).filter_by(username=username).first():
+            continue
+        roles = entry.get("roles", [])
+        if not isinstance(roles, list) or not roles or not set(roles).issubset(VALID_ROLES):
+            raise RuntimeError(f"Bootstrap user {username!r} has invalid roles.")
+        required = {"subject", "password_salt", "password_hash"}
+        if not required.issubset(entry):
+            raise RuntimeError(f"Bootstrap user {username!r} is missing credentials.")
+        user = CivilUser(
+            user_id=str(uuid4()), username=username, subject=entry["subject"],
+            password_salt=entry["password_salt"], password_hash=entry["password_hash"],
+            is_active=True, district_code=entry.get("district_code"), office_code=entry.get("office_code"),
+        )
+        db.add(user)
+        db.flush()
+        db.add_all([CivilUserRole(user_id=user.user_id, role=role) for role in sorted(set(roles))])
+        security_event(db, "bootstrap", "USER_BOOTSTRAPPED", username, ",".join(sorted(set(roles))))
+    db.commit()
 
 
-def current_user(authorization: str | None = Header(default=None)):
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Bearer authentication required.")
-    claims = verify_access_token(authorization.removeprefix("Bearer ").strip())
-    if not claims or claims.get("role") not in VALID_ROLES:
-        raise HTTPException(status_code=401, detail="Invalid or expired bearer token.")
-    return claims
+def current_user(authorization: str | None = Header(default=None), db: Session = Depends(lambda: None)):
+    # FastAPI overrides this dependency below with the request-scoped DB session.
+    raise RuntimeError("current_user dependency must be bound to get_db")
+
+
+def authenticated_user(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+):
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    if authorization.startswith("Bearer "):
+        claims = verify_access_token(authorization.removeprefix("Bearer ").strip())
+        if not claims:
+            raise HTTPException(status_code=401, detail="Invalid or expired bearer token.")
+        user = db.get(CivilUser, claims["user_id"])
+        if user is None or not user.is_active:
+            raise HTTPException(status_code=401, detail="User account is inactive or no longer exists.")
+        roles = list(db.scalars(select(CivilUserRole.role).where(CivilUserRole.user_id == user.user_id)))
+        if not roles:
+            raise HTTPException(status_code=403, detail="User has no assigned roles.")
+        return {
+            "user_id": user.user_id, "subject": user.subject, "username": user.username,
+            "roles": roles, "district_code": user.district_code, "office_code": user.office_code,
+        }
+    prefix = "X-Road-ApiKey token="
+    if authorization.startswith(prefix):
+        raw_key = authorization[len(prefix):].strip()
+        key = db.scalar(select(CivilApiKey).where(CivilApiKey.key_hash == hash_api_key(raw_key), CivilApiKey.is_active.is_(True)))
+        if key is None:
+            raise HTTPException(status_code=401, detail="Invalid or revoked API key.")
+        roles = list(db.scalars(select(CivilApiKeyRole.role).where(CivilApiKeyRole.api_key_id == key.api_key_id)))
+        key.last_used_at = datetime.now(timezone.utc)
+        db.commit()
+        return {"subject": f"api-key:{key.api_key_id}", "username": key.name, "roles": roles,
+                "district_code": None, "office_code": None, "api_key_id": key.api_key_id}
+    raise HTTPException(status_code=401, detail="Unsupported authentication scheme.")
+
 
 def require_record_scope(record, user):
-    role = user["role"]
-    if role == "PROVINCIAL_ADMIN":
+    roles = set(user.get("roles", []))
+    if "PROVINCIAL_ADMIN" in roles:
         return
-    if role == "DISTRICT_ADMIN" and user.get("district_code") == record.district_code:
+    if "DISTRICT_ADMIN" in roles and user.get("district_code") == record.district_code:
         return
-    if role in {"LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR"} and user.get("office_code") == record.local_government_code:
+    if roles & {"LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR"} and user.get("office_code") == record.local_government_code:
         return
     raise HTTPException(status_code=403, detail="Your assigned jurisdiction does not cover this record.")
 
@@ -76,6 +151,7 @@ def get_db():
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     with SessionLocal() as db:
+        bootstrap_users(db)
         if db.query(LocalGovernmentOffice).count() == 0:
             db.add_all([
                 LocalGovernmentOffice(office_code="LG-DEMO-QTA", office_name="Quetta Municipal Corporation (Demo)", office_type="MUNICIPAL_CORPORATION", district_code="BA-SYN-QTA", district_name="Quetta (Demo)", tehsil_or_town="Quetta (Demo)", is_demo=True, data_classification="SYNTHETIC"),
@@ -89,12 +165,12 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Balochistan Local Government — Civil Registration (Synthetic)",
-    version="0.2.0",
+    version="0.3.0",
     description=(
         "Birth, death and marriage registration workflow demonstrator. "
         "Synthetic data only; not an official government service. No real certificates "
         "are issued. Registration, record, history and workflow routes require the "
-        "short-lived signed bearer tokens issued by the login endpoint and jurisdiction-scoped roles. "
+        "database-backed multi-role accounts, revocable role-scoped API keys and jurisdiction-scoped permissions. "
         "Do not expose this service publicly or use real personal data."
     ),
     lifespan=lifespan,
@@ -107,19 +183,150 @@ def xroad_openapi_description():
 
 
 @app.post("/auth/token", response_model=CivilAuthTokenOut, tags=["authentication"])
-def login(payload: CivilAuthLogin):
-    user = load_users().get(payload.username)
-    if (not isinstance(user, dict) or user.get("role") not in VALID_ROLES
-        or not isinstance(user.get("subject"), str) or not verify_password(payload.password, user)):
+def login(payload: CivilAuthLogin, db: Session = Depends(get_db)):
+    user = db.scalar(select(CivilUser).where(CivilUser.username == payload.username))
+    credentials = {"password_salt": user.password_salt, "password_hash": user.password_hash} if user else {}
+    if user is None or not user.is_active or not verify_password(payload.password, credentials):
         raise HTTPException(status_code=401, detail="Invalid username or password.")
+    roles = list(db.scalars(select(CivilUserRole.role).where(CivilUserRole.user_id == user.user_id)))
+    if not roles:
+        raise HTTPException(status_code=403, detail="User has no assigned roles.")
     try:
         ttl = int(os.getenv("BALOCHISTAN_CIVIL_ACCESS_TOKEN_TTL_SECONDS", "900"))
         if not 60 <= ttl <= 3600:
             raise ValueError
-        token = issue_access_token(user, ttl_seconds=ttl)
+        token = issue_access_token({
+            "user_id": user.user_id, "subject": user.subject, "roles": roles,
+            "district_code": user.district_code, "office_code": user.office_code,
+        }, ttl_seconds=ttl)
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=503, detail="Authentication signing configuration is invalid.") from exc
     return CivilAuthTokenOut(access_token=token, expires_in=ttl)
+
+
+@app.get("/api/v1/admin/me", tags=["administration"])
+def admin_me(user: dict = Depends(authenticated_user)):
+    return {key: user.get(key) for key in ("subject", "username", "roles", "district_code", "office_code")}
+
+
+@app.get("/api/v1/admin/users", response_model=list[CivilUserOut], tags=["administration"])
+def list_users(user: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
+    if not has_role(user, "SYSTEM_ADMINISTRATOR"):
+        raise HTTPException(status_code=403, detail="System Administrator role required.")
+    output = []
+    for account in db.scalars(select(CivilUser).order_by(CivilUser.username)):
+        roles = list(db.scalars(select(CivilUserRole.role).where(CivilUserRole.user_id == account.user_id)))
+        output.append(CivilUserOut(
+            user_id=account.user_id, username=account.username, subject=account.subject,
+            roles=roles, is_active=account.is_active, district_code=account.district_code,
+            office_code=account.office_code,
+        ))
+    return output
+
+
+@app.post("/api/v1/admin/users", response_model=CivilUserOut, status_code=201, tags=["administration"])
+def create_user(payload: CivilUserCreate, actor: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
+    if not has_role(actor, "SYSTEM_ADMINISTRATOR"):
+        raise HTTPException(status_code=403, detail="System Administrator role required.")
+    if db.scalar(select(CivilUser).where(CivilUser.username == payload.username)) or db.scalar(select(CivilUser).where(CivilUser.subject == payload.subject)):
+        raise HTTPException(status_code=409, detail="Username or subject already exists.")
+    try:
+        password = hash_password(payload.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    account = CivilUser(
+        user_id=str(uuid4()), username=payload.username, subject=payload.subject,
+        password_salt=password["password_salt"], password_hash=password["password_hash"],
+        is_active=True, district_code=payload.district_code, office_code=payload.office_code,
+    )
+    db.add(account)
+    db.flush()
+    roles = sorted(set(payload.roles))
+    db.add_all([CivilUserRole(user_id=account.user_id, role=role) for role in roles])
+    security_event(db, actor["subject"], "USER_CREATED", account.username, ",".join(roles))
+    db.commit()
+    return CivilUserOut(user_id=account.user_id, username=account.username, subject=account.subject,
+        roles=roles, is_active=account.is_active, district_code=account.district_code, office_code=account.office_code)
+
+
+@app.put("/api/v1/admin/users/{user_id}/roles", response_model=CivilUserOut, tags=["administration"])
+def update_user_roles(user_id: str, payload: CivilUserRolesUpdate, actor: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
+    if not has_role(actor, "SYSTEM_ADMINISTRATOR"):
+        raise HTTPException(status_code=403, detail="System Administrator role required.")
+    account = db.get(CivilUser, user_id)
+    if account is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+    db.query(CivilUserRole).filter_by(user_id=user_id).delete()
+    roles = sorted(set(payload.roles))
+    db.add_all([CivilUserRole(user_id=user_id, role=role) for role in roles])
+    security_event(db, actor["subject"], "USER_ROLES_CHANGED", account.username, ",".join(roles))
+    db.commit()
+    return CivilUserOut(user_id=account.user_id, username=account.username, subject=account.subject,
+        roles=roles, is_active=account.is_active, district_code=account.district_code, office_code=account.office_code)
+
+
+@app.patch("/api/v1/admin/users/{user_id}/status", response_model=CivilUserOut, tags=["administration"])
+def update_user_status(user_id: str, payload: CivilUserStatusUpdate, actor: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
+    if not has_role(actor, "SYSTEM_ADMINISTRATOR"):
+        raise HTTPException(status_code=403, detail="System Administrator role required.")
+    account = db.get(CivilUser, user_id)
+    if account is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if account.user_id == actor.get("user_id") and not payload.is_active:
+        raise HTTPException(status_code=409, detail="Administrators cannot deactivate their own account.")
+    account.is_active = payload.is_active
+    security_event(db, actor["subject"], "USER_ACTIVATED" if payload.is_active else "USER_DEACTIVATED", account.username)
+    db.commit()
+    roles = list(db.scalars(select(CivilUserRole.role).where(CivilUserRole.user_id == account.user_id)))
+    return CivilUserOut(user_id=account.user_id, username=account.username, subject=account.subject,
+        roles=roles, is_active=account.is_active, district_code=account.district_code, office_code=account.office_code)
+
+
+@app.post("/api/v1/admin/api-keys", response_model=CivilApiKeyCreated, status_code=201, tags=["administration"])
+def create_api_key(payload: CivilApiKeyCreate, actor: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
+    if not has_role(actor, "SYSTEM_ADMINISTRATOR"):
+        raise HTTPException(status_code=403, detail="System Administrator role required.")
+    raw_key = generate_api_key()
+    record = CivilApiKey(
+        api_key_id=str(uuid4()), name=payload.name, key_prefix=raw_key[:12],
+        key_hash=hash_api_key(raw_key), created_by_user_id=actor["user_id"], is_active=True,
+    )
+    roles = sorted(set(payload.roles))
+    db.add(record)
+    db.flush()
+    db.add_all([CivilApiKeyRole(api_key_id=record.api_key_id, role=role) for role in roles])
+    security_event(db, actor["subject"], "API_KEY_CREATED", record.api_key_id, ",".join(roles))
+    db.commit()
+    return CivilApiKeyCreated(api_key_id=record.api_key_id, name=record.name, key=raw_key, roles=roles)
+
+
+@app.get("/api/v1/admin/api-keys", response_model=list[CivilApiKeyOut], tags=["administration"])
+def list_api_keys(actor: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
+    if not has_role(actor, "SYSTEM_ADMINISTRATOR", "SECURITY_OFFICER"):
+        raise HTTPException(status_code=403, detail="System Administrator or Security Officer role required.")
+    output = []
+    for record in db.scalars(select(CivilApiKey).order_by(CivilApiKey.created_at.desc())):
+        roles = list(db.scalars(select(CivilApiKeyRole.role).where(CivilApiKeyRole.api_key_id == record.api_key_id)))
+        output.append(CivilApiKeyOut(
+            api_key_id=record.api_key_id, name=record.name, key_prefix=record.key_prefix,
+            roles=roles, is_active=record.is_active, created_at=record.created_at,
+            revoked_at=record.revoked_at, last_used_at=record.last_used_at,
+        ))
+    return output
+
+
+@app.delete("/api/v1/admin/api-keys/{api_key_id}", tags=["administration"])
+def revoke_api_key(api_key_id: str, actor: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
+    if not has_role(actor, "SYSTEM_ADMINISTRATOR", "SECURITY_OFFICER"):
+        raise HTTPException(status_code=403, detail="System Administrator or Security Officer role required.")
+    record = db.get(CivilApiKey, api_key_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="API key not found.")
+    record.is_active = False
+    record.revoked_at = datetime.now(timezone.utc)
+    security_event(db, actor["subject"], "API_KEY_REVOKED", api_key_id)
+    db.commit()
+    return {"status": "revoked", "api_key_id": api_key_id}
 
 
 @app.get("/health", tags=["operations"])
@@ -160,17 +367,17 @@ def list_local_government_offices(
     status_code=201,
     tags=["civil-registration"],
 )
-def create_registration(payload: CivilRegistrationCreate, user: dict = Depends(current_user), db: Session = Depends(get_db)):
+def create_registration(payload: CivilRegistrationCreate, user: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
     office = db.get(LocalGovernmentOffice, payload.local_government_code)
     if office is None:
         raise HTTPException(status_code=422, detail="Unknown local-government office code.")
     if not office.is_demo or office.data_classification != "SYNTHETIC":
         raise HTTPException(status_code=409, detail="This demonstrator accepts synthetic office records only.")
-    if user["role"] == "AUDITOR":
+    if not has_role(user, "PROVINCIAL_ADMIN", "LOCAL_GOV_ADMIN", "REGISTRAR"):
         raise HTTPException(status_code=403, detail="Auditors have read-only access.")
-    if user["role"] == "DISTRICT_ADMIN" and user.get("district_code") != office.district_code:
+    if has_role(user, "DISTRICT_ADMIN") and not has_role(user, "PROVINCIAL_ADMIN") and user.get("district_code") != office.district_code:
         raise HTTPException(status_code=403, detail="Office is outside your assigned district.")
-    if user["role"] in {"LOCAL_GOV_ADMIN", "REGISTRAR"} and user.get("office_code") != office.office_code:
+    if has_role(user, "LOCAL_GOV_ADMIN", "REGISTRAR") and user.get("office_code") != office.office_code:
         raise HTTPException(status_code=403, detail="Office is outside your assigned jurisdiction.")
     registration_id = str(uuid4())
     prefix = {"BIRTH": "BR", "DEATH": "DR", "MARRIAGE": "MR"}[payload.event_type]
@@ -219,10 +426,14 @@ def list_registrations(
         stmt = stmt.where(CivilRegistration.status == status)
     if local_government_code:
         stmt = stmt.where(CivilRegistration.local_government_code == local_government_code)
-    if user["role"] == "DISTRICT_ADMIN":
+    if has_role(user, "PROVINCIAL_ADMIN"):
+        pass
+    elif user.get("district_code") and has_role(user, "DISTRICT_ADMIN"):
         stmt = stmt.where(CivilRegistration.district_code == user.get("district_code"))
-    elif user["role"] != "PROVINCIAL_ADMIN":
+    elif user.get("office_code") and has_role(user, "LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR"):
         stmt = stmt.where(CivilRegistration.local_government_code == user.get("office_code"))
+    else:
+        stmt = stmt.where(CivilRegistration.registration_id == "__no_access__")
     return list(db.scalars(stmt.limit(limit)).all())
 
 
@@ -255,7 +466,8 @@ def progress_registration(
         raise HTTPException(status_code=404, detail="Civil registration record not found")
     require_record_scope(record, user)
     permissions = {"PROVINCIAL_ADMIN": {"START_REVIEW", "APPROVE", "REJECT", "ISSUE_CERTIFICATE"}, "DISTRICT_ADMIN": {"APPROVE", "REJECT"}, "LOCAL_GOV_ADMIN": {"APPROVE", "REJECT"}, "REGISTRAR": {"START_REVIEW", "ISSUE_CERTIFICATE"}, "AUDITOR": set()}
-    if payload.action not in permissions[user["role"]]:
+    allowed_actions = set().union(*(permissions.get(role, set()) for role in user.get("roles", [])))
+    if payload.action not in allowed_actions:
         raise HTTPException(status_code=403, detail="Your role cannot perform this workflow action.")
     next_status = TRANSITIONS.get((record.status, payload.action))
     if next_status is None:
