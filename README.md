@@ -8,7 +8,7 @@ A local, synthetic-data implementation of a federated Pakistani digital-governme
 
 - Synthetic NADRA-style identity service (FastAPI) with search, lookup, and identity verification.
 - PostgreSQL persistence with deterministic synthetic seed data.
-- X-Road 7 local test topology: Central Server, test CA, management/provider Security Server, consumer Security Server, and a separate provincial/provider Security Server.
+- X-Road 7 local test topology: Central Server, test CA, management/provider Security Server, consumer Security Server, and a separate provincial/provider Security Servers, including a dedicated SS5 for Balochistan civil registration.
 - A dedicated OpenAPI 3 description for publishing the synthetic identity-verification endpoint through X-Road.
 - A federal consumer FastAPI route that invokes the provider through SS2's client-proxy interface.
 - Independent Sindh, Punjab, KP, and Balochistan provincial provider APIs, each with its own SQLite database, synthetic district directory, and X-Road-ready OpenAPI description.
@@ -98,7 +98,8 @@ All returned records include `data_classification: "SYNTHETIC"`. Identifiers use
 | Central Server | https://localhost:4000 | xrd / secret |
 | Provider/management SS1 | https://localhost:1000 | xrd / secret |
 | Consumer SS2 | https://localhost:2000 | xrd / secret |
-| Provincial/provider SS3 | https://localhost:3000 | xrd / secret |
+| Sindh provider SS3 | https://localhost:3000 | xrd / secret |
+| Balochistan civil registry SS5 | https://localhost:5000 | xrd / secret |
 | Test CA | http://localhost:8888/testca/ | — |
 
 Browser certificate warnings are expected for this local test CA. These interfaces and credentials are for isolated local testing only. Do not expose them to the internet.
