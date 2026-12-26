@@ -157,5 +157,5 @@ for _path, _path_item in BALOCHISTAN_CIVIL_XROAD_OPENAPI["paths"].items():
             _operation["security"] = [{"BearerAuth": []}]
 
 BALOCHISTAN_CIVIL_XROAD_OPENAPI["components"]["securitySchemes"] = {
-    "BearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}
+    "BearerAuth": {"type": "http", "scheme": "bearer"}
 }
