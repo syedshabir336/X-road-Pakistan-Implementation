@@ -191,3 +191,24 @@ def test_expired_access_token_is_rejected(monkeypatch):
     monkeypatch.setenv("BALOCHISTAN_CIVIL_AUTH_SECRET", "test-only-secret-at-least-32-bytes-long")
     token = issue_access_token({"subject": "registrar", "role": "REGISTRAR"}, ttl_seconds=60, now=1)
     assert verify_access_token(token, now=61) is None
+
+
+def test_xroad_consumer_allowlist_is_enforced(monkeypatch):
+    client, engine = make_test_client(monkeypatch)
+    try:
+        token = login(client, "provincial-admin", "provincial-demo-password")
+        monkeypatch.setenv("BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT", "true")
+        monkeypatch.setenv(
+            "BALOCHISTAN_CIVIL_XROAD_ALLOWED_CLIENTS",
+            "TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL",
+        )
+        assert client.get("/api/v1/balochistan/local-government-offices").status_code == 403
+        allowed = {"X-Road-Client": "TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL"}
+        denied = {"X-Road-Client": "TEST/GOV/PK-DEMO-UNKNOWN/UNREGISTERED"}
+        assert client.get("/api/v1/balochistan/local-government-offices", headers=allowed).status_code == 200
+        assert client.get("/api/v1/balochistan/local-government-offices", headers=denied).status_code == 403
+        assert client.get("/api/v1/admin/me", headers=auth(token)).status_code == 403
+        assert client.get("/api/v1/admin/me", headers={**auth(token), **allowed}).status_code == 200
+        assert client.get("/api/v1/admin/me", headers={**auth(token), **denied}).status_code == 403
+    finally:
+        close_client(client, engine)
