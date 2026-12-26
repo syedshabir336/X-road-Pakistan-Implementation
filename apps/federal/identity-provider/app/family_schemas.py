@@ -1,0 +1,24 @@
+from pydantic import BaseModel, ConfigDict, Field
+
+RELATIONSHIP_TYPES = {"PARENT", "CHILD", "SPOUSE", "SIBLING", "GUARDIAN", "DEPENDENT", "OTHER"}
+
+class FamilyRelationshipCreate(BaseModel):
+    related_citizen_id: str = Field(min_length=8, max_length=32)
+    relationship_type: str = Field(pattern="^(PARENT|CHILD|SPOUSE|SIBLING|GUARDIAN|DEPENDENT|OTHER)$")
+    note: str = Field(default="", max_length=500)
+
+class FamilyRelationshipDecision(BaseModel):
+    decision: str = Field(pattern="^(APPROVE|REJECT)$")
+    reason: str = Field(min_length=3, max_length=500)
+
+class FamilyRelationshipRequestOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    request_id: str
+    requester_citizen_id: str
+    related_citizen_id: str
+    relationship_type: str
+    status: str
+    note: str
+    decision_reason: str | None
+    created_at: object
+    updated_at: object
