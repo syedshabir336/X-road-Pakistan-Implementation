@@ -113,12 +113,24 @@ def list_local_government_offices(
     tags=["civil-registration"],
 )
 def create_registration(payload: CivilRegistrationCreate, db: Session = Depends(get_db)):
+    office = db.get(LocalGovernmentOffice, payload.local_government_code)
+    if office is None:
+        raise HTTPException(status_code=422, detail="Unknown local-government office code.")
+    if not office.is_demo or office.data_classification != "SYNTHETIC":
+        raise HTTPException(status_code=409, detail="This demonstrator accepts synthetic office records only.")
     registration_id = str(uuid4())
     prefix = {"BIRTH": "BR", "DEATH": "DR", "MARRIAGE": "MR"}[payload.event_type]
+    registration_data = payload.model_dump()
+    registration_data.update({
+        "local_government_name": office.office_name,
+        "district_code": office.district_code,
+        "district_name": office.district_name,
+        "tehsil_or_town": office.tehsil_or_town,
+    })
     registration = CivilRegistration(
         registration_id=registration_id,
         registration_number=f"BA-DEMO-{prefix}-{uuid4().hex[:10].upper()}",
-        **payload.model_dump(),
+        **registration_data,
         status="SUBMITTED",
         data_classification="SYNTHETIC",
     )
