@@ -215,3 +215,6 @@ The FastAPI service exposes JSON REST endpoints and OpenAPI at `/openapi.json`. 
 - Do not use real citizen data, real CNICs, production certificates, or government credentials.
 - For a real ecosystem, the X-Road operator, member classes, registration authority, trust services, certificate policy, configuration signing, member governance, legal mandates, and production Security Server deployment must be formally established.
 - The current compose topology uses X-Road 7.8.3 workshop-compatible image tags. Re-check NIIS release notes and workshop repository before upgrading image tags.
+
+
+For the current NADRA integration boundary, consumer configuration, and production onboarding checklist, see [NADRA identity integration: production readiness](nadra-production-readiness.md).
