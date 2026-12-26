@@ -1,6 +1,6 @@
 # Federal synthetic identity provider
 
-This is the independently buildable federal identity-provider application. It contains its own FastAPI package, SQLAlchemy model/schema/seed modules, X-Road provider description and client integration, dependency manifest, container build, and tests.
+This is the independently buildable federal identity-provider application. It contains its own FastAPI package, SQLAlchemy model/schema/seed modules, X-Road provider service description, dependency manifest, container build, and tests.
 
 All records are fictional. This service is not affiliated with NADRA or any government department and must not receive real citizen data.
 
@@ -30,7 +30,7 @@ docker build -t federal-identity-provider:dev .
 docker run --rm -p 8000:8000 -e FEDERAL_IDENTITY_DATABASE_URL=sqlite:///./federal_identity_synthetic.db federal-identity-provider:dev
 ```
 
-X-Road consumer calls require the operator-configured `XROAD_CLIENT_ID`, `XROAD_NADRA_VERIFY_URL`, and optional `XROAD_CA_BUNDLE`. Configure a real trust domain, provider service description, certificates, and access rights separately; presence of environment settings alone does not establish connectivity or authorization.
+This package exposes the provider-side synthetic identity API and `/xroad/openapi.json`; it does not contain federal consumer routes or an outbound X-Road client. The independent consumer gateway is in `apps/federal/interoperability-consumer/`. Configure provider service publication, certificates, and access rights separately; this local demo is not a government-connected identity service.
 
 ## Ownership boundary
 
