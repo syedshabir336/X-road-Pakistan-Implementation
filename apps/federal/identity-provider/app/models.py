@@ -189,3 +189,41 @@ class FamilyMemberHistoryEvent(Base):
     recorded_by: Mapped[str] = mapped_column(String(80))
     data_classification: Mapped[str] = mapped_column(String(20), default="SYNTHETIC")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class FraudScanRun(Base):
+    __tablename__ = "fraud_scan_runs"
+    run_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    initiated_by: Mapped[str] = mapped_column(String(80))
+    scanned_records: Mapped[int] = mapped_column(Integer, default=0)
+    findings_created: Mapped[int] = mapped_column(Integer, default=0)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class FraudFinding(Base):
+    __tablename__ = "fraud_findings"
+    finding_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.citizen_id"), index=True)
+    related_citizen_id: Mapped[str | None] = mapped_column(ForeignKey("citizens.citizen_id"), nullable=True, index=True)
+    rule_code: Mapped[str] = mapped_column(String(50), index=True)
+    severity: Mapped[str] = mapped_column(String(20), index=True)
+    risk_score: Mapped[int] = mapped_column(Integer, default=0)
+    summary: Mapped[str] = mapped_column(String(240))
+    evidence_json: Mapped[str] = mapped_column(Text, default="{}")
+    status: Mapped[str] = mapped_column(String(24), default="OPEN", index=True)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    reviewed_by: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    review_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FraudFindingAuditEvent(Base):
+    __tablename__ = "fraud_finding_audit_events"
+    event_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    finding_id: Mapped[str] = mapped_column(ForeignKey("fraud_findings.finding_id"), index=True)
+    event_type: Mapped[str] = mapped_column(String(40))
+    actor_id: Mapped[str] = mapped_column(String(80))
+    details: Mapped[str] = mapped_column(Text, default="")
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
