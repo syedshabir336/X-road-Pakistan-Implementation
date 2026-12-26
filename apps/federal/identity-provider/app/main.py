@@ -17,7 +17,7 @@ from .models import Citizen, EnrolmentApplication, EnrolmentAuditEvent, CitizenA
 from .schemas import CitizenOut, IdentityVerifyRequest, IdentityVerifyResponse
 from .seed import seed_database
 from .xroad_openapi import XROAD_OPENAPI
-from .card_production import CardProduction, router as card_production_router
+from .card_production import CardProduction, router as card_production_router\nfrom .citizen_notifications import notify, router as citizen_notifications_router
 
 
 @asynccontextmanager
@@ -39,7 +39,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.include_router(card_production_router)
+app.include_router(card_production_router)\napp.include_router(citizen_notifications_router)
 
 
 @app.get("/xroad/openapi.json", include_in_schema=False)
@@ -309,7 +309,7 @@ def create_profile_change_request(payload: ProfileChangeCreate, citizen_id: str 
     request = CitizenServiceRequest(request_id=str(uuid.uuid4()), citizen_id=citizen_id, request_type="PROFILE_CHANGE", status="PENDING", payload_json=json.dumps(changes), citizen_note=payload.note or "")
     db.add(request)
     db.flush()
-    db.add(CitizenServiceAuditEvent(request_id=request.request_id, event_type="SUBMITTED", actor_id=citizen_id, details="Citizen submitted a profile change request"))
+    db.add(CitizenServiceAuditEvent(request_id=request.request_id, event_type="SUBMITTED", actor_id=citizen_id, details="Citizen submitted a profile change request"))\n    notify(db, citizen_id, "PROFILE_CHANGE_SUBMITTED", request.request_id)
     db.commit()
     db.refresh(request)
     return service_request_out(request)
@@ -320,7 +320,7 @@ def create_card_request(payload: CardRequestCreate, citizen_id: str = Depends(re
     request = CitizenServiceRequest(request_id=str(uuid.uuid4()), citizen_id=citizen_id, request_type="CARD_REQUEST", status="PENDING", payload_json=json.dumps({"card_type": payload.card_type}), citizen_note=payload.note or "")
     db.add(request)
     db.flush()
-    db.add(CitizenServiceAuditEvent(request_id=request.request_id, event_type="SUBMITTED", actor_id=citizen_id, details="Citizen submitted a synthetic card request"))
+    db.add(CitizenServiceAuditEvent(request_id=request.request_id, event_type="SUBMITTED", actor_id=citizen_id, details="Citizen submitted a synthetic card request"))\n    notify(db, citizen_id, "CARD_REQUEST_SUBMITTED", request.request_id)
     db.commit()
     db.refresh(request)
     return service_request_out(request)
@@ -371,7 +371,7 @@ def decide_service_request(request_id: str, payload: ServiceDecision, staff: dic
             for field, value in changes.items():
                 if field in {"full_name", "province", "district", "tehsil", "present_address", "permanent_address"}:
                     setattr(citizen, field, value)
-    db.add(CitizenServiceAuditEvent(request_id=request.request_id, event_type=event_type, actor_id=staff["staff_id"], details=payload.reason.strip()))
+    db.add(CitizenServiceAuditEvent(request_id=request.request_id, event_type=event_type, actor_id=staff["staff_id"], details=payload.reason.strip()))\n    notify(db, request.citizen_id, "REQUEST_APPROVED" if event_type == "APPROVED" else "REQUEST_REJECTED", request.request_id)
     db.commit()
     db.refresh(request)
     return service_request_out(request)
@@ -392,7 +392,7 @@ def issue_synthetic_card(request_id: str, staff: dict = Depends(require_centre_s
     request.status = "ISSUED"
     request.card_reference = "CARD-SYN-" + uuid.uuid4().hex[:12].upper()
     request.updated_at = datetime.now(timezone.utc)
-    db.add(CitizenServiceAuditEvent(request_id=request.request_id, event_type="CARD_ISSUED", actor_id=staff["staff_id"], details="Synthetic card reference generated; no physical credential created"))
+    db.add(CitizenServiceAuditEvent(request_id=request.request_id, event_type="CARD_ISSUED", actor_id=staff["staff_id"], details="Synthetic card reference generated; no physical credential created"))\n    notify(db, request.citizen_id, "CARD_ISSUED", request.request_id)
     db.commit()
     db.refresh(request)
     return service_request_out(request)
