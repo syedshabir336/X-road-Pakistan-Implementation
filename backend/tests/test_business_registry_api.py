@@ -225,3 +225,32 @@ def test_static_registrar_credentials_reject_invalid_roles_and_scope(client,monk
     bad_scope=client.get("/api/v1/business-registry/businesses/nonexistent",
         headers={"X-Registry-Admin-Key":"bad-scope-key"})
     assert bad_scope.status_code==503
+
+def test_individual_provisioner_identity_is_recorded_on_issue_and_revoke(client,monkeypatch):
+    import json
+    monkeypatch.setenv("BUSINESS_REGISTRY_CREDENTIAL_PEPPER","test-pepper-value")
+    monkeypatch.setenv("BUSINESS_REGISTRY_PROVISIONERS",json.dumps([{
+        "operator_id":"registry-operator-17","api_key":"operator-secret-17",
+        "roles":["CREDENTIAL_ADMIN"]
+    }]))
+    headers={"X-Registry-Provisioning-Key":"operator-secret-17"}
+    issued=client.post("/api/v1/business-registry/registrars/credentials",headers=headers,
+        json={"registrar_id":"SECP-REG-17","authority":"FEDERAL_SECP","roles":["REGISTRAR"]})
+    assert issued.status_code==201
+    credential_id=issued.json()["credential_id"]
+    listing=client.get("/api/v1/business-registry/registrars/credentials",headers=headers)
+    assert listing.status_code==200
+    assert listing.json()[0]["created_by"]=="registry-operator-17"
+    revoked=client.post(f"/api/v1/business-registry/registrars/credentials/{credential_id}/revoke",headers=headers)
+    assert revoked.status_code==200
+    assert revoked.json()["revoked_by"]=="registry-operator-17"
+
+
+def test_individual_provisioner_without_admin_role_is_denied(client,monkeypatch):
+    import json
+    monkeypatch.setenv("BUSINESS_REGISTRY_PROVISIONERS",json.dumps([{
+        "operator_id":"read-only-operator","api_key":"read-only-secret","roles":["AUDITOR"]
+    }]))
+    response=client.get("/api/v1/business-registry/registrars/credentials",
+        headers={"X-Registry-Provisioning-Key":"read-only-secret"})
+    assert response.status_code==403
