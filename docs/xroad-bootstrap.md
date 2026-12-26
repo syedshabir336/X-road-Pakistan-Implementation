@@ -16,7 +16,7 @@ This repository provisions a **test-only X-Road 7 topology**. Starting container
 - Punjab directory API: `punjab-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
 - KP directory API: `kp-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
 - Balochistan directory API: `balochistan-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
-- Balochistan civil registration API: `balochistan-civil-api:8000`, attached to the X-Road network and backed by a separate persistent SQLite volume
+- Balochistan civil registration API: `balochistan-civil-api:8000`, attached only to the dedicated internal SS5 backend network and backed by a separate persistent SQLite volume; no host port is published by default
 
 ## Initial configuration sequence
 
@@ -77,7 +77,7 @@ Suggested local member/subsystem: `TEST/GOV/PK-DEMO-BALOCHISTAN/PROVINCIAL-SERVI
 
 ## Balochistan local-government civil registration
 
-The synthetic civil-registration demonstrator is exposed at `http://localhost:8600` (Swagger UI: `/docs`). It supports the three event types `BIRTH`, `DEATH`, and `MARRIAGE`. Applications start as `SUBMITTED`, can move through `UNDER_REVIEW`, `APPROVED` or `REJECTED`, and can receive a demo-only `CERTIFICATE_ISSUED` status after approval. Each status change is recorded in a workflow history.
+The synthetic civil-registration demonstrator is not exposed on the host in the default Compose deployment. For local-only API/Swagger exploration, use `docker compose -f compose.yaml -f compose.dev.yaml up -d --build balochistan-civil-api`; then it is available at `http://localhost:8600` (Swagger UI: `/docs`). The development override disables the X-Road header requirement and must never be used outside a developer workstation. It supports the three event types `BIRTH`, `DEATH`, and `MARRIAGE`. Applications start as `SUBMITTED`, can move through `UNDER_REVIEW`, `APPROVED` or `REJECTED`, and can receive a demo-only `CERTIFICATE_ISSUED` status after approval. Each status change is recorded in a workflow history.
 
 - List local-government offices by type/district: `GET /api/v1/balochistan/local-government-offices?office_type=MUNICIPAL_CORPORATION`
 - Submit an application: `POST /api/v1/balochistan/civil-registrations`
@@ -120,7 +120,7 @@ These identifiers are proposed local test values, not official Government of Bal
 
 After starting the stack:
 
-1. Start the civil API and SS5: `docker compose up -d --build balochistan-civil-api ss5`. Confirm the API is healthy with `docker compose ps`.
+1. Start the civil API and SS5: `docker compose up -d --build balochistan-civil-api ss5`. The default deployment keeps the API host port unpublished and requires the X-Road client header. Confirm the API is healthy with `docker compose ps`.
 2. Open `https://localhost:5000` and complete the SS5 initialisation using the local TEST instance configuration anchor downloaded from the Central Server. Do not use the sample PIN or test CA outside this isolated environment.
 3. In the Central Server, create/register the illustrative Balochistan member and the `CIVIL-REGISTRY` subsystem. In SS5, add the member as the Security Server owner, configure its member signing certificate, and add the subsystem as an SS client.
 4. Register SS5 with the Central Server using server identifier `TEST/SS/PK-DEMO-BALOCHISTAN/SS5`. Submit the client-registration request for `TEST/GOV/PK-DEMO-BALOCHISTAN/CIVIL-REGISTRY` and have the Central Server registration officer approve both requests. Wait until the subsystem shows **Registered** in SS5; the Security Server's client status must be registered before it can exchange messages.
@@ -132,7 +132,7 @@ After starting the stack:
 
 Important security boundary: the API's current environment-mapped opaque bearer tokens are a demo mechanism, not an identity provider. X-Road transports and audits inter-system messages; it does not replace user authentication or legal authorisation inside the civil registry. Before production, replace these demo tokens with a supported identity and authorisation design, establish authenticated user context and purpose limitation, and confirm how user identity is conveyed and audited. Never rely on a caller-supplied `X-Road-UserId` as proof of identity.
 
-The civil API and SS5 now share a dedicated internal backend network; other Security Servers and provider containers do not have direct network access to the civil API. The loopback host mapping is only for local developer testing and must be removed in a deployed environment. The service is now wired into the local Compose network through SS5, but it is **not automatically registered with the Central Server**. Member approval, Security Server registration, certificates, service import/enablement, and consumer ACL approval are administrative actions that must be completed in the running trust domain.
+The civil API and SS5 share a dedicated internal backend network; other Security Servers and provider containers do not have direct network access to the civil API. The default Compose configuration publishes no host port for the civil API. Direct localhost access is available only through the explicitly named `compose.dev.yaml` override, which disables the X-Road header requirement and is strictly for isolated developer testing. The service is now wired into the local Compose network through SS5, but it is **not automatically registered with the Central Server**. Member approval, Security Server registration, certificates, service import/enablement, and consumer ACL approval are administrative actions that must be completed in the running trust domain.
 
 ## Federal consumer integration
 
