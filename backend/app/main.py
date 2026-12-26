@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,6 +10,7 @@ from .models import Citizen
 from .schemas import CitizenOut, IdentityVerifyRequest, IdentityVerifyResponse
 from .seed import seed_database
 from .xroad_client import XRoadNotConfigured, XRoadUpstreamError, verify_identity_via_xroad
+from .xroad_openapi import XROAD_OPENAPI
 
 
 @asynccontextmanager
@@ -28,6 +30,12 @@ app = FastAPI(
     ),
     lifespan=lifespan,
 )
+
+
+@app.get("/xroad/openapi.json", include_in_schema=False)
+def xroad_openapi_description():
+    """OpenAPI 3 description intended for import by the provider Security Server."""
+    return JSONResponse(content=XROAD_OPENAPI)
 
 
 @app.get("/health", tags=["operations"])
