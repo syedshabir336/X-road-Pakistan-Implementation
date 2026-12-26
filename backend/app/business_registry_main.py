@@ -1,5 +1,5 @@
 """National Business Registry API; synthetic implementation, not a statutory registrar."""
-import os,re,json,hmac
+import os,re,json,hmac,hashlib,secrets
 from datetime import datetime,timezone
 from contextlib import asynccontextmanager
 from uuid import uuid4
@@ -7,8 +7,8 @@ from fastapi import Depends,FastAPI,Header,HTTPException,Query,status
 from sqlalchemy import create_engine,select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session,sessionmaker
-from .business_registry_models import Business,BusinessOwner,BusinessRegistryBase,BusinessRegistryEvent,BusinessStatutoryFiling,BusinessOwnershipChange
-from .business_registry_schemas import BusinessCreate,BusinessOut,BusinessWorkflowAction,PublicBusinessOut,StatutoryFilingCreate,StatutoryFilingDecision,StatutoryFilingOut,OwnershipChangeCreate,OwnershipChangeDecision,OwnershipChangeOut
+from .business_registry_models import Business,BusinessOwner,BusinessRegistryBase,BusinessRegistryEvent,BusinessStatutoryFiling,BusinessOwnershipChange,BusinessRegistryRegistrarCredential
+from .business_registry_schemas import BusinessCreate,BusinessOut,BusinessWorkflowAction,PublicBusinessOut,StatutoryFilingCreate,StatutoryFilingDecision,StatutoryFilingOut,OwnershipChangeCreate,OwnershipChangeDecision,OwnershipChangeOut,RegistrarCredentialCreate,RegistrarCredentialIssued,RegistrarCredentialOut
 DATABASE_URL=os.getenv("BUSINESS_REGISTRY_DATABASE_URL","sqlite:///./business_registry_synthetic.db")
 CONNECT_ARGS={"check_same_thread":False} if DATABASE_URL.startswith("sqlite") else {}
 engine=create_engine(DATABASE_URL,connect_args=CONNECT_ARGS,pool_pre_ping=True)
@@ -21,7 +21,7 @@ def get_db():
     db=SessionLocal()
     try: yield db
     finally: db.close()
-def require_registrar_key(x_registry_admin_key:str|None=Header(default=None)):
+def require_registrar_key(x_registry_admin_key:str|None=Header(default=None),db:Session=Depends(get_db)):
     configured=os.getenv("BUSINESS_REGISTRY_REGISTRAR_KEYS","[]")
     try:
         credentials=json.loads(configured)
@@ -29,6 +29,16 @@ def require_registrar_key(x_registry_admin_key:str|None=Header(default=None)):
     except (TypeError,ValueError):
         raise HTTPException(status_code=503,detail="BUSINESS_REGISTRY_REGISTRAR_KEYS must contain a valid JSON list.")
     if x_registry_admin_key:
+        pepper=os.getenv("BUSINESS_REGISTRY_CREDENTIAL_PEPPER")
+        if pepper:
+            digest=hmac.new(pepper.encode(),x_registry_admin_key.encode(),hashlib.sha256).hexdigest()
+            stored=db.scalar(select(BusinessRegistryRegistrarCredential).where(BusinessRegistryRegistrarCredential.key_hash==digest))
+            if stored is not None:
+                now=datetime.now(timezone.utc)
+                expiry=stored.expires_at
+                if stored.revoked_at is not None or (expiry is not None and expiry.replace(tzinfo=timezone.utc)<=now):
+                    raise HTTPException(status_code=401,detail="Registrar credential is expired or revoked.")
+                return {"registrar_id":stored.registrar_id,"authority":stored.authority,"province":stored.province,"roles":stored.roles,"legacy":False}
         for item in credentials:
             if isinstance(item,dict) and isinstance(item.get("api_key"),str) and hmac.compare_digest(x_registry_admin_key,item["api_key"]):
                 required={"registrar_id","authority","roles"}
@@ -60,6 +70,52 @@ async def lifespan(_:FastAPI):
     BusinessRegistryBase.metadata.create_all(bind=engine)
     yield
 app=FastAPI(title="Pakistan National Business Registry (Synthetic)",version="0.1.0",description="Federal and provincial business registry demonstrator. Not an official government or SECP service; no legally valid registration is issued.",lifespan=lifespan)
+
+def require_provisioning_key(x_registry_provisioning_key:str|None=Header(default=None)):
+    expected=os.getenv("BUSINESS_REGISTRY_PROVISIONING_KEY")
+    if not expected:
+        raise HTTPException(status_code=503,detail="Registrar credential provisioning is disabled.")
+    if not x_registry_provisioning_key or not hmac.compare_digest(x_registry_provisioning_key,expected):
+        raise HTTPException(status_code=401,detail="Credential provisioning authorization required.")
+    return "credential-provisioner"
+
+@app.post("/api/v1/business-registry/registrars/credentials",response_model=RegistrarCredentialIssued,status_code=status.HTTP_201_CREATED)
+def issue_registrar_credential(payload:RegistrarCredentialCreate,provisioner:str=Depends(require_provisioning_key),db:Session=Depends(get_db)):
+    pepper=os.getenv("BUSINESS_REGISTRY_CREDENTIAL_PEPPER")
+    if not pepper:
+        raise HTTPException(status_code=503,detail="BUSINESS_REGISTRY_CREDENTIAL_PEPPER must be configured.")
+    raw_key=secrets.token_urlsafe(36)
+    digest=hmac.new(pepper.encode(),raw_key.encode(),hashlib.sha256).hexdigest()
+    credential=BusinessRegistryRegistrarCredential(
+        credential_id=str(uuid4()),registrar_id=payload.registrar_id,authority=payload.authority,
+        province=payload.province,roles=payload.roles,key_hash=digest,expires_at=payload.expires_at,
+        created_by=provisioner)
+    db.add(credential); db.commit(); db.refresh(credential)
+    return {"credential_id":credential.credential_id,"registrar_id":credential.registrar_id,
+        "authority":credential.authority,"province":credential.province,"roles":credential.roles,
+        "api_key":raw_key,"expires_at":credential.expires_at}
+
+@app.get("/api/v1/business-registry/registrars/credentials",response_model=list[RegistrarCredentialOut])
+def list_registrar_credentials(provisioner:str=Depends(require_provisioning_key),db:Session=Depends(get_db)):
+    records=db.scalars(select(BusinessRegistryRegistrarCredential).order_by(BusinessRegistryRegistrarCredential.created_at.desc())).all()
+    return [{"credential_id":r.credential_id,"registrar_id":r.registrar_id,"authority":r.authority,
+        "province":r.province,"roles":r.roles,"created_at":r.created_at,"expires_at":r.expires_at,
+        "revoked_at":r.revoked_at} for r in records]
+
+@app.post("/api/v1/business-registry/registrars/credentials/{credential_id}/revoke",response_model=RegistrarCredentialOut)
+def revoke_registrar_credential(credential_id:str,provisioner:str=Depends(require_provisioning_key),db:Session=Depends(get_db)):
+    credential=db.get(BusinessRegistryRegistrarCredential,credential_id)
+    if credential is None:
+        raise HTTPException(status_code=404,detail="Registrar credential not found.")
+    if credential.revoked_at is not None:
+        raise HTTPException(status_code=409,detail="Registrar credential is already revoked.")
+    credential.revoked_at=datetime.now(timezone.utc)
+    credential.revoked_by=provisioner
+    db.commit(); db.refresh(credential)
+    return {"credential_id":credential.credential_id,"registrar_id":credential.registrar_id,
+        "authority":credential.authority,"province":credential.province,"roles":credential.roles,
+        "created_at":credential.created_at,"expires_at":credential.expires_at,"revoked_at":credential.revoked_at}
+
 @app.get("/health/ready")
 def readiness(): return {"status":"ready","service":"national-business-registry","data_classification":"SYNTHETIC"}
 @app.get("/api/v1/business-registry/entity-types")
