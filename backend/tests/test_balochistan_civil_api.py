@@ -115,7 +115,7 @@ def test_civil_openapi_descriptor(api):
 
 
 def test_local_government_office_hierarchy_is_demo_labelled(api):
-    client, _ = api
+    client, headers = api
     response = client.get("/api/v1/balochistan/local-government-offices", headers=headers["prov"])
     assert response.status_code == 200
     offices = response.json()
