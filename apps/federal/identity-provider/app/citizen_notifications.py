@@ -1,10 +1,15 @@
 from datetime import datetime, timezone
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query\nfrom sqlalchemy import DateTime, ForeignKey, String, Text, select\nfrom .citizen_security import require_citizen\nfrom .database import get_db
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import DateTime, ForeignKey, String, Text, select
+from .citizen_security import require_citizen
+from .database import get_db
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from .models import CitizenNotification\n\nrouter = APIRouter(tags=["citizen-notifications"])
+from .models import CitizenNotification
+
+router = APIRouter(tags=["citizen-notifications"])
 
 
 _MESSAGES = {
