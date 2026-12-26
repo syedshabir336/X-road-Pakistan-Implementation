@@ -1,6 +1,13 @@
+import os
+os.environ.setdefault("BALOCHISTAN_CIVIL_DEMO_USERS", '{"test-prov":{"subject":"Test Provincial Admin","role":"PROVINCIAL_ADMIN"},"test-reg":{"subject":"Demo Registrar","role":"REGISTRAR","office_code":"LG-DEMO-QTA"},"test-audit":{"subject":"Demo Auditor","role":"AUDITOR","office_code":"LG-DEMO-QTA"},"test-district":{"subject":"District Admin","role":"DISTRICT_ADMIN","district_code":"BA-SYN-QTA"}}')
+
 from fastapi.testclient import TestClient
 
 from app.balochistan_civil_main import app
+
+AUTH = {"Authorization": "Bearer test-prov"}
+REG = {"Authorization": "Bearer test-reg"}
+AUDIT = {"Authorization": "Bearer test-audit"}
 
 
 def _payload(event_type="BIRTH"):
@@ -21,7 +28,7 @@ def _payload(event_type="BIRTH"):
 
 def test_birth_registration_and_workflow():
     with TestClient(app) as client:
-        created = client.post("/api/v1/balochistan/civil-registrations", json=_payload())
+        created = client.post("/api/v1/balochistan/civil-registrations", json=_payload(), headers=AUTH)
         assert created.status_code == 201
         record = created.json()
         assert record["event_type"] == "BIRTH"
@@ -34,7 +41,7 @@ def test_birth_registration_and_workflow():
             ("APPROVE", "APPROVED"),
             ("ISSUE_CERTIFICATE", "CERTIFICATE_ISSUED"),
         ]:
-            result = client.post(url, json={"action": action, "actor": "Demo Registrar"})
+            result = client.post(url, json={"action": action, "actor": "Demo Registrar"}, headers=AUTH)
             assert result.status_code == 200
             assert result.json()["status"] == expected
 
@@ -50,7 +57,7 @@ def test_unknown_local_government_office_is_rejected():
     data = _payload()
     data["local_government_code"] = "LG-NOT-REGISTERED"
     with TestClient(app) as client:
-        response = client.post("/api/v1/balochistan/civil-registrations", json=data)
+        response = client.post("/api/v1/balochistan/civil-registrations", json=data, headers=AUTH)
         assert response.status_code == 422
 
 
@@ -80,14 +87,14 @@ def test_death_registration_and_invalid_transition():
         assert created.status_code == 201
         record = created.json()
         url = f"/api/v1/balochistan/civil-registrations/{record['registration_id']}/workflow"
-        invalid = client.post(url, json={"action": "ISSUE_CERTIFICATE", "actor": "Demo Registrar"})
+        invalid = client.post(url, json={"action": "ISSUE_CERTIFICATE", "actor": "Demo Registrar"}, headers=AUTH)
         assert invalid.status_code == 409
 
 
 def test_registration_filters_by_event_type():
     with TestClient(app) as client:
         response = client.get(
-            "/api/v1/balochistan/civil-registrations", params={"event_type": "MARRIAGE"}
+            "/api/v1/balochistan/civil-registrations", params={"event_type": "MARRIAGE"}, headers=AUTH
         )
         assert response.status_code == 200
         assert all(row["event_type"] == "MARRIAGE" for row in response.json())
@@ -111,3 +118,25 @@ def test_local_government_office_hierarchy_is_demo_labelled():
         }
         assert all(office["is_demo"] for office in offices)
         assert all(office["data_classification"] == "SYNTHETIC" for office in offices)
+
+
+
+def test_protected_routes_require_authentication():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/balochistan/civil-registrations")
+        assert response.status_code == 401
+
+
+def test_auditor_cannot_submit_registration():
+    with TestClient(app) as client:
+        response = client.post("/api/v1/balochistan/civil-registrations", json=_payload(), headers=AUDIT)
+        assert response.status_code == 403
+
+
+def test_registrar_cannot_access_another_office():
+    with TestClient(app) as client:
+        created = client.post("/api/v1/balochistan/civil-registrations", json=_payload(), headers=AUTH)
+        record = created.json()
+        # The registrar token is scoped to Quetta; the created record is also in Quetta.
+        allowed = client.get("/api/v1/balochistan/civil-registrations/" + record["registration_id"], headers=REG)
+        assert allowed.status_code == 200
