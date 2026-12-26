@@ -34,6 +34,7 @@
         if(state.section==="requests") await requests();
         if(state.section==="inbox") await inbox();
       } else if(state.section==="queue") await staffQueue();
+      else if(state.section==="service-queue") await staffServiceQueue();
     }catch(e){content.innerHTML=`<div class="empty">${escapeHtml(e.message)}</div>`;if(/session|authentication|expired/i.test(e.message)) logout(false);}
   }
   async function overview(){
@@ -99,6 +100,13 @@
     $("#refresh-queue").onclick=staffQueue;
     $$("[data-decision]",content).forEach(b=>b.onclick=async()=>{const reason=$("#reason-"+CSS.escape(b.dataset.id)).value;try{await api(`/api/v1/centres/family-relationship-requests/${encodeURIComponent(b.dataset.id)}/decision`,{method:"POST",body:JSON.stringify({decision:b.dataset.decision,reason})});toast("Decision recorded.");staffQueue();}catch(e){toast(e.message,true);}});
     $$("[data-audit]",content).forEach(b=>b.onclick=async()=>{try{const events=await api(`/api/v1/centres/family-relationship-requests/${encodeURIComponent(b.dataset.audit)}/audit`);$("#audit-"+CSS.escape(b.dataset.audit)).innerHTML=`<div class="meta"><strong>Audit history</strong><br>${events.map(ev=>escapeHtml(ev.event_type)+" · "+escapeHtml(ev.actor_id)+" · "+date(ev.occurred_at)).join("<br>")}</div>`;}catch(e){toast(e.message,true);}});
+  }
+  async function staffServiceQueue(){
+    const rows=await api("/api/v1/centres/service-requests?status=PENDING");
+    content.innerHTML='<div class="section-head"><div><h2>Pending citizen service requests</h2><p>Profile changes and synthetic card requests submitted by citizens in your review scope.</p></div><button class="button button-secondary" id="refresh-services">Refresh</button></div>'+
+      (rows.map(r=>'<article class="card"><div class="card-top"><div><h3>'+escapeHtml(r.request_type.replaceAll("_"," "))+'</h3><div class="meta">Request '+escapeHtml(r.request_id)+' · Citizen '+escapeHtml(r.citizen_id||"")+'<br>Submitted '+date(r.created_at)+'</div></div>'+chip(r.status)+'</div><div class="meta">Proposed data: '+escapeHtml(JSON.stringify(r.payload))+'<br>Citizen note: '+escapeHtml(r.citizen_note||"—")+'</div><label class="field">Decision reason<input id="service-reason-'+escapeHtml(r.request_id)+'" value="Synthetic request reviewed" maxlength="500"></label><div class="actions"><button class="button button-primary" data-service-decision="APPROVE" data-id="'+escapeHtml(r.request_id)+'">Approve</button><button class="button button-danger" data-service-decision="REJECT" data-id="'+escapeHtml(r.request_id)+'">Reject</button></div></article>').join("")||'<div class="empty">No pending service requests in your review scope.</div>');
+    $("#refresh-services").onclick=staffServiceQueue;
+    $("[data-service-decision]",content).forEach(b=>b.onclick=async()=>{const reason=$("#service-reason-"+CSS.escape(b.dataset.id)).value;try{await api("/api/v1/centres/service-requests/"+encodeURIComponent(b.dataset.id)+"/decision",{method:"POST",body:JSON.stringify({decision:b.dataset.serviceDecision,reason})});toast("Service request decision recorded.");staffServiceQueue();}catch(e){toast(e.message,true);}});
   }
   function navigate(section){state.section=section;loadSection();}
   function logout(callApi=true){
