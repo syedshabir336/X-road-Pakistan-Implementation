@@ -37,3 +37,25 @@ class PublicBusinessOut(BaseModel):
     model_config=ConfigDict(from_attributes=True)
     registration_number:str; name:str; entity_type:str; registering_authority:str
     jurisdiction_province:str|None; status:Literal["ACTIVE"]; data_classification:str
+
+FilingType=Literal["ANNUAL_RETURN","DIRECTOR_CHANGE","REGISTERED_OFFICE_CHANGE","SHARE_ALLOTMENT","CHARGE_REGISTRATION","BENEFICIAL_OWNERSHIP_UPDATE","ACCOUNTS_FILING","DISSOLUTION_NOTICE"]
+class StatutoryFilingCreate(BaseModel):
+    filing_type:FilingType
+    reporting_period:str|None=Field(default=None,min_length=4,max_length=20)
+    details:dict[str,object]=Field(default_factory=dict,description="Synthetic filing metadata only; do not attach real identity or confidential records.")
+    submitted_by:str=Field(min_length=3,max_length=120)
+class StatutoryFilingDecision(BaseModel):
+    decision:Literal["ACCEPTED","REJECTED"]
+    registrar_note:str|None=Field(default=None,max_length=2000)
+class StatutoryFilingOut(BaseModel):
+    model_config=ConfigDict(from_attributes=True)
+    filing_id:str
+    business_id:str
+    filing_type:str
+    reporting_period:str|None
+    details:dict[str,object]
+    status:Literal["SUBMITTED","ACCEPTED","REJECTED"]
+    submitted_by:str
+    registrar_note:str|None
+    created_at:datetime
+    decided_at:datetime|None
