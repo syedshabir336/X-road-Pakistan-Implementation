@@ -313,7 +313,28 @@ def _run_screen(db: Session, staff_id: str) -> dict:
             row.risk_score = item["risk_score"]
             row.summary = item["summary"]
             row.evidence_json = item["evidence_json"]
+            if row.status == "STALE":
+                row.status = "OPEN"
+                row.reviewed_by = None
+                row.review_reason = None
+                row.reviewed_at = None
+                db.add(FraudFindingAuditEvent(
+                    finding_id=row.finding_id, event_type="REOBSERVED",
+                    actor_id=staff_id,
+                    details="The rule matched again in a later scan; the finding was reopened for review.",
+                ))
         touched.add(fingerprint)
+
+    # Findings absent from a completed scan are retained for audit but marked
+    # STALE. They are not silently deleted and no longer contribute to triage.
+    for fingerprint, row in existing.items():
+        if fingerprint not in touched and row.status not in {"CLEARED", "STALE"}:
+            row.status = "STALE"
+            db.add(FraudFindingAuditEvent(
+                finding_id=row.finding_id, event_type="NO_LONGER_OBSERVED",
+                actor_id=staff_id,
+                details="The latest completed screening run did not reproduce this rule; historical evidence is retained.",
+            ))
 
     run = FraudScanRun(
         run_id=str(uuid.uuid4()), initiated_by=staff_id,
@@ -338,7 +359,7 @@ def run_fraud_scan(staff: dict = Depends(require_centre_staff), db: Session = De
 
 @router.get("/api/v1/centres/fraud-findings")
 def list_fraud_findings(
-    status: str = Query(default="OPEN", pattern="^(OPEN|INVESTIGATING|CONFIRMED_ANOMALY|CLEARED|ALL)$"),
+    status: str = Query(default="OPEN", pattern="^(OPEN|INVESTIGATING|CONFIRMED_ANOMALY|CLEARED|STALE|ALL)$"),
     severity: str | None = Query(default=None, pattern="^(LOW|MEDIUM|HIGH|CRITICAL)$"),
     limit: int = Query(default=100, ge=1, le=250),
     staff: dict = Depends(require_centre_staff),
