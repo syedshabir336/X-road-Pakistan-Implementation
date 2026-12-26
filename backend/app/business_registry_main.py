@@ -96,12 +96,35 @@ async def lifespan(_:FastAPI):
 app=FastAPI(title="Pakistan National Business Registry (Synthetic)",version="0.1.0",description="Federal and provincial business registry demonstrator. Not an official government or SECP service; no legally valid registration is issued.",lifespan=lifespan)
 
 def require_provisioning_key(x_registry_provisioning_key:str|None=Header(default=None)):
-    expected=os.getenv("BUSINESS_REGISTRY_PROVISIONING_KEY")
-    if not expected:
-        raise HTTPException(status_code=503,detail="Registrar credential provisioning is disabled.")
-    if not x_registry_provisioning_key or not hmac.compare_digest(x_registry_provisioning_key,expected):
+    if not x_registry_provisioning_key:
         raise HTTPException(status_code=401,detail="Credential provisioning authorization required.")
-    return "credential-provisioner"
+    configured=os.getenv("BUSINESS_REGISTRY_PROVISIONERS","[]")
+    try:
+        operators=json.loads(configured)
+        if not isinstance(operators,list):
+            raise ValueError("Provisioners must be a JSON list.")
+    except (TypeError,ValueError):
+        raise HTTPException(status_code=503,detail="BUSINESS_REGISTRY_PROVISIONERS must contain a valid JSON list.")
+    for operator in operators:
+        if not isinstance(operator,dict) or not isinstance(operator.get("api_key"),str):
+            continue
+        if not hmac.compare_digest(x_registry_provisioning_key,operator["api_key"]):
+            continue
+        operator_id=operator.get("operator_id")
+        roles=operator.get("roles")
+        if not isinstance(operator_id,str) or not operator_id.strip() or len(operator_id)>120:
+            raise HTTPException(status_code=503,detail="A provisioner has an invalid operator_id.")
+        if not isinstance(roles,list) or "CREDENTIAL_ADMIN" not in roles or any(role!="CREDENTIAL_ADMIN" for role in roles):
+            raise HTTPException(status_code=403,detail="Provisioner lacks credential-administration permission.")
+        return operator_id.strip()
+    # Transitional bootstrap key. Remove it after individually identified operators
+    # have been configured; it cannot provide per-person attribution.
+    expected=os.getenv("BUSINESS_REGISTRY_PROVISIONING_KEY")
+    if expected and hmac.compare_digest(x_registry_provisioning_key,expected):
+        return "legacy-shared-provisioner"
+    if not operators and not expected:
+        raise HTTPException(status_code=503,detail="Registrar credential provisioning is disabled.")
+    raise HTTPException(status_code=401,detail="Credential provisioning authorization required.")
 
 @app.post("/api/v1/business-registry/registrars/credentials",response_model=RegistrarCredentialIssued,status_code=status.HTTP_201_CREATED)
 def issue_registrar_credential(payload:RegistrarCredentialCreate,provisioner:str=Depends(require_provisioning_key),db:Session=Depends(get_db)):
