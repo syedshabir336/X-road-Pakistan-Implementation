@@ -167,6 +167,10 @@ services:
     command: ["sh", "-c", "alembic upgrade head && uvicorn app.business_registry_main:app --host 0.0.0.0 --port 8000"]
     environment:
       BUSINESS_REGISTRY_DATABASE_URL: sqlite:////data/business_registry_synthetic.db
+      BUSINESS_REGISTRY_CREDENTIAL_PEPPER: ${BUSINESS_REGISTRY_CREDENTIAL_PEPPER:-}
+      BUSINESS_REGISTRY_PROVISIONERS: ${BUSINESS_REGISTRY_PROVISIONERS:-[]}
+      BUSINESS_REGISTRY_PROVISIONING_KEY: ${BUSINESS_REGISTRY_PROVISIONING_KEY:-}
+      BUSINESS_REGISTRY_REGISTRAR_KEYS: ${BUSINESS_REGISTRY_REGISTRAR_KEYS:-[]}
       BUSINESS_REGISTRY_ADMIN_KEY: ${BUSINESS_REGISTRY_ADMIN_KEY:-}
     volumes:
       - business-registry-data:/data
