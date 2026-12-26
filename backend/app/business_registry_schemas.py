@@ -31,7 +31,7 @@ class BusinessOut(BaseModel):
     model_config=ConfigDict(from_attributes=True)
     business_id:str; registration_number:str|None; name:str; entity_type:str; registering_authority:str
     jurisdiction_province:str|None; registered_address:str; district:str|None; business_activity:str
-    email:str; phone:str|None; status:str; applicant_reference:str; data_classification:str
+    email:str; phone:str|None; authorized_share_capital:int|None; paid_up_share_capital:int|None; currency:str; status:str; applicant_reference:str; data_classification:str
     created_at:datetime; updated_at:datetime; owners:list[BusinessOwnerOut]
 class PublicBusinessOut(BaseModel):
     model_config=ConfigDict(from_attributes=True)
