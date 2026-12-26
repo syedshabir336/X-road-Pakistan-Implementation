@@ -1,10 +1,10 @@
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from fastapi import APIRouter, Depends, HTTPException, Query\nfrom sqlalchemy import DateTime, ForeignKey, String, Text, select\nfrom .citizen_security import require_citizen\nfrom .database import get_db
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from .models import CitizenNotification
+from .models import CitizenNotification\n\nrouter = APIRouter(tags=["citizen-notifications"])
 
 
 _MESSAGES = {
@@ -32,3 +32,58 @@ def notify(db: Session, citizen_id: str, event_type: str, request_id: str | None
         event_type=event_type,
         message=message,
     ))
+
+
+@router.get("/api/v1/citizens/me/notifications")
+def list_notifications(
+    unread_only: bool = Query(default=False),
+    limit: int = Query(default=50, ge=1, le=100),
+    citizen_id: str = Depends(require_citizen),
+    db: Session = Depends(get_db),
+):
+    stmt = select(CitizenNotification).where(CitizenNotification.citizen_id == citizen_id)
+    if unread_only:
+        stmt = stmt.where(CitizenNotification.read_at.is_(None))
+    rows = db.scalars(stmt.order_by(CitizenNotification.created_at.desc()).limit(limit)).all()
+    return [{
+        "notification_id": row.notification_id,
+        "request_id": row.request_id,
+        "event_type": row.event_type,
+        "message": row.message,
+        "created_at": row.created_at,
+        "read_at": row.read_at,
+    } for row in rows]
+
+
+@router.post("/api/v1/citizens/me/notifications/{notification_id}/read")
+def mark_notification_read(
+    notification_id: str,
+    citizen_id: str = Depends(require_citizen),
+    db: Session = Depends(get_db),
+):
+    row = db.scalar(select(CitizenNotification).where(
+        CitizenNotification.notification_id == notification_id,
+        CitizenNotification.citizen_id == citizen_id,
+    ))
+    if not row:
+        raise HTTPException(404, "Notification not found")
+    if row.read_at is None:
+        row.read_at = datetime.now(timezone.utc)
+        db.commit()
+    return {"notification_id": row.notification_id, "read": True}
+
+
+@router.post("/api/v1/citizens/me/notifications/read-all")
+def mark_all_notifications_read(
+    citizen_id: str = Depends(require_citizen),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(select(CitizenNotification).where(
+        CitizenNotification.citizen_id == citizen_id,
+        CitizenNotification.read_at.is_(None),
+    )).all()
+    now = datetime.now(timezone.utc)
+    for row in rows:
+        row.read_at = now
+    db.commit()
+    return {"marked_read": len(rows)}
