@@ -255,3 +255,69 @@ def relationship_request_audit(
         "details": event.details,
         "occurred_at": event.occurred_at,
     } for event in events]
+
+
+@router.get("/api/v1/citizens/me/family-tree")
+def get_my_family_tree(
+    depth: int = Query(default=3, ge=1, le=5),
+    citizen_id: str = Depends(require_citizen),
+    db: Session = Depends(get_db),
+):
+    """Return a bounded, consent-approved synthetic family graph for the signed-in citizen."""
+    root = db.get(Citizen, citizen_id)
+    if not root:
+        raise HTTPException(status_code=404, detail="Synthetic citizen record not found")
+
+    nodes = {}
+    edges = {}
+    frontier = [(citizen_id, 0)]
+    visited = {citizen_id}
+    while frontier and len(nodes) < 100:
+        current_id, level = frontier.pop(0)
+        person = db.get(Citizen, current_id)
+        if not person or person.data_classification != "SYNTHETIC":
+            continue
+        nodes[current_id] = {
+            "citizen_id": person.citizen_id,
+            "full_name": person.full_name,
+            "date_of_birth": person.date_of_birth,
+            "gender": person.gender,
+            "identity_status": person.identity_status,
+            "data_classification": "SYNTHETIC",
+            "generation": level,
+        }
+        if level >= depth:
+            continue
+        links = db.scalars(select(FamilyRelationship).where(or_(
+            FamilyRelationship.requester_citizen_id == current_id,
+            FamilyRelationship.related_citizen_id == current_id,
+        ))).all()
+        for link in links:
+            other_id = link.related_citizen_id if link.requester_citizen_id == current_id else link.requester_citizen_id
+            other = db.get(Citizen, other_id)
+            if not other or other.data_classification != "SYNTHETIC":
+                continue
+            source, target = sorted((link.requester_citizen_id, link.related_citizen_id))
+            edge_key = link.relationship_id
+            relationship = link.relationship_type if link.requester_citizen_id == current_id else _INVERSE_RELATIONSHIPS[link.relationship_type]
+            edges[edge_key] = {
+                "relationship_id": link.relationship_id,
+                "source": source,
+                "target": target,
+                "relationship_type": relationship,
+                "created_at": link.created_at,
+                "data_classification": "SYNTHETIC",
+            }
+            if other_id not in visited and len(visited) < 100:
+                visited.add(other_id)
+                frontier.append((other_id, level + 1))
+
+    return {
+        "root_citizen_id": citizen_id,
+        "depth": depth,
+        "nodes": list(nodes.values()),
+        "edges": list(edges.values()),
+        "data_classification": "SYNTHETIC",
+        "source": "APPROVED_SYNTHETIC_RELATIONSHIPS",
+        "authoritative_nadra_data": False,
+    }
