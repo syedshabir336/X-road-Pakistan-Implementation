@@ -22,6 +22,9 @@ _MESSAGES = {
     "CARD_PRODUCED": "Your synthetic card has been marked as produced.",
     "CARD_DISPATCHED": "Your synthetic card has been marked as dispatched.",
     "CARD_DELIVERED": "Your synthetic card has been marked as delivered.",
+    "FAMILY_RELATIONSHIP_SUBMITTED": "Your family relationship request was received for review.",
+    "FAMILY_RELATIONSHIP_APPROVED": "Your family relationship request was approved.",
+    "FAMILY_RELATIONSHIP_REJECTED": "Your family relationship request was not approved.",
 }
 
 
