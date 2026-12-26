@@ -316,3 +316,15 @@ def test_rotation_writes_immutable_audit_events(client,monkeypatch):
     assert (old_id,"ROTATED") in [(e["credential_id"],e["action"]) for e in events]
     assert (new_id,"ISSUED") in [(e["credential_id"],e["action"]) for e in events]
     assert all(e["operator_id"]=="legacy-shared-provisioner" for e in events)
+
+
+def test_readiness_checks_database_connection(client, monkeypatch):
+    assert client.get("/health/ready").status_code == 200
+
+    def unavailable_session():
+        raise registry.SQLAlchemyError("database unavailable")
+
+    monkeypatch.setattr(registry, "SessionLocal", unavailable_session)
+    response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Business registry database is unavailable."
