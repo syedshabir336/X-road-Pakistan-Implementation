@@ -88,3 +88,49 @@ def test_statutory_filings_require_active_business(client):
     response=client.post(f"/api/v1/business-registry/businesses/{created['business_id']}/filings",json={
         "filing_type":"ANNUAL_RETURN","details":{},"submitted_by":"SYNTHETIC-APPLICANT-001"})
     assert response.status_code==409
+
+def test_ownership_change_requires_registrar_approval_and_preserves_history(client):
+    headers={"X-Registry-Admin-Key":"test-registrar-key"}
+    created=client.post("/api/v1/business-registry/businesses",json=payload()).json()
+    business_id=created["business_id"]
+    client.post(f"/api/v1/business-registry/businesses/{business_id}/submit")
+    client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=headers,json={"action":"UNDER_REVIEW"})
+    approved=client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=headers,json={"action":"ACTIVE"})
+    assert approved.status_code==200
+    proposed=[
+        {"full_name":"Founder One","identity_reference":"SYN-OWNER-01","role":"SHAREHOLDER","ownership_percent":60,"is_beneficial_owner":True},
+        {"full_name":"Founder Two","identity_reference":"SYN-OWNER-02","role":"SHAREHOLDER","ownership_percent":40,"is_beneficial_owner":True},
+    ]
+    change=client.post(f"/api/v1/business-registry/businesses/{business_id}/ownership-changes",json={
+        "owners":proposed,"authorized_share_capital":1000000,"paid_up_share_capital":500000,
+        "reason":"Synthetic transfer and capital update","submitted_by":"SYNTHETIC-APPLICANT-001"})
+    assert change.status_code==201 and change.json()["status"]=="SUBMITTED"
+    change_id=change.json()["change_id"]
+    assert client.get(f"/api/v1/business-registry/businesses/{business_id}").status_code==200
+    denied=client.post(f"/api/v1/business-registry/ownership-changes/{change_id}/decision",json={"decision":"ACCEPTED"})
+    assert denied.status_code==401
+    decision=client.post(f"/api/v1/business-registry/ownership-changes/{change_id}/decision",headers=headers,json={"decision":"ACCEPTED"})
+    assert decision.status_code==200 and decision.json()["status"]=="ACCEPTED"
+    record=client.get(f"/api/v1/business-registry/businesses/{business_id}",headers=headers)
+    assert record.status_code==200
+    assert record.json()["authorized_share_capital"]==1000000
+    assert record.json()["paid_up_share_capital"]==500000
+    assert {o["full_name"] for o in record.json()["owners"]}=={"Founder One","Founder Two"}
+    history=client.get(f"/api/v1/business-registry/businesses/{business_id}/ownership-changes",headers=headers)
+    assert history.status_code==200 and len(history.json())==1
+
+def test_ownership_change_rejects_share_percentage_and_capital_errors(client):
+    headers={"X-Registry-Admin-Key":"test-registrar-key"}
+    created=client.post("/api/v1/business-registry/businesses",json=payload()).json()
+    business_id=created["business_id"]
+    client.post(f"/api/v1/business-registry/businesses/{business_id}/submit")
+    client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=headers,json={"action":"UNDER_REVIEW"})
+    client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=headers,json={"action":"ACTIVE"})
+    owners=[
+        {"full_name":"Holder One","identity_reference":"SYN-1","role":"SHAREHOLDER","ownership_percent":70},
+        {"full_name":"Holder Two","identity_reference":"SYN-2","role":"SHAREHOLDER","ownership_percent":20},
+    ]
+    invalid=client.post(f"/api/v1/business-registry/businesses/{business_id}/ownership-changes",json={
+        "owners":owners,"authorized_share_capital":100,"paid_up_share_capital":150,
+        "reason":"Synthetic invalid proposal","submitted_by":"SYNTHETIC-APPLICANT-001"})
+    assert invalid.status_code==422
