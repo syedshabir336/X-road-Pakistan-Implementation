@@ -63,6 +63,17 @@ Authenticated citizens may submit profile changes at `POST /api/v1/citizens/me/p
 
 Citizens may request a synthetic new, replacement, or renewal card at `POST /api/v1/citizens/me/card-requests`, and track both request types at `GET /api/v1/citizens/me/service-requests`. Supervisors review requests using `GET /api/v1/centres/service-requests` and `POST /api/v1/centres/service-requests/{request_id}/decision`. An approved card request is completed using `POST /api/v1/centres/service-requests/{request_id}/issue-card`, which generates a synthetic reference only. It does not generate a printable card, chip, QR credential, or legally valid identity document. Requests are centre-scoped through the original synthetic enrolment centre; administrators can review across centres.
 
+
+## Citizen notification inbox
+
+Authenticated citizens receive privacy-minimal in-app notifications when they submit profile/card service requests and when staff approve or reject them. The synthetic card lifecycle also emits notices for production start, production completion, dispatch, and delivery. Notification text contains no CNIC, address, date of birth, or other profile values.
+
+- `GET /api/v1/citizens/me/notifications` — list the signed-in citizen's newest notices; supports `unread_only=true` and a bounded `limit`.
+- `POST /api/v1/citizens/me/notifications/{notification_id}/read` — mark one of the caller's notices as read.
+- `POST /api/v1/citizens/me/notifications/read-all` — mark all of the caller's notices as read.
+
+The inbox is authenticated and strictly scoped to the current citizen. These are in-app records only; no SMS, email, push provider, or external delivery service is contacted.
+
 ## API
 
 - `POST /api/v1/centres/enrolments` — submit centre enrolment.
