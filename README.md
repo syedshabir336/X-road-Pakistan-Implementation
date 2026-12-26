@@ -60,7 +60,7 @@ packages/
   xroad-client/              # shared protocol client only; no department business logic
 ```
 
-The `apps/` directories currently establish ownership and migration boundaries; the running source code and Compose builds still use the compatibility `backend/` tree. This is an intentional transition state, not a claim that the source has already been physically split. Each service will be moved together with its tests, migrations, container build, environment contract, CI workflow, and deployment definition so the existing demo remains runnable throughout the migration.
+The first independent source extractions are now in place: `apps/federal/identity-provider/` and `apps/provincial/sindh/` each contain their own application code, tests, dependency manifest, Dockerfile, and department-specific CI workflow. Their standalone CI checks are separate from the legacy backend workflow. The root Docker Compose topology still uses the compatibility `backend/` tree; service-by-service Compose cutover is pending, so the original demo remains runnable while the migration proceeds. Other provincial apps and the federal business registry remain on the migration roadmap. This is an intentional transition state, not a claim that every service has already been split.
 
 The target operating model is independent departmental maintenance and release: no cross-department imports or shared databases, separate secrets and runtime identities, and versioned X-Road/API contracts for interdepartmental exchange. See [application ownership boundaries](apps/README.md), [federal apps](apps/federal/README.md), and [provincial apps](apps/provincial/README.md).
 
