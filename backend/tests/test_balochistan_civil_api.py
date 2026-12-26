@@ -7,10 +7,6 @@ def _payload(event_type="BIRTH"):
     data = {
         "event_type": event_type,
         "local_government_code": "LG-DEMO-QTA",
-        "local_government_name": "Quetta Municipal Demo",
-        "district_code": "BA-SYN-QTA",
-        "district_name": "Quetta (Demo)",
-        "tehsil_or_town": "Quetta Town (Demo)",
         "event_date": "2025-01-15",
         "event_place": "Demo Civil Hospital",
         "subject_name": "Amina Demo",
@@ -48,6 +44,25 @@ def test_birth_registration_and_workflow():
         )
         assert history.status_code == 200
         assert len(history.json()) == 4
+
+
+def test_unknown_local_government_office_is_rejected():
+    data = _payload()
+    data["local_government_code"] = "LG-NOT-REGISTERED"
+    with TestClient(app) as client:
+        response = client.post("/api/v1/balochistan/civil-registrations", json=data)
+        assert response.status_code == 422
+
+
+def test_registration_uses_directory_office_details():
+    data = _payload()
+    with TestClient(app) as client:
+        response = client.post("/api/v1/balochistan/civil-registrations", json=data)
+        assert response.status_code == 201
+        record = response.json()
+        assert record["local_government_name"] == "Quetta Municipal Corporation (Demo)"
+        assert record["district_code"] == "BA-SYN-QTA"
+        assert record["tehsil_or_town"] == "Quetta (Demo)"
 
 
 def test_marriage_requires_both_parties():
