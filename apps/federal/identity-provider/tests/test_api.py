@@ -1,11 +1,16 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 
 
-@pytest.fixture(scope="module")
-def client():
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setenv("NADRA_CENTRE_API_KEYS", json.dumps({
+        "test-admin-key": {"staff_id": "ADMIN-TEST", "centre_id": "CENTRE-TEST", "roles": ["NADRA_ADMIN"]},
+    }))
     with TestClient(app) as test_client:
         yield test_client
 
@@ -23,7 +28,7 @@ def test_readiness_checks_database(client):
 
 
 def test_seeded_citizen_lookup(client):
-    response = client.get("/api/v1/citizens/PK-SYN-000001")
+    response = client.get("/api/v1/citizens/PK-SYN-000001", headers={"Authorization": "Bearer test-admin-key"})
     assert response.status_code == 200
     assert response.json()["full_name"] == "Ayesha Noor"
     assert response.json()["data_classification"] == "SYNTHETIC"
