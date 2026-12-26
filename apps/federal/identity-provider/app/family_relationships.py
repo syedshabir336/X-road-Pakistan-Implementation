@@ -9,10 +9,13 @@ from .centre_security import require_centre_staff, require_role
 from .citizen_notifications import notify
 from .citizen_security import require_citizen
 from .database import get_db
-from .family_schemas import (FamilyRelationshipConsent, FamilyRelationshipCreate, FamilyRelationshipDecision,\n    FamilyRelationshipCorrectionCreate, FamilyRelationshipCorrectionConsent, FamilyRelationshipCorrectionDecision, FamilyMemberHistoryCreate)
+from .family_schemas import (FamilyRelationshipConsent, FamilyRelationshipCreate, FamilyRelationshipDecision,
+    FamilyRelationshipCorrectionCreate, FamilyRelationshipCorrectionConsent, FamilyRelationshipCorrectionDecision, FamilyMemberHistoryCreate)
 from .models import (
     Citizen, EnrolmentApplication, FamilyRelationship,
-    FamilyRelationshipAuditEvent, FamilyRelationshipRequest,\n    FamilyRelationshipCorrectionRequest, FamilyRelationshipCorrectionAuditEvent,\n    FamilyMemberHistoryEvent,
+    FamilyRelationshipAuditEvent, FamilyRelationshipRequest,
+    FamilyRelationshipCorrectionRequest, FamilyRelationshipCorrectionAuditEvent,
+    FamilyMemberHistoryEvent,
 )
 
 router = APIRouter(tags=["family-relationships"])
