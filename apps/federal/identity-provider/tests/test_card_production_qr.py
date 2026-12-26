@@ -18,7 +18,8 @@ def test_qr_credential_is_signed_and_contains_only_synthetic_references(monkeypa
 def test_qr_credential_rejects_tampering(monkeypatch):
     monkeypatch.setenv("SYNTHETIC_CARD_QR_SECRET", "unit-test-key-with-at-least-32-bytes-long")
     token = _qr("request-demo-123", "CARD-SYN-DEMO123")
-    changed = token[:-1] + ("A" if token[-1] != "A" else "B")
+    body, signature = token.split(".", 1)
+    changed = body + "." + ("A" if signature[0] != "A" else "B") + signature[1:]
     with pytest.raises(Exception):
         _decode(changed)
 
