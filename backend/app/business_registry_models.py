@@ -1,6 +1,6 @@
 """Independent business registry persistence models."""
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 def utcnow(): return datetime.now(timezone.utc)
@@ -44,7 +44,7 @@ class BusinessStatutoryFiling(BusinessRegistryBase):
     business_id:Mapped[str]=mapped_column(ForeignKey("business_registry_businesses.business_id"),index=True)
     filing_type:Mapped[str]=mapped_column(String(48),index=True)
     reporting_period:Mapped[str|None]=mapped_column(String(20),nullable=True)
-    details:Mapped[dict]=mapped_column(__import__("sqlalchemy").JSON,nullable=False)
+    details:Mapped[dict]=mapped_column(JSON,nullable=False)
     status:Mapped[str]=mapped_column(String(20),default="SUBMITTED",index=True)
     submitted_by:Mapped[str]=mapped_column(String(120))
     registrar_note:Mapped[str|None]=mapped_column(Text,nullable=True)
