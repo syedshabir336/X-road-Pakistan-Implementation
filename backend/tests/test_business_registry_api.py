@@ -136,3 +136,28 @@ def test_ownership_change_rejects_share_percentage_and_capital_errors(client):
         "owners":owners,"authorized_share_capital":100,"paid_up_share_capital":150,
         "reason":"Synthetic invalid proposal","submitted_by":"SYNTHETIC-APPLICANT-001"})
     assert invalid.status_code==422
+
+def test_registrar_credentials_are_scoped_by_authority_province_and_role(client,monkeypatch):
+    headers={"X-Registry-Admin-Key":"test-registrar-key"}
+    owners=[
+        {"full_name":"Partner One","identity_reference":"SYN-1","role":"PARTNER","ownership_percent":50},
+        {"full_name":"Partner Two","identity_reference":"SYN-2","role":"PARTNER","ownership_percent":50},
+    ]
+    created=client.post("/api/v1/business-registry/businesses",json=payload("PARTNERSHIP_FIRM","SINDH",owners)).json()
+    business_id=created["business_id"]
+    client.post(f"/api/v1/business-registry/businesses/{business_id}/submit")
+    client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=headers,json={"action":"UNDER_REVIEW"})
+    client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=headers,json={"action":"ACTIVE"})
+    credentials=[
+        {"api_key":"sindh-registrar-secret","registrar_id":"SINDH-REG-01","authority":"PROVINCIAL_REGISTRAR","province":"SINDH","roles":["REGISTRAR"]},
+        {"api_key":"punjab-registrar-secret","registrar_id":"PUNJAB-REG-01","authority":"PROVINCIAL_REGISTRAR","province":"PUNJAB","roles":["REGISTRAR"]},
+        {"api_key":"auditor-secret","registrar_id":"AUDIT-01","authority":"PROVINCIAL_REGISTRAR","province":"SINDH","roles":["AUDITOR"]},
+    ]
+    import json
+    monkeypatch.setenv("BUSINESS_REGISTRY_REGISTRAR_KEYS",json.dumps(credentials))
+    assert client.get(f"/api/v1/business-registry/businesses/{business_id}",headers={"X-Registry-Admin-Key":"sindh-registrar-secret"}).status_code==200
+    assert client.get(f"/api/v1/business-registry/businesses/{business_id}",headers={"X-Registry-Admin-Key":"punjab-registrar-secret"}).status_code==403
+    auditor={"X-Registry-Admin-Key":"auditor-secret"}
+    assert client.get(f"/api/v1/business-registry/businesses/{business_id}",headers=auditor).status_code==200
+    denied=client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=auditor,json={"action":"SUSPENDED"})
+    assert denied.status_code==403
