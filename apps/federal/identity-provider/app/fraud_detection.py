@@ -553,3 +553,270 @@ def audit_fraud_finding(
         "actor_id": event.actor_id, "details": event.details,
         "occurred_at": event.occurred_at,
     } for event in events]
+
+
+# Investigation case management is deliberately separate from automated screening:
+# creating or resolving a case never changes a citizen or finding's legal status.
+from .models import (
+    FraudInvestigationCase, FraudCaseFinding, FraudCaseEvidence, FraudCaseAuditEvent,
+)
+
+
+class FraudCaseCreate(BaseModel):
+    title: str = Field(min_length=4, max_length=160)
+    summary: str = Field(default="", max_length=1000)
+    priority: str = Field(default="MEDIUM", pattern="^(LOW|MEDIUM|HIGH|CRITICAL)$")
+    finding_ids: list[str] = Field(min_length=1, max_length=50)
+
+
+class FraudCaseAssignment(BaseModel):
+    assigned_to: str | None = Field(default=None, max_length=80)
+
+
+class FraudCaseStatus(BaseModel):
+    status: str = Field(pattern="^(OPEN|IN_REVIEW|RESOLVED|CLOSED)$")
+    reason: str = Field(min_length=5, max_length=500)
+
+
+class FraudCaseEvidenceInput(BaseModel):
+    note: str = Field(min_length=5, max_length=2000)
+    finding_id: str | None = None
+    source_reference: str | None = Field(default=None, max_length=240)
+
+
+class FraudCaseAttachFinding(BaseModel):
+    finding_id: str
+
+
+def _case_event(db: Session, case_id: str, staff_id: str, event_type: str, details: str) -> None:
+    db.add(FraudCaseAuditEvent(
+        case_id=case_id, actor_id=staff_id, event_type=event_type, details=details,
+    ))
+
+
+def _case_out(db: Session, row: FraudInvestigationCase, include_detail: bool = False) -> dict:
+    links = db.scalars(select(FraudCaseFinding).where(
+        FraudCaseFinding.case_id == row.case_id,
+    ).order_by(FraudCaseFinding.added_at)).all()
+    result = {
+        "case_id": row.case_id, "title": row.title, "summary": row.summary,
+        "status": row.status, "priority": row.priority, "assigned_to": row.assigned_to,
+        "created_by": row.created_by, "created_at": row.created_at,
+        "updated_at": row.updated_at, "closed_at": row.closed_at,
+        "finding_count": len(links), "finding_ids": [link.finding_id for link in links],
+    }
+    if include_detail:
+        findings = [db.get(FraudFinding, link.finding_id) for link in links]
+        evidence = db.scalars(select(FraudCaseEvidence).where(
+            FraudCaseEvidence.case_id == row.case_id,
+        ).order_by(FraudCaseEvidence.recorded_at)).all()
+        events = db.scalars(select(FraudCaseAuditEvent).where(
+            FraudCaseAuditEvent.case_id == row.case_id,
+        ).order_by(FraudCaseAuditEvent.event_id)).all()
+        result.update({
+            "findings": [_finding_out(item) for item in findings if item],
+            "evidence": [{
+                "evidence_id": item.evidence_id, "finding_id": item.finding_id,
+                "note": item.note, "source_reference": item.source_reference,
+                "recorded_by": item.recorded_by, "recorded_at": item.recorded_at,
+            } for item in evidence],
+            "audit": [{
+                "event_id": item.event_id, "event_type": item.event_type,
+                "actor_id": item.actor_id, "details": item.details,
+                "occurred_at": item.occurred_at,
+            } for item in events],
+        })
+    return result
+
+
+@router.post("/api/v1/centres/fraud-cases", status_code=201)
+def create_fraud_case(
+    payload: FraudCaseCreate,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    finding_ids = list(dict.fromkeys(payload.finding_ids))
+    findings = db.scalars(select(FraudFinding).where(
+        FraudFinding.finding_id.in_(finding_ids),
+    )).all()
+    if len(findings) != len(finding_ids):
+        raise HTTPException(status_code=404, detail="One or more screening findings were not found")
+    # Every finding is anchored to a synthetic citizen by the screening schema.
+    if any(not db.get(Citizen, item.citizen_id) or
+           db.get(Citizen, item.citizen_id).data_classification != "SYNTHETIC"
+           for item in findings):
+        raise HTTPException(status_code=403, detail="Cases may contain synthetic findings only")
+    now = datetime.now(timezone.utc)
+    row = FraudInvestigationCase(
+        case_id=str(uuid.uuid4()), title=payload.title.strip(),
+        summary=payload.summary.strip(), priority=payload.priority,
+        status="OPEN", created_by=staff["staff_id"], created_at=now, updated_at=now,
+    )
+    db.add(row)
+    db.flush()
+    _case_event(db, row.case_id, staff["staff_id"], "CASE_CREATED",
+                "Investigation case created from synthetic screening findings.")
+    for finding in findings:
+        db.add(FraudCaseFinding(
+            link_id=str(uuid.uuid4()), case_id=row.case_id,
+            finding_id=finding.finding_id, added_by=staff["staff_id"],
+        ))
+        _case_event(db, row.case_id, staff["staff_id"], "FINDING_ATTACHED",
+                    "Attached screening finding " + finding.finding_id)
+    db.commit()
+    db.refresh(row)
+    return _case_out(db, row)
+
+
+@router.get("/api/v1/centres/fraud-cases")
+def list_fraud_cases(
+    status: str = Query(default="ALL", pattern="^(OPEN|IN_REVIEW|RESOLVED|CLOSED|ALL)$"),
+    limit: int = Query(default=100, ge=1, le=250),
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    stmt = select(FraudInvestigationCase)
+    if status != "ALL":
+        stmt = stmt.where(FraudInvestigationCase.status == status)
+    rows = db.scalars(stmt.order_by(
+        FraudInvestigationCase.updated_at.desc(),
+    ).limit(limit)).all()
+    return [_case_out(db, row) for row in rows]
+
+
+@router.get("/api/v1/centres/fraud-cases/{case_id}")
+def get_fraud_case(
+    case_id: str,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    row = db.get(FraudInvestigationCase, case_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Investigation case not found")
+    return _case_out(db, row, include_detail=True)
+
+
+@router.post("/api/v1/centres/fraud-cases/{case_id}/assignment")
+def assign_fraud_case(
+    case_id: str,
+    payload: FraudCaseAssignment,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    row = db.get(FraudInvestigationCase, case_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Investigation case not found")
+    assignee = payload.assigned_to.strip() if payload.assigned_to else None
+    if assignee == "":
+        assignee = None
+    row.assigned_to = assignee
+    row.updated_at = datetime.now(timezone.utc)
+    _case_event(db, case_id, staff["staff_id"], "ASSIGNED",
+                "Assigned to " + (assignee or "unassigned"))
+    db.commit()
+    db.refresh(row)
+    return _case_out(db, row)
+
+
+@router.post("/api/v1/centres/fraud-cases/{case_id}/status")
+def update_fraud_case_status(
+    case_id: str,
+    payload: FraudCaseStatus,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    row = db.get(FraudInvestigationCase, case_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Investigation case not found")
+    previous = row.status
+    row.status = payload.status
+    row.updated_at = datetime.now(timezone.utc)
+    row.closed_at = row.updated_at if payload.status in {"RESOLVED", "CLOSED"} else None
+    _case_event(db, case_id, staff["staff_id"], "STATUS_CHANGED",
+                previous + " -> " + payload.status + ": " + payload.reason.strip())
+    db.commit()
+    db.refresh(row)
+    return _case_out(db, row)
+
+
+@router.post("/api/v1/centres/fraud-cases/{case_id}/findings", status_code=201)
+def attach_fraud_case_finding(
+    case_id: str,
+    payload: FraudCaseAttachFinding,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    row = db.get(FraudInvestigationCase, case_id)
+    finding = db.get(FraudFinding, payload.finding_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Investigation case not found")
+    if not finding:
+        raise HTTPException(status_code=404, detail="Screening finding not found")
+    citizen = db.get(Citizen, finding.citizen_id)
+    if not citizen or citizen.data_classification != "SYNTHETIC":
+        raise HTTPException(status_code=403, detail="Cases may contain synthetic findings only")
+    exists = db.scalar(select(FraudCaseFinding).where(
+        FraudCaseFinding.case_id == case_id,
+        FraudCaseFinding.finding_id == finding.finding_id,
+    ))
+    if exists:
+        raise HTTPException(status_code=409, detail="Finding is already attached to this case")
+    db.add(FraudCaseFinding(
+        link_id=str(uuid.uuid4()), case_id=case_id,
+        finding_id=finding.finding_id, added_by=staff["staff_id"],
+    ))
+    row.updated_at = datetime.now(timezone.utc)
+    _case_event(db, case_id, staff["staff_id"], "FINDING_ATTACHED",
+                "Attached screening finding " + finding.finding_id)
+    db.commit()
+    db.refresh(row)
+    return _case_out(db, row)
+
+
+@router.post("/api/v1/centres/fraud-cases/{case_id}/evidence", status_code=201)
+def add_fraud_case_evidence(
+    case_id: str,
+    payload: FraudCaseEvidenceInput,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    row = db.get(FraudInvestigationCase, case_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Investigation case not found")
+    finding_id = payload.finding_id
+    if finding_id:
+        attached = db.scalar(select(FraudCaseFinding).where(
+            FraudCaseFinding.case_id == case_id,
+            FraudCaseFinding.finding_id == finding_id,
+        ))
+        if not attached:
+            raise HTTPException(status_code=400, detail="Evidence finding must already be attached to this case")
+    note = payload.note.strip()
+    if len(note) < 5:
+        raise HTTPException(status_code=422, detail="Evidence note must contain at least five characters")
+    source = payload.source_reference.strip() if payload.source_reference else None
+    if source == "":
+        source = None
+    item = FraudCaseEvidence(
+        evidence_id=str(uuid.uuid4()), case_id=case_id, finding_id=finding_id,
+        note=note, source_reference=source, recorded_by=staff["staff_id"],
+    )
+    db.add(item)
+    row.updated_at = datetime.now(timezone.utc)
+    _case_event(db, case_id, staff["staff_id"], "EVIDENCE_RECORDED",
+                "Officer evidence note recorded" + ((" for finding " + finding_id) if finding_id else ""))
+    db.commit()
+    db.refresh(item)
+    return {
+        "evidence_id": item.evidence_id, "case_id": case_id,
+        "finding_id": item.finding_id, "note": item.note,
+        "source_reference": item.source_reference,
+        "recorded_by": item.recorded_by, "recorded_at": item.recorded_at,
+    }
