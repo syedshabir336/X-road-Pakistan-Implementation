@@ -14,6 +14,7 @@ This repository provisions a **test-only X-Road 7 topology**. Starting container
 - Sindh directory API: `sindh-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
 - Punjab directory API: `punjab-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
 - KP directory API: `kp-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
+- Balochistan directory API: `balochistan-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
 
 ## Initial configuration sequence
 
@@ -60,6 +61,17 @@ The independent KP directory API is exposed locally at `http://localhost:8400` (
 - Provider OpenAPI for a future X-Road provider Security Server: `GET /xroad/openapi.json`
 
 Suggested local member/subsystem: `TEST/GOV/PK-DEMO-KP/PROVINCIAL-SERVICES`, service code `KPDirectory`. The provider is attached to the X-Road network but is not registered with the Central Server. The current compose topology does not provision a dedicated KP Security Server; allocate a separate Security Server (for example, a future SS4) and complete member registration, service import, certificate setup, and consumer access rights before attempting X-Road calls. Its database is isolated in the `kp-data` volume.
+
+## Balochistan provincial provider
+
+The independent Balochistan directory API is exposed locally at `http://localhost:8500` (Swagger UI: `/docs`). It contains fictional, explicitly demo-labelled directory fixtures only; it is not an official district register and is not connected to Balochistan Government systems.
+
+- List entries: `GET /api/v1/balochistan/districts`
+- Filter by division: `GET /api/v1/balochistan/districts?division=Makran`
+- Retrieve one entry: `GET /api/v1/balochistan/districts/BA-SYN-QTA`
+- Provider OpenAPI: `GET /xroad/openapi.json`
+
+Suggested local member/subsystem: `TEST/GOV/PK-DEMO-BALOCHISTAN/PROVINCIAL-SERVICES`, service code `BalochistanDirectory`. The provider is attached to the X-Road network but is not registered with the Central Server. The current compose topology does not provision a dedicated Balochistan Security Server; allocate a separate Security Server (for example, a future SS5) and complete member registration, certificate setup, service import, and consumer access rights manually before attempting X-Road calls. Its database is isolated in the `balochistan-data` volume.
 
 ## Federal consumer integration
 
