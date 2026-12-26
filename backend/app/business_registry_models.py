@@ -1,3 +1,37 @@
-from sqlalchemy.orm import DeclarativeBase
-class BusinessRegistryBase(DeclarativeBase):
-    pass
+"""Independent business registry persistence models."""
+from datetime import datetime, timezone
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+def utcnow(): return datetime.now(timezone.utc)
+class BusinessRegistryBase(DeclarativeBase): pass
+class Business(BusinessRegistryBase):
+    __tablename__="business_registry_businesses"
+    __table_args__=(Index("ix_business_registry_name_normalized","name_normalized"),Index("ix_business_registry_status_authority","status","registering_authority"))
+    business_id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    registration_number:Mapped[str|None]=mapped_column(String(48),unique=True,nullable=True,index=True)
+    name:Mapped[str]=mapped_column(String(200)); name_normalized:Mapped[str]=mapped_column(String(200),unique=True)
+    entity_type:Mapped[str]=mapped_column(String(40),index=True); registering_authority:Mapped[str]=mapped_column(String(32),index=True)
+    jurisdiction_province:Mapped[str|None]=mapped_column(String(32),nullable=True,index=True)
+    registered_address:Mapped[str]=mapped_column(String(500)); district:Mapped[str|None]=mapped_column(String(100),nullable=True)
+    business_activity:Mapped[str]=mapped_column(String(500)); email:Mapped[str]=mapped_column(String(254))
+    phone:Mapped[str|None]=mapped_column(String(32),nullable=True); status:Mapped[str]=mapped_column(String(24),default="NAME_RESERVED",index=True)
+    applicant_reference:Mapped[str]=mapped_column(String(120)); data_classification:Mapped[str]=mapped_column(String(20),default="SYNTHETIC")
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow); updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow,onupdate=utcnow)
+    owners:Mapped[list["BusinessOwner"]]=relationship(back_populates="business",cascade="all, delete-orphan")
+    events:Mapped[list["BusinessRegistryEvent"]]=relationship(back_populates="business")
+class BusinessOwner(BusinessRegistryBase):
+    __tablename__="business_registry_owners"
+    owner_id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    business_id:Mapped[str]=mapped_column(ForeignKey("business_registry_businesses.business_id",ondelete="CASCADE"),index=True)
+    full_name:Mapped[str]=mapped_column(String(160)); identity_reference:Mapped[str]=mapped_column(String(80))
+    role:Mapped[str]=mapped_column(String(32)); ownership_percent:Mapped[int]=mapped_column(Integer,default=0)
+    is_beneficial_owner:Mapped[bool]=mapped_column(Boolean,default=False)
+    business:Mapped[Business]=relationship(back_populates="owners")
+class BusinessRegistryEvent(BusinessRegistryBase):
+    __tablename__="business_registry_events"
+    event_id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    business_id:Mapped[str]=mapped_column(ForeignKey("business_registry_businesses.business_id"),index=True)
+    event_type:Mapped[str]=mapped_column(String(48)); previous_status:Mapped[str|None]=mapped_column(String(24),nullable=True)
+    new_status:Mapped[str]=mapped_column(String(24)); actor:Mapped[str]=mapped_column(String(120))
+    note:Mapped[str|None]=mapped_column(Text,nullable=True); occurred_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
