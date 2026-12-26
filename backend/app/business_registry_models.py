@@ -83,4 +83,5 @@ class BusinessRegistryRegistrarCredential(BusinessRegistryBase):
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
     expires_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
     revoked_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+    revoked_by:Mapped[str|None]=mapped_column(String(120),nullable=True)
     created_by:Mapped[str]=mapped_column(String(120),nullable=False)
