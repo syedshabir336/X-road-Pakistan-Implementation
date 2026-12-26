@@ -43,6 +43,7 @@ def login(client, username, password):
 
 def setup_auth(monkeypatch):
     monkeypatch.setenv("BALOCHISTAN_CIVIL_AUTH_SECRET", "test-only-secret-at-least-32-bytes-long")
+    monkeypatch.setenv("BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT", "false")
     monkeypatch.setenv("BALOCHISTAN_CIVIL_BOOTSTRAP_USERS", json.dumps(configured_users()))
 
 
