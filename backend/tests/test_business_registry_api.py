@@ -78,7 +78,7 @@ def test_statutory_filing_submission_and_registrar_decision(client):
     assert listed.status_code==200 and len(listed.json())==1
     decision=client.post(f"/api/v1/business-registry/filings/{filing_id}/decision",headers=headers,
         json={"decision":"ACCEPTED","registrar_note":"Synthetic filing accepted."})
-    assert decision.status_code==200 and decision.json()["status"]=="ACCEPTED"
+    assert decision.status_code==200 and decision.json()["status"]=="ACCEPTED"\n    assert decision.json()["previous_owners"][0]["full_name"]=="Demo Founder"\n    assert len(decision.json()["proposed_owners"])==2
     assert decision.json()["decided_at"] is not None
     duplicate=client.post(f"/api/v1/business-registry/filings/{filing_id}/decision",headers=headers,json={"decision":"REJECTED"})
     assert duplicate.status_code==409
