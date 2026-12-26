@@ -2,9 +2,13 @@
 
 Federal application ownership boundary. Federal services are maintained and released independently of provincial services.
 
-Planned service packages:
-- `identity-provider/`: synthetic identity provider and provider-side X-Road service description.
-- `interoperability-consumer/`: federal consumer routes and X-Road client configuration.
-- `business-registry/`: national business-registry demonstrator, with its own database and migrations.
+## Implemented standalone service
 
-Each package will receive its own Docker build context, dependency manifest, tests, environment-variable contract, migration chain, CI workflow, and deployment documentation during the source migration. The current compatibility implementation remains under `backend/app` until that migration is complete.
+- `identity-provider/`: synthetic identity provider, federal X-Road consumer routes, provider service description, isolated database configuration, requirements, Dockerfile, tests, and its own GitHub Actions workflow.
+
+## Planned service boundaries
+
+- `interoperability-consumer/`: separate federal consumer gateway and X-Road client configuration. Consumer routes currently coexist with the identity demonstrator and will be extracted after the federal API contract is stabilised.
+- `business-registry/`: national business-registry demonstrator, with its own database and migrations. It remains in the compatibility backend until its independent migration is complete.
+
+The federal identity service is buildable and testable from its own directory. The legacy `backend/` implementation remains in place for current Compose deployments until the remaining migration and deployment cutover are complete.
