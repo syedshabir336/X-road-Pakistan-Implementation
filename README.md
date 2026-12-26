@@ -108,6 +108,8 @@ The local X-Road environment is based on NIIS's published Docker Compose test-en
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Liveness |
+| GET | `/health/ready` | Readiness check, including database connectivity |
+| GET | `/api/v1/federal/xroad/status` | Reports whether X-Road client settings are present (does not test connectivity) |
 | GET | `/api/v1/citizens` | Search synthetic records |
 | GET | `/api/v1/citizens/{citizen_id}` | Retrieve synthetic record |
 | POST | `/api/v1/identity/verify` | Provider-side synthetic identity verification |
