@@ -49,6 +49,14 @@ Content-Type: application/json
 
 Approval creates a stable synthetic `citizen_id` and an active synthetic citizen record. Rejection does not create an identity. A staff member cannot approve their own submission. Every submission and decision creates an audit event. Centre staff can list and retrieve only their centre's applications; audit history is restricted to supervisors and administrators.
 
+## Citizen self-service account foundation
+
+After supervisor approval, a supervisor may issue a single-use activation code using `POST /api/v1/centres/enrolments/{application_id}/activation-code`. It expires after 30 minutes and only its SHA-256 hash is stored. For this local demo the code is returned once in the API response; a real service must deliver it through a controlled in-person process to the verified person.
+
+The citizen activates with their synthetic citizen ID, activation code, and a password of at least 12 characters at `POST /api/v1/citizen-accounts/activate`. Passwords use salted PBKDF2-HMAC-SHA256; opaque bearer sessions are stored as hashes, expire after 30 minutes, and rotate at login. Use the returned bearer token with `GET /api/v1/citizens/me` and `POST /api/v1/citizen-accounts/logout`. The self-profile response omits CNIC.
+
+This remains a synthetic local demonstration, not proof of real identity or production authentication. MFA, recovery, rate limiting, device management, and production revocation are not implemented. Activation-code delivery is not production safe. Profile edits and card requests are not implemented yet.
+
 ## API
 
 - `POST /api/v1/centres/enrolments` — submit centre enrolment.
@@ -56,6 +64,9 @@ Approval creates a stable synthetic `citizen_id` and an active synthetic citizen
 - `GET /api/v1/centres/enrolments/{application_id}` — retrieve a centre-scoped application.
 - `POST /api/v1/centres/enrolments/{application_id}/decision` — supervisor/admin approval or rejection.
 - `GET /api/v1/centres/enrolments/{application_id}/audit` — supervisor/admin audit history.
+- `POST /api/v1/centres/enrolments/{application_id}/activation-code` — issue one-time activation code.
+- `POST /api/v1/citizen-accounts/activate` and `POST /api/v1/citizen-accounts/login` — activate/login.
+- `GET /api/v1/citizens/me` and `POST /api/v1/citizen-accounts/logout` — authenticated self-service profile/logout.
 - `POST /api/v1/identity/verify` — existing synthetic identity verification contract published through X-Road.
 
 ## Run locally
