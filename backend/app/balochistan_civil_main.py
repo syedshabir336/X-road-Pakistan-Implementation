@@ -17,7 +17,7 @@ from .balochistan_civil_models import (
 from .balochistan_civil_schemas import (
     CivilApiKeyCreate, CivilApiKeyCreated, CivilApiKeyOut, CivilAuthLogin, CivilAuthTokenOut,
     CivilRegistrationAuditOut, CivilRegistrationCreate, CivilRegistrationOut, CivilUserCreate,
-    CivilUserOut, CivilUserRolesUpdate, CivilUserStatusUpdate,
+    CivilUserOut, CivilUserRolesUpdate, CivilUserStatusUpdate, CivilApiKeyRolesUpdate,
     CivilWorkflowAction, LocalGovernmentOfficeOut,
 )
 from .balochistan_civil_xroad_openapi import BALOCHISTAN_CIVIL_XROAD_OPENAPI
@@ -314,6 +314,39 @@ def list_api_keys(actor: dict = Depends(authenticated_user), db: Session = Depen
             revoked_at=record.revoked_at, last_used_at=record.last_used_at,
         ))
     return output
+
+
+@app.put("/api/v1/admin/api-keys/{api_key_id}/roles", response_model=CivilApiKeyOut, tags=["administration"])
+def update_api_key_roles(api_key_id: str, payload: CivilApiKeyRolesUpdate, actor: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
+    if not has_role(actor, "SYSTEM_ADMINISTRATOR", "SECURITY_OFFICER"):
+        raise HTTPException(status_code=403, detail="System Administrator or Security Officer role required.")
+    record = db.get(CivilApiKey, api_key_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="API key not found.")
+    if not record.is_active:
+        raise HTTPException(status_code=409, detail="Revoked API keys cannot be modified.")
+    db.query(CivilApiKeyRole).filter_by(api_key_id=api_key_id).delete()
+    roles = sorted(set(payload.roles))
+    db.add_all([CivilApiKeyRole(api_key_id=api_key_id, role=role) for role in roles])
+    security_event(db, actor["subject"], "API_KEY_ROLES_CHANGED", api_key_id, ",".join(roles))
+    db.commit()
+    return CivilApiKeyOut(
+        api_key_id=record.api_key_id, name=record.name, key_prefix=record.key_prefix,
+        roles=roles, is_active=record.is_active, created_at=record.created_at,
+        revoked_at=record.revoked_at, last_used_at=record.last_used_at,
+    )
+
+
+@app.get("/api/v1/admin/security-audit", tags=["administration"])
+def list_security_audit(limit: int = Query(default=50, ge=1, le=200), actor: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
+    if not has_role(actor, "SYSTEM_ADMINISTRATOR", "SECURITY_OFFICER"):
+        raise HTTPException(status_code=403, detail="System Administrator or Security Officer role required.")
+    events = db.scalars(select(CivilSecurityAudit).order_by(CivilSecurityAudit.occurred_at.desc()).limit(limit))
+    return [
+        {"event_id": event.event_id, "actor": event.actor, "event_type": event.event_type,
+         "target": event.target, "details": event.details, "occurred_at": event.occurred_at}
+        for event in events
+    ]
 
 
 @app.delete("/api/v1/admin/api-keys/{api_key_id}", tags=["administration"])
