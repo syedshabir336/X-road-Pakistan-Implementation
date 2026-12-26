@@ -17,6 +17,7 @@ from .models import Citizen, EnrolmentApplication, EnrolmentAuditEvent, CitizenA
 from .schemas import CitizenOut, IdentityVerifyRequest, IdentityVerifyResponse
 from .seed import seed_database
 from .xroad_openapi import XROAD_OPENAPI
+from .card_production import CardProduction, router as card_production_router
 
 
 @asynccontextmanager
@@ -37,6 +38,8 @@ app = FastAPI(
     ),
     lifespan=lifespan,
 )
+
+app.include_router(card_production_router)
 
 
 @app.get("/xroad/openapi.json", include_in_schema=False)
