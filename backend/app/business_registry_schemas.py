@@ -107,8 +107,11 @@ class RegistrarCredentialCreate(BaseModel):
             raise ValueError("Provincial registrar credentials require a province.")
         if self.authority=="FEDERAL_SECP" and self.province is not None:
             raise ValueError("Federal SECP credentials cannot specify a province.")
-        if self.expires_at is not None and self.expires_at<=datetime.now().astimezone():
-            raise ValueError("Credential expiry must be in the future.")
+        if self.expires_at is not None:
+            if self.expires_at.tzinfo is None or self.expires_at.utcoffset() is None:
+                raise ValueError("Credential expiry must include a timezone.")
+            if self.expires_at<=datetime.now().astimezone():
+                raise ValueError("Credential expiry must be in the future.")
         if len(set(self.roles))!=len(self.roles):
             raise ValueError("Credential roles must be unique.")
         return self
@@ -129,3 +132,5 @@ class RegistrarCredentialOut(BaseModel):
     created_at:datetime
     expires_at:datetime|None
     revoked_at:datetime|None
+    revoked_by:str|None=None
+    created_by:str
