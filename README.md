@@ -1,0 +1,144 @@
+# Pakistan Digital Government — X-Road implementation
+
+A local, synthetic-data implementation of a federated Pakistani digital-government interoperability ecosystem using the Nordic Institute's X-Road.
+
+> **Development/demo only.** All citizen records are fictional. This project is not affiliated with NADRA or any government institution. It does not connect to official records. Never use the included test credentials, test CA, or Docker demo topology in production.
+
+## Initial scope
+
+- Synthetic NADRA-style identity service (FastAPI) with search, lookup, and identity verification.
+- PostgreSQL persistence with deterministic synthetic seed data.
+- X-Road 7 local test topology: Central Server, test CA, management/provider Security Server, consumer Security Server, and a separate provincial/provider Security Server.
+- Explicit service identifiers and a starter X-Road REST service adapter.
+- Docker Compose orchestration for local development.
+
+## Architecture
+
+```text
+Citizen / agency clients
+         |
+         v
+  Synthetic NADRA API (FastAPI) ---- PostgreSQL
+         |
+         v
+  Provider X-Road Security Server (SS1)
+         ^
+         | X-Road signed/encrypted messages
+         |
+  Consumer X-Road Security Server (SS2)
+         |
+         v
+  Federal / provincial agency services (future modules)
+
+             X-Road Central Server
+                     |
+             Test CA / OCSP / TSA
+```
+
+The compose topology is a **local X-Road test environment**, not a configured national trust domain. Initial member registration, global configuration, certificates, service descriptions, and ACLs must be completed in the X-Road admin interfaces before X-Road-mediated requests will work. The NADRA API can be exercised directly while that setup is completed.
+
+## Requirements
+
+- Docker Engine and Docker Compose plugin
+- 4+ vCPU, 16 GB RAM recommended for the complete X-Road test topology
+- Ports available: 4000, 1000, 2000, 3000, 8888, 8000, 5432
+
+## Start
+
+1. Copy environment defaults:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Start the services:
+
+   ```bash
+   docker compose up --build -d
+   docker compose ps
+   ```
+
+3. API documentation: http://localhost:8000/docs
+
+4. Health check:
+
+   ```bash
+   curl http://localhost:8000/health
+   ```
+
+5. Search synthetic citizens:
+
+   ```bash
+   curl 'http://localhost:8000/api/v1/citizens?name=Ayesha'
+   ```
+
+6. Retrieve a seeded record:
+
+   ```bash
+   curl http://localhost:8000/api/v1/citizens/PK-SYN-000001
+   ```
+
+7. Verify identity using the deliberately fictional CNIC-format identifier:
+
+   ```bash
+   curl -X POST http://localhost:8000/api/v1/identity/verify \
+     -H 'Content-Type: application/json' \
+     -d '{"cnic":"00000-0000000-0"}'
+   ```
+
+All returned records include `data_classification: "SYNTHETIC"`. Identifiers use reserved demo patterns and are not valid government credentials.
+
+## Local X-Road interfaces
+
+| Component | Local URL | Demo login |
+|---|---|---|
+| Central Server | https://localhost:4000 | xrd / secret |
+| Provider/management SS1 | https://localhost:1000 | xrd / secret |
+| Consumer SS2 | https://localhost:2000 | xrd / secret |
+| Provincial/provider SS3 | https://localhost:3000 | xrd / secret |
+| Test CA | http://localhost:8888/testca/ | — |
+
+Browser certificate warnings are expected for this local test CA. These interfaces and credentials are for isolated local testing only. Do not expose them to the internet.
+
+The local X-Road environment is based on NIIS's published Docker Compose test-environment guidance and the X-Road 7 workshop topology. Check the [NIIS X-Road 7 workshop](https://github.com/nordic-institute/x-road-7-workshop) and [X-Road Knowledge Base](https://nordic-institute.atlassian.net/wiki/spaces/XRDKB/overview) for the current setup and configuration steps.
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Liveness |
+| GET | `/api/v1/citizens` | Search synthetic records |
+| GET | `/api/v1/citizens/{citizen_id}` | Retrieve synthetic record |
+| POST | `/api/v1/identity/verify` | Verify synthetic identity identifier |
+| GET | `/api/v1/families/{family_id}` | Retrieve synthetic family group |
+
+Search supports `name`, `district`, `province`, and `limit`. Do not add real CNICs or personal information to this demo.
+
+## Data and security boundaries
+
+- Seed data is generated from fictional names and locations; no external data source is used.
+- No biometric templates, photographs, real CNICs, or real identity lookups are implemented.
+- The API is a demo provider service. X-Road provides transport-level trust, message signing, encryption, and auditability; it does not itself decide whether a user is legally entitled to access a dataset.
+- Before any production use: threat model, legal authority, privacy impact assessment, data minimisation, consent/other lawful basis, role-based access, purpose limitation, key management/HSM, monitoring, backups, disaster recovery, independent security review, and formal X-Road trust-domain governance are required.
+- Never put real citizen data in test environments or commit secrets to Git.
+
+## Development
+
+Run tests:
+
+```bash
+cd backend
+python -m pytest
+```
+
+## Roadmap
+
+1. Synthetic NADRA-style identity service and reproducible seed dataset.
+2. Complete X-Road local trust-domain bootstrap and publish the identity service.
+3. Federal service providers (tax, immigration, federal health) using independent subsystems.
+4. Provincial services for Sindh, Punjab, KP, and Balochistan.
+5. Citizen portal, consent/authority workflows, and auditable service discovery.
+
+## License
+
+TBD. No license has been selected yet; do not assume the repository is open for unrestricted reuse.
