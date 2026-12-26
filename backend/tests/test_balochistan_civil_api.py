@@ -8,6 +8,7 @@ from app.balochistan_civil_main import app
 AUTH = {"Authorization": "Bearer test-prov"}
 REG = {"Authorization": "Bearer test-reg"}
 AUDIT = {"Authorization": "Bearer test-audit"}
+DISTRICT = {"Authorization": "Bearer test-district"}
 
 
 def _payload(event_type="BIRTH"):
@@ -76,14 +77,14 @@ def test_marriage_requires_both_parties():
     data = _payload("MARRIAGE")
     data["mother_or_bride_name"] = None
     with TestClient(app) as client:
-        response = client.post("/api/v1/balochistan/civil-registrations", json=data)
+        response = client.post("/api/v1/balochistan/civil-registrations", json=data, headers=AUTH)
         assert response.status_code == 422
 
 
 def test_death_registration_and_invalid_transition():
     data = _payload("DEATH")
     with TestClient(app) as client:
-        created = client.post("/api/v1/balochistan/civil-registrations", json=data)
+        created = client.post("/api/v1/balochistan/civil-registrations", json=data, headers=AUTH)
         assert created.status_code == 201
         record = created.json()
         url = f"/api/v1/balochistan/civil-registrations/{record['registration_id']}/workflow"
@@ -133,10 +134,32 @@ def test_auditor_cannot_submit_registration():
         assert response.status_code == 403
 
 
-def test_registrar_cannot_access_another_office():
+def test_registrar_scope_allows_assigned_office_and_denies_another():
+    with TestClient(app) as client:
+        quetta = client.post("/api/v1/balochistan/civil-registrations", json=_payload(), headers=AUTH)
+        assert quetta.status_code == 201
+        allowed = client.get("/api/v1/balochistan/civil-registrations/" + quetta.json()["registration_id"], headers=REG)
+        assert allowed.status_code == 200
+        gwadar_payload = _payload()
+        gwadar_payload["local_government_code"] = "LG-DEMO-GWD"
+        gwadar = client.post("/api/v1/balochistan/civil-registrations", json=gwadar_payload, headers=AUTH)
+        assert gwadar.status_code == 201
+        denied = client.get("/api/v1/balochistan/civil-registrations/" + gwadar.json()["registration_id"], headers=REG)
+        assert denied.status_code == 403
+
+
+def test_district_admin_cannot_access_record_outside_assigned_district():
+    with TestClient(app) as client:
+        quetta = client.post("/api/v1/balochistan/civil-registrations", json=_payload(), headers=AUTH)
+        assert quetta.status_code == 201
+        denied = client.get("/api/v1/balochistan/civil-registrations/" + quetta.json()["registration_id"], headers=DISTRICT)
+        assert denied.status_code == 403
+
+
+def test_auditor_cannot_change_workflow():
     with TestClient(app) as client:
         created = client.post("/api/v1/balochistan/civil-registrations", json=_payload(), headers=AUTH)
-        record = created.json()
-        # The registrar token is scoped to Quetta; the created record is also in Quetta.
-        allowed = client.get("/api/v1/balochistan/civil-registrations/" + record["registration_id"], headers=REG)
-        assert allowed.status_code == 200
+        assert created.status_code == 201
+        url = "/api/v1/balochistan/civil-registrations/" + created.json()["registration_id"] + "/workflow"
+        denied = client.post(url, json={"action": "START_REVIEW"}, headers=AUDIT)
+        assert denied.status_code == 403
