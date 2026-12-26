@@ -61,3 +61,57 @@ class LocalGovernmentOffice(BalochistanCivilBase):
     parent_office_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
     is_demo: Mapped[bool] = mapped_column(default=True)
     data_classification: Mapped[str] = mapped_column(String(20), default="SYNTHETIC")
+
+
+class CivilUser(BalochistanCivilBase):
+    __tablename__ = "balochistan_civil_users"
+
+    user_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    username: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    subject: Mapped[str] = mapped_column(String(160), unique=True, index=True)
+    password_salt: Mapped[str] = mapped_column(String(64))
+    password_hash: Mapped[str] = mapped_column(String(64))
+    is_active: Mapped[bool] = mapped_column(default=True, index=True)
+    district_code: Mapped[str | None] = mapped_column(String(24), nullable=True, index=True)
+    office_code: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
+class CivilUserRole(BalochistanCivilBase):
+    __tablename__ = "balochistan_civil_user_roles"
+
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("balochistan_civil_users.user_id", ondelete="CASCADE"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(48), primary_key=True)
+
+
+class CivilApiKey(BalochistanCivilBase):
+    __tablename__ = "balochistan_civil_api_keys"
+
+    api_key_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    key_prefix: Mapped[str] = mapped_column(String(16), index=True)
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_by_user_id: Mapped[str] = mapped_column(String(36), ForeignKey("balochistan_civil_users.user_id"))
+    is_active: Mapped[bool] = mapped_column(default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CivilApiKeyRole(BalochistanCivilBase):
+    __tablename__ = "balochistan_civil_api_key_roles"
+
+    api_key_id: Mapped[str] = mapped_column(String(36), ForeignKey("balochistan_civil_api_keys.api_key_id", ondelete="CASCADE"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(48), primary_key=True)
+
+
+class CivilSecurityAudit(BalochistanCivilBase):
+    __tablename__ = "balochistan_civil_security_audit"
+
+    event_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    actor: Mapped[str] = mapped_column(String(160), index=True)
+    event_type: Mapped[str] = mapped_column(String(64), index=True)
+    target: Mapped[str] = mapped_column(String(160))
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
