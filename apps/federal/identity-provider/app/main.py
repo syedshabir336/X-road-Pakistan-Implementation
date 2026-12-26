@@ -66,8 +66,10 @@ def search_citizens(
     province: str | None = None,
     district: str | None = None,
     limit: int = Query(default=20, ge=1, le=100),
+    staff: dict = Depends(require_centre_staff),
     db: Session = Depends(get_db),
 ):
+    require_role(staff, "NADRA_ADMIN")
     stmt = select(Citizen)
     if name:
         stmt = stmt.where(Citizen.full_name.ilike(f"%{name}%"))
@@ -87,7 +89,8 @@ def citizen_self_profile(citizen_id: str = Depends(require_citizen), db: Session
 
 
 @app.get("/api/v1/citizens/{citizen_id}", response_model=CitizenOut, tags=["citizens"])
-def get_citizen(citizen_id: str, db: Session = Depends(get_db)):
+def get_citizen(citizen_id: str, staff: dict = Depends(require_centre_staff), db: Session = Depends(get_db)):
+    require_role(staff, "NADRA_ADMIN")
     citizen = db.get(Citizen, citizen_id)
     if not citizen:
         raise HTTPException(status_code=404, detail="Synthetic citizen record not found")
@@ -297,7 +300,7 @@ def citizen_logout(citizen_id: str = Depends(require_citizen), db: Session = Dep
 
 @app.post("/api/v1/citizens/me/profile-change-requests", response_model=ServiceRequestOut, status_code=201, tags=["citizen-services"])
 def create_profile_change_request(payload: ProfileChangeCreate, citizen_id: str = Depends(require_citizen), db: Session = Depends(get_db)):
-    changes = payload.model_dump(exclude_none=True)
+    changes = payload.model_dump(exclude_none=True, exclude={"note"})
     if not changes:
         raise HTTPException(status_code=422, detail="At least one proposed change is required")
     request = CitizenServiceRequest(request_id=str(uuid.uuid4()), citizen_id=citizen_id, request_type="PROFILE_CHANGE", status="PENDING", payload_json=json.dumps(changes), citizen_note=payload.note or "")
@@ -401,7 +404,8 @@ def service_request_out(request: CitizenServiceRequest) -> ServiceRequestOut:
     )
 
 @app.get("/api/v1/families/{family_id}", response_model=list[CitizenOut], tags=["families"])
-def get_family(family_id: str, db: Session = Depends(get_db)):
+def get_family(family_id: str, staff: dict = Depends(require_centre_staff), db: Session = Depends(get_db)):
+    require_role(staff, "NADRA_ADMIN")
     return list(db.scalars(
         select(Citizen).where(Citizen.family_id == family_id).order_by(Citizen.citizen_id)
     ).all())
