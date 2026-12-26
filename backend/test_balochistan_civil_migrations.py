@@ -21,7 +21,7 @@ def test_initial_migration_upgrades_and_downgrades(tmp_path, monkeypatch):
             "balochistan_civil_registration_audit",
             "balochistan_civil_users", "balochistan_civil_user_roles",
             "balochistan_civil_api_keys", "balochistan_civil_api_key_roles",
-            "balochistan_civil_security_audit",
+            "balochistan_civil_security_audit", "balochistan_civil_login_throttles",
         }.issubset(tables)
     finally:
         engine.dispose()
@@ -33,5 +33,6 @@ def test_initial_migration_upgrades_and_downgrades(tmp_path, monkeypatch):
         assert "balochistan_civil_registrations" not in tables
         assert "balochistan_local_government_offices" not in tables
         assert "balochistan_civil_users" not in tables
+        assert "balochistan_civil_login_throttles" not in tables
     finally:
         engine.dispose()
