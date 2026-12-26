@@ -40,6 +40,30 @@ Citizen / agency clients
 
 The compose topology is a **local X-Road test environment**, not a configured national trust domain. Initial member registration, global configuration, certificates, service descriptions, and ACLs must be completed in the X-Road admin interfaces before X-Road-mediated requests will work. The NADRA API can be exercised directly while that setup is completed.
 
+
+## Department-owned application layout
+
+The repository is being organised as a monorepo with explicit departmental ownership boundaries:
+
+```text
+apps/
+  federal/
+    identity-provider/
+    interoperability-consumer/
+    business-registry/
+  provincial/
+    sindh/
+    punjab/
+    khyber-pakhtunkhwa/
+    balochistan/
+packages/
+  xroad-client/              # shared protocol client only; no department business logic
+```
+
+The `apps/` directories currently establish ownership and migration boundaries; the running source code and Compose builds still use the compatibility `backend/` tree. This is an intentional transition state, not a claim that the source has already been physically split. Each service will be moved together with its tests, migrations, container build, environment contract, CI workflow, and deployment definition so the existing demo remains runnable throughout the migration.
+
+The target operating model is independent departmental maintenance and release: no cross-department imports or shared databases, separate secrets and runtime identities, and versioned X-Road/API contracts for interdepartmental exchange. See [application ownership boundaries](apps/README.md), [federal apps](apps/federal/README.md), and [provincial apps](apps/provincial/README.md).
+
 ## Requirements
 
 - Docker Engine and Docker Compose plugin
