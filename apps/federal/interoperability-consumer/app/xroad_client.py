@@ -1,4 +1,5 @@
 import os
+import uuid
 from urllib.parse import urlsplit
 
 import httpx
@@ -37,11 +38,22 @@ def _configured_url(variable: str) -> str:
 
 def _configured_client_id() -> str:
     client_id = os.getenv("XROAD_CLIENT_ID", "").strip()
-    if not client_id:
+    if not client_id or len(client_id) > 255 or any(ord(char) < 33 or ord(char) == 127 for char in client_id):
         raise XRoadNotConfigured(
-            "Set XROAD_CLIENT_ID to the registered consumer member/subsystem identifier."
+            "XROAD_CLIENT_ID must be a valid registered consumer member/subsystem identifier."
         )
     return client_id
+
+
+def _configured_timeout() -> float:
+    raw_value = os.getenv("XROAD_TIMEOUT_SECONDS", "10").strip()
+    try:
+        timeout = float(raw_value)
+    except ValueError as exc:
+        raise XRoadNotConfigured("XROAD_TIMEOUT_SECONDS must be a number between 1 and 60.") from exc
+    if not 1 <= timeout <= 60:
+        raise XRoadNotConfigured("XROAD_TIMEOUT_SECONDS must be a number between 1 and 60.")
+    return timeout
 
 
 def _request_xroad(method: str, service_url: str, **kwargs) -> httpx.Response:
@@ -50,23 +62,30 @@ def _request_xroad(method: str, service_url: str, **kwargs) -> httpx.Response:
     TLS verification is on by default. Operators may supply a private trust
     bundle with XROAD_CA_BUNDLE; verification cannot be disabled here.
     Environment proxy variables are ignored so traffic cannot be silently
-    diverted away from the configured Security Server.
+    diverted away from the configured Security Server. Each request receives
+    a correlation identifier that can be matched with gateway/provider logs.
     """
     ca_bundle = os.getenv("XROAD_CA_BUNDLE", "").strip()
     verify: bool | str = ca_bundle if ca_bundle else True
+    client_id = _configured_client_id()
+    timeout = _configured_timeout()
     headers = {
-        "X-Road-Client": _configured_client_id(),
+        "X-Road-Client": client_id,
+        "X-Request-ID": str(uuid.uuid4()),
         "Accept": "application/json",
         **kwargs.pop("headers", {}),
     }
-    # The caller cannot override the identity asserted for this consumer.
-    headers["X-Road-Client"] = _configured_client_id()
+    # The caller cannot override the identity asserted for this consumer or
+    # the generated correlation identifier.
+    headers["X-Road-Client"] = client_id
+    if not headers.get("X-Request-ID"):
+        headers["X-Request-ID"] = str(uuid.uuid4())
     try:
         with httpx.Client(
             verify=verify,
             trust_env=False,
             follow_redirects=False,
-            timeout=httpx.Timeout(10.0, connect=5.0),
+            timeout=httpx.Timeout(timeout, connect=min(5.0, timeout)),
         ) as client:
             response = client.request(method, service_url, headers=headers, **kwargs)
             response.raise_for_status()
@@ -76,12 +95,16 @@ def _request_xroad(method: str, service_url: str, **kwargs) -> httpx.Response:
 
 
 def verify_identity_via_xroad(payload: IdentityVerifyRequest) -> IdentityVerifyResponse:
-    """Call the NADRA demo service through this member's consumer Security Server."""
+    """Call the configured identity provider through this member's consumer Security Server."""
     service_url = _configured_url("XROAD_NADRA_VERIFY_URL")
     _configured_client_id()
+    _configured_timeout()
     try:
         response = _request_xroad("POST", service_url, json=payload.model_dump())
-        return IdentityVerifyResponse.model_validate(response.json())
+        result = response.json()
+        if not isinstance(result, dict):
+            raise ValueError("Identity provider returned a non-object response.")
+        return IdentityVerifyResponse.model_validate(result)
     except (httpx.HTTPError, ValueError) as exc:
         raise XRoadUpstreamError("The X-Road identity verification request failed.") from exc
 
@@ -93,6 +116,7 @@ def list_balochistan_offices_via_xroad(
     """Read the synthetic Balochistan office directory through the consumer Security Server."""
     service_url = _configured_url("XROAD_BALOCHISTAN_OFFICES_URL")
     _configured_client_id()
+    _configured_timeout()
     params = {
         key: value for key, value in {
             "office_type": office_type,
