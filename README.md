@@ -43,7 +43,7 @@ The compose topology is a **local X-Road test environment**, not a configured na
 
 ## Department-owned application layout
 
-The repository is being organised as a monorepo with explicit departmental ownership boundaries:
+The repository is organised as a monorepo with explicit departmental ownership boundaries:
 
 ```text
 apps/
@@ -166,16 +166,37 @@ The UK GDPR is included as a comparative reference; its applicability to this Pa
 
 ## Development
 
-Run tests:
+Run the standalone application tests (Python 3.12 and each app's requirements installed):
+
+```bash
+for app in \
+  apps/federal/identity-provider \
+  apps/federal/interoperability-consumer \
+  apps/federal/business-registry \
+  apps/provincial/sindh \
+  apps/provincial/punjab \
+  apps/provincial/khyber-pakhtunkhwa \
+  apps/provincial/balochistan \
+  apps/provincial/balochistan/civil-registration; do
+  (cd "$app" && python -m pytest -q) || exit 1
+done
+```
+
+Run the retained legacy compatibility regression suite separately:
 
 ```bash
 cd backend
-python -m pytest
+python -m pytest -q
 ```
 
-The Balochistan civil-registration and federal business-registry services each use their own Alembic migrations; Docker Compose applies them before the APIs start. See [`docs/balochistan-civil-database.md`](docs/balochistan-civil-database.md) for local migration, upgrade, downgrade, and test instructions.
+Check department import/build boundaries and Compose configuration:
 
-## Roadmap
+```bash
+python scripts/check-department-boundaries.py
+docker compose --env-file .env.example config --quiet
+```
+
+The Balochistan civil-registration and federal business-registry services each use their own Alembic migrations; Docker Compose applies them before the APIs start. See [`docs/balochistan-civil-database.md`](docs/balochistan-civil-database.md) for local migration, upgrade, downgrade, and test instructions.\n\n## Roadmap
 
 1. Synthetic NADRA-style identity service and reproducible seed dataset.
 2. Complete X-Road local trust-domain bootstrap and publish the identity service.
