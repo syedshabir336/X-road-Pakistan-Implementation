@@ -279,8 +279,8 @@ def update_user_status(user_id: str, payload: CivilUserStatusUpdate, actor: dict
 
 @app.post("/api/v1/admin/api-keys", response_model=CivilApiKeyCreated, status_code=201, tags=["administration"])
 def create_api_key(payload: CivilApiKeyCreate, actor: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
-    if not has_role(actor, "SYSTEM_ADMINISTRATOR"):
-        raise HTTPException(status_code=403, detail="System Administrator role required.")
+    if not has_role(actor, "SYSTEM_ADMINISTRATOR") or not actor.get("user_id"):
+        raise HTTPException(status_code=403, detail="An authenticated System Administrator account is required.")
     raw_key = generate_api_key()
     record = CivilApiKey(
         api_key_id=str(uuid4()), name=payload.name, key_prefix=raw_key[:12],
@@ -423,12 +423,16 @@ def list_registrations(
         stmt = stmt.where(CivilRegistration.local_government_code == local_government_code)
     if has_role(user, "PROVINCIAL_ADMIN"):
         pass
-    elif user.get("district_code") and has_role(user, "DISTRICT_ADMIN"):
-        stmt = stmt.where(CivilRegistration.district_code == user.get("district_code"))
-    elif user.get("office_code") and has_role(user, "LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR"):
-        stmt = stmt.where(CivilRegistration.local_government_code == user.get("office_code"))
     else:
-        stmt = stmt.where(CivilRegistration.registration_id == "__no_access__")
+        scoped = False
+        if has_role(user, "DISTRICT_ADMIN") and user.get("district_code"):
+            stmt = stmt.where(CivilRegistration.district_code == user.get("district_code"))
+            scoped = True
+        if has_role(user, "LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR") and user.get("office_code"):
+            stmt = stmt.where(CivilRegistration.local_government_code == user.get("office_code"))
+            scoped = True
+        if not scoped:
+            stmt = stmt.where(CivilRegistration.registration_id == "__no_access__")
     return list(db.scalars(stmt.limit(limit)).all())
 
 
