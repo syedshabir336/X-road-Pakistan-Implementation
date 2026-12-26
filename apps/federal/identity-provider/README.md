@@ -91,7 +91,7 @@ The identity-provider image includes a same-origin browser portal at `/` (assets
 - Citizen sign-in and one-time account activation.
 - A synthetic profile overview and family relationship request/consent flow.
 - Approved family-link display, service request submission/tracking, and notification inbox.
-- Centre supervisor/admin sign-in using a provisioned demo bearer key, a centre-scoped family review queue, approval/rejection controls, and audit history.
+- Centre supervisor/admin sign-in using a provisioned demo bearer key, a centre-scoped family review queue, service-request review and synthetic card-reference issuance, approval/rejection controls, and audit history.
 
 The portal calls the existing API routes directly; it does not introduce a second identity store or bypass API authorization. Citizen bearer tokens and staff API keys are held in page memory only and are not written to browser storage. Refreshing the page signs the user out. The UI is intentionally a local demonstration, not production authentication: there is no MFA, secure credential recovery, CSRF protection for cookie sessions, rate limiting, or production identity federation. Keep the service on a trusted development network and do not enter real personal data.
 
