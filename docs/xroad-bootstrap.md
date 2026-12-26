@@ -156,6 +156,27 @@ Example request body:
 
 The federal consumer workload runs on the X-Road network and should reach SS2 through its client-proxy interface. Do not point it directly at the provider API when testing X-Road routing, authentication, and auditability.
 
+### Federal consumer: Balochistan office directory
+
+The federal consumer API can query the Balochistan provider through SS2 without connecting directly to the provider API.
+
+Configure `XROAD_CLIENT_ID` as the registered federal consumer subsystem and `XROAD_BALOCHISTAN_OFFICES_URL` as the SS2 client-proxy URL:
+
+```dotenv
+XROAD_CLIENT_ID=TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL
+XROAD_BALOCHISTAN_OFFICES_URL=http://pakgov-xroad-ss2:8080/r1/TEST/GOV/PK-DEMO-BALOCHISTAN/CIVIL-REGISTRY/BalochistanCivilRegistry/api/v1/balochistan/local-government-offices
+```
+
+Rebuild the consumer and call:
+
+```bash
+docker compose up -d --build federal-api
+curl 'http://localhost:8100/api/v1/federal/balochistan/local-government-offices?district_code=BA-SYN-QTA'
+curl http://localhost:8100/api/v1/federal/balochistan/xroad/status
+```
+
+The consumer sends the standard `X-Road-Client` header and optional directory filters through SS2. The status route reports only whether settings are present; it does not prove that SS2 is registered, reachable, trusted, or authorised. A successful call requires the federal subsystem to be registered, the provider service to be enabled, SS5 to grant that subsystem access to the directory endpoint, and the provider application allowlist to include the same exact subsystem identifier.
+
 ## Service adapter note
 
 The FastAPI service exposes JSON REST endpoints and OpenAPI at `/openapi.json`. Publish the required REST service in the X-Road Security Server using the service description and REST configuration supported by the deployed X-Road version. The current scaffold does not automatically register members, publish service descriptions, issue certificates, or configure ACLs. Those are explicit trust-domain administration steps.
