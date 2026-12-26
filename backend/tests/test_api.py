@@ -71,3 +71,38 @@ def test_xroad_openapi_description_exposes_only_identity_verification(client):
     assert spec["openapi"].startswith("3.")
     assert spec["servers"][0]["url"] == "http://pakgov-synthetic-nadra:8000"
     assert "/api/v1/identity/verify" in spec["paths"]
+
+
+def test_federal_balochistan_directory_route_fails_closed_when_unconfigured(client, monkeypatch):
+    monkeypatch.delenv("XROAD_CLIENT_ID", raising=False)
+    monkeypatch.delenv("XROAD_BALOCHISTAN_OFFICES_URL", raising=False)
+    response = client.get("/api/v1/federal/balochistan/local-government-offices")
+    assert response.status_code == 503
+
+
+def test_federal_balochistan_directory_route_uses_xroad_client(client, monkeypatch):
+    from app import main
+
+    seen = {}
+    def fake_directory(office_type=None, district_code=None):
+        seen["filters"] = (office_type, district_code)
+        return [{"office_code": "LG-DEMO-QTA", "data_classification": "SYNTHETIC"}]
+
+    monkeypatch.setattr(main, "list_balochistan_offices_via_xroad", fake_directory)
+    response = client.get(
+        "/api/v1/federal/balochistan/local-government-offices",
+        params={"office_type": "MUNICIPAL_CORPORATION", "district_code": "BA-SYN-QTA"},
+    )
+    assert response.status_code == 200
+    assert response.json()[0]["office_code"] == "LG-DEMO-QTA"
+    assert seen["filters"] == ("MUNICIPAL_CORPORATION", "BA-SYN-QTA")
+
+
+def test_balochistan_xroad_status_does_not_expose_configuration(client, monkeypatch):
+    monkeypatch.setenv("XROAD_CLIENT_ID", "TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL")
+    monkeypatch.setenv("XROAD_BALOCHISTAN_OFFICES_URL", "http://security-server.invalid/r1/demo")
+    response = client.get("/api/v1/federal/balochistan/xroad/status")
+    assert response.status_code == 200
+    assert response.json()["configured"] is True
+    assert "security-server.invalid" not in response.text
+    assert "TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL" not in response.text
