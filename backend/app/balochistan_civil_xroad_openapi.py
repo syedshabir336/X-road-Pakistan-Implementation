@@ -115,10 +115,10 @@ BALOCHISTAN_CIVIL_XROAD_OPENAPI = {
             },
             "CivilWorkflowAction": {
                 "type": "object",
-                "required": ["action", "actor"],
+                "required": ["action"],
                 "properties": {
                     "action": {"type": "string", "enum": ["START_REVIEW", "APPROVE", "REJECT", "ISSUE_CERTIFICATE"]},
-                    "actor": {"type": "string"},
+                    "actor": {"type": "string", "deprecated": True, "description": "Ignored; audit actor is derived from the authenticated bearer identity."},
                     "note": {"type": "string", "nullable": True}
                 }
             },
