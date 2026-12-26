@@ -45,7 +45,7 @@
     content.innerHTML=`<div class="grid">
       <div class="stat"><small>Family relationship requests</small><strong>${reqs.length}</strong></div>
       <div class="stat"><small>Approved family links</small><strong>${rels.length}</strong></div>
-      <div class="stat"><small>Unread notifications</small><strong>${notices.filter(n=>!!n.read_at).length}</strong></div>
+      <div class="stat"><small>Unread notifications</small><strong>${notices.filter(n=>!n.read_at).length}</strong></div>
     </div><div class="section-head"><div><h2>Citizen profile</h2><p>Read-only synthetic profile summary.</p></div></div>
     <div class="card"><div class="card-top"><div><h3>${escapeHtml(profile.full_name)}</h3><div class="meta">${escapeHtml(profile.citizen_id)} · ${escapeHtml(profile.identity_status)} · ${escapeHtml(profile.data_classification)}</div></div>${chip("ACTIVE")}</div>
     <div class="meta">District: ${escapeHtml(profile.district)}, ${escapeHtml(profile.province)}<br>Tehsil: ${escapeHtml(profile.tehsil)}<br>Family reference: ${escapeHtml(profile.family_id)}</div></div>
@@ -86,7 +86,7 @@
   async function submitService(e,path,shape){e.preventDefault();try{await api(path,{method:"POST",body:JSON.stringify(shape(Object.fromEntries(new FormData(e.currentTarget))))});toast("Request submitted for review.");requests();}catch(err){toast(err.message,true);}}
   async function inbox(){
     const notices=await api("/api/v1/citizens/me/notifications");
-    $("#unread-count").textContent=notices.filter(n=>!!n.read_at).length||"";
+    $("#unread-count").textContent=notices.filter(n=>!n.read_at).length||"";
     content.innerHTML=`<div class="section-head"><div><h2>Notifications</h2><p>Private in-app updates for this synthetic citizen account.</p></div><button class="button button-secondary" id="read-all">Mark all read</button></div>
     ${notices.map(n=>`<article class="card"><div class="card-top"><div><h3>${escapeHtml(n.message||n.event_type.replaceAll("_"," "))}</h3><div class="meta">${date(n.created_at)}</div></div>${chip(n.read_at?"READ":"UNREAD")}</div>${!n.read_at?`<div class="actions"><button class="button button-secondary" data-read="${escapeHtml(n.notification_id)}">Mark read</button></div>`:""}</article>`).join("")||'<div class="empty">Your inbox is clear.</div>'}`;
     $("#read-all").onclick=async()=>{try{await api("/api/v1/citizens/me/notifications/read-all",{method:"POST"});inbox();}catch(e){toast(e.message,true);}};
