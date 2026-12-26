@@ -139,6 +139,27 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Balochistan local-government civil registration demo (birth/death/marriage).
+  # Synthetic records only; not authorised for real citizen data or legal certificates.
+  balochistan-civil-api:
+    build: ./backend
+    container_name: pakgov-balochistan-civil
+    command: ["uvicorn", "app.balochistan_civil_main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      BALOCHISTAN_CIVIL_DATABASE_URL: sqlite:////data/balochistan_civil_synthetic.db
+    ports:
+      - "127.0.0.1:8600:8000"
+    volumes:
+      - balochistan-civil-data:/data
+    networks: [xroad-network]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
   # X-Road 7 local development/test trust domain.
   # Test CA and default UI credentials are NEVER production-safe.
   ca:
@@ -226,6 +247,7 @@ services:
 volumes:
   kp-data:
   balochistan-data:
+  balochistan-civil-data:
   punjab-data:
   sindh-data:
   postgres-data:
