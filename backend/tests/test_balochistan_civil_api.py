@@ -29,7 +29,8 @@ def api(monkeypatch):
     monkeypatch.setattr(civil, "engine", engine)
     monkeypatch.setattr(civil, "SessionLocal", sessionmaker(bind=engine, autoflush=False, autocommit=False))
     monkeypatch.setenv("BALOCHISTAN_CIVIL_AUTH_SECRET", "test-suite-secret-with-at-least-32-bytes")
-    monkeypatch.setenv("BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT", "false")
+    monkeypatch.setenv("BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT", "true")
+    monkeypatch.setenv("BALOCHISTAN_CIVIL_XROAD_ALLOWED_CLIENTS", "TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL")
     users = {
         "prov": {"subject": "Test Provincial Admin", "roles": ["PROVINCIAL_ADMIN"], **hash_password("provincial-test-password")},
         "reg": {"subject": "Demo Registrar", "roles": ["REGISTRAR"], "office_code": "LG-DEMO-QTA", **hash_password("registrar-test-password")},
@@ -44,7 +45,7 @@ def api(monkeypatch):
             for name, password in [("prov", "provincial-test-password"), ("reg", "registrar-test-password"), ("audit", "auditor-test-password"), ("district", "district-test-password")]:
                 token_response = client.post("/auth/token", json={"username": name, "password": password})
                 assert token_response.status_code == 200
-                headers[name] = {"Authorization": "Bearer " + token_response.json()["access_token"]}
+                headers[name] = {"Authorization": "Bearer " + token_response.json()["access_token"], "X-Road-Client": "TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL"}
             yield client, headers
     finally:
         engine.dispose()
@@ -115,7 +116,7 @@ def test_civil_openapi_descriptor(api):
 
 def test_local_government_office_hierarchy_is_demo_labelled(api):
     client, _ = api
-    response = client.get("/api/v1/balochistan/local-government-offices")
+    response = client.get("/api/v1/balochistan/local-government-offices", headers=headers["prov"])
     assert response.status_code == 200
     offices = response.json()
     assert {office["office_type"] for office in offices} == {
@@ -126,7 +127,7 @@ def test_local_government_office_hierarchy_is_demo_labelled(api):
 
 def test_protected_routes_require_authentication(api):
     client, _ = api
-    assert client.get("/api/v1/balochistan/civil-registrations").status_code == 401
+    assert client.get("/api/v1/balochistan/civil-registrations", headers={"X-Road-Client": "TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL"}).status_code == 401
 
 
 def test_auditor_cannot_submit_registration(api):
