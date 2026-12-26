@@ -1,8 +1,9 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
@@ -25,8 +26,9 @@ app = FastAPI(
     title="Pakistan Digital Government — Synthetic NADRA Service",
     version="0.1.0",
     description=(
-        "Fictional identity data for local X-Road integration development. "
-        "Not connected to NADRA or official government records."
+        "Independent citizen-led proof of concept using fictional identity data. "
+        "Not sponsored by or affiliated with any government entity and not connected "
+        "to official records."
     ),
     lifespan=lifespan,
 )
@@ -41,6 +43,34 @@ def xroad_openapi_description():
 @app.get("/health", tags=["operations"])
 def health():
     return {"status": "ok", "service": "synthetic-nadra", "data_classification": "SYNTHETIC"}
+
+
+@app.get("/health/ready", tags=["operations"])
+def readiness(db: Session = Depends(get_db)):
+    """Check that the API can reach its configured database."""
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Database is not ready") from exc
+    return {"status": "ready", "database": "reachable", "data_classification": "SYNTHETIC"}
+
+
+@app.get("/api/v1/federal/xroad/status", tags=["federal-consumer"])
+def xroad_configuration_status():
+    """Report local configuration presence without exposing URLs, credentials, or secrets."""
+    configured = bool(
+        os.getenv("XROAD_CLIENT_ID", "").strip()
+        and os.getenv("XROAD_NADRA_VERIFY_URL", "").strip()
+    )
+    return {
+        "configured": configured,
+        "mode": "xroad" if configured else "disabled",
+        "message": (
+            "X-Road client settings are present; connectivity and access rights are not verified."
+            if configured
+            else "Set XROAD_CLIENT_ID and XROAD_NADRA_VERIFY_URL after configuring the consumer Security Server."
+        ),
+    }
 
 
 @app.get("/api/v1/citizens", response_model=list[CitizenOut], tags=["citizens"])
@@ -99,6 +129,7 @@ def verify_identity_through_xroad(payload: IdentityVerifyRequest):
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except XRoadUpstreamError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
 
 @app.get("/api/v1/families/{family_id}", response_model=list[CitizenOut], tags=["families"])
 def get_family(family_id: str, db: Session = Depends(get_db)):
