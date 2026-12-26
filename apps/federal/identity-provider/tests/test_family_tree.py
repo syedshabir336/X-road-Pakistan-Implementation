@@ -14,7 +14,7 @@ from app.models import Citizen, FamilyRelationship, FamilyRelationshipRequest
 
 def _citizen(citizen_id: str, name: str) -> Citizen:
     return Citizen(
-        citizen_id=citizen_id, cnic=f"00000-000000{len(citizen_id)}-0",
+        citizen_id=citizen_id, cnic=f"00000-{sum(ord(char) for char in citizen_id) % 10000000:07d}-0",
         full_name=name, date_of_birth="1990-01-01", gender="UNSPECIFIED",
         province="Sindh", district="Karachi", tehsil="Karachi",
         present_address="Synthetic address", permanent_address="Synthetic address",
