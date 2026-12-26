@@ -342,7 +342,10 @@ def student_history(student_ref: str, actor: Actor = Depends(require("NATIONAL_A
         linked = db.scalar(select(Enrollment).where(Enrollment.student_ref == student_ref, Enrollment.institution_id == actor.institution_id))
         if not linked:
             raise HTTPException(status_code=404, detail="Student history not found for this institution")
-    enrollment_query = select(Enrollment).where(Enrollment.student_ref == student_ref)\n    if actor.role != "NATIONAL_ADMIN":\n        enrollment_query = enrollment_query.where(Enrollment.institution_id == actor.institution_id)\n    enrollments = db.scalars(enrollment_query).all()
+    enrollment_query = select(Enrollment).where(Enrollment.student_ref == student_ref)
+    if actor.role != "NATIONAL_ADMIN":
+        enrollment_query = enrollment_query.where(Enrollment.institution_id == actor.institution_id)
+    enrollments = db.scalars(enrollment_query).all()
     result = []
     for enrollment in enrollments:
         events = db.scalars(select(AcademicEvent).where(AcademicEvent.enrollment_id == enrollment.enrollment_id).order_by(AcademicEvent.recorded_at)).all()
