@@ -315,6 +315,20 @@ def get_my_family_tree(
                 visited.add(other_id)
                 frontier.append((other_id, level + 1))
 
+    history_rows = db.scalars(select(FamilyMemberHistoryEvent).where(
+        FamilyMemberHistoryEvent.citizen_id.in_(list(nodes.keys())),
+    ).order_by(FamilyMemberHistoryEvent.effective_date.desc())).all() if nodes else []
+    history_by_citizen = {}
+    for event in history_rows:
+        history_by_citizen.setdefault(event.citizen_id, []).append({
+            "event_type": event.event_type,
+            "effective_date": event.effective_date,
+            "note": event.note,
+            "data_classification": "SYNTHETIC",
+        })
+    for node_id, node in nodes.items():
+        node["history_events"] = history_by_citizen.get(node_id, [])
+
     return {
         "root_citizen_id": citizen_id,
         "depth": depth,
