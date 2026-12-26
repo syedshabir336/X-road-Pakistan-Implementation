@@ -128,3 +128,6 @@ Tests use isolated SQLite databases and synthetic accounts only. This demonstrat
 - [Central Server User Guide — users, roles and API keys](https://github.com/nordic-institute/X-Road/blob/develop/doc/Manuals/ug-cs_x-road_6_central_server_user_guide.md)
 - [X-Road Security Architecture — authentication and access control](https://docs.x-road.global/Architecture/arc-sec_x_road_security_architecture.html)
 - [Security Server User Guide — service and endpoint access rights](https://docs.x-road.global/Manuals/ug-ss_x-road_6_security_server_user_guide.html)
+
+
+Bootstrap accounts are subject to the same jurisdiction checks as accounts created through the administration API. The application seeds the local-government office directory before processing bootstrap users; office-based roles must reference an existing office, district administrators must specify a district, and a supplied district must match the selected office. When an office is supplied without a district, the district is derived from that office. Invalid bootstrap jurisdiction configuration stops startup rather than creating an incorrectly scoped account.
