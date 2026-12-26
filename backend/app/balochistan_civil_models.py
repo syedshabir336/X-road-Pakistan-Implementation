@@ -78,6 +78,16 @@ class CivilUser(BalochistanCivilBase):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
+class CivilLoginThrottle(BalochistanCivilBase):
+    __tablename__ = "balochistan_civil_login_throttles"
+
+    username_key: Mapped[str] = mapped_column(String(120), primary_key=True)
+    failure_count: Mapped[int] = mapped_column(default=0)
+    window_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
 class CivilUserRole(BalochistanCivilBase):
     __tablename__ = "balochistan_civil_user_roles"
 
