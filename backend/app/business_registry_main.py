@@ -126,7 +126,11 @@ def submit_ownership_change(business_id:str,payload:OwnershipChangeCreate,db:Ses
         raise HTTPException(status_code=422,detail="A sole proprietorship requires exactly one proprietor.")
     if business.entity_type=="PARTNERSHIP_FIRM" and len([o for o in payload.owners if o.role=="PARTNER"])<2:
         raise HTTPException(status_code=422,detail="A partnership firm requires at least two partners.")
-    next_authorized=payload.authorized_share_capital if payload.authorized_share_capital is not None else business.authorized_share_capital\n    next_paid=payload.paid_up_share_capital if payload.paid_up_share_capital is not None else business.paid_up_share_capital\n    if next_authorized is not None and next_paid is not None and next_paid>next_authorized:\n        raise HTTPException(status_code=422,detail="Paid-up share capital cannot exceed authorized share capital.")\n    change=BusinessOwnershipChange(change_id=str(uuid4()),business_id=business_id,
+    next_authorized=payload.authorized_share_capital if payload.authorized_share_capital is not None else business.authorized_share_capital
+    next_paid=payload.paid_up_share_capital if payload.paid_up_share_capital is not None else business.paid_up_share_capital
+    if next_authorized is not None and next_paid is not None and next_paid>next_authorized:
+        raise HTTPException(status_code=422,detail="Paid-up share capital cannot exceed authorized share capital.")
+    change=BusinessOwnershipChange(change_id=str(uuid4()),business_id=business_id,
         proposed_owners=[o.model_dump() for o in payload.owners],
         authorized_share_capital=payload.authorized_share_capital,paid_up_share_capital=payload.paid_up_share_capital,
         currency=payload.currency,reason=payload.reason,status="SUBMITTED",submitted_by=payload.submitted_by)
