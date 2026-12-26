@@ -4,10 +4,10 @@ from datetime import datetime,timezone
 from contextlib import asynccontextmanager
 from uuid import uuid4
 from fastapi import Depends,FastAPI,Header,HTTPException,Query,status
-from sqlalchemy import create_engine,select
+from sqlalchemy import create_engine,select,update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session,sessionmaker
-from .business_registry_models import Business,BusinessOwner,BusinessRegistryBase,BusinessRegistryEvent,BusinessStatutoryFiling,BusinessOwnershipChange,BusinessRegistryRegistrarCredential
+from .business_registry_models import Business,BusinessOwner,BusinessRegistryBase,BusinessRegistryEvent,BusinessStatutoryFiling,BusinessOwnershipChange,BusinessRegistryRegistrarCredential,BusinessRegistryCredentialAuditEvent
 from .business_registry_schemas import BusinessCreate,BusinessOut,BusinessWorkflowAction,PublicBusinessOut,StatutoryFilingCreate,StatutoryFilingDecision,StatutoryFilingOut,OwnershipChangeCreate,OwnershipChangeDecision,OwnershipChangeOut,RegistrarCredentialCreate,RegistrarCredentialIssued,RegistrarCredentialOut
 DATABASE_URL=os.getenv("BUSINESS_REGISTRY_DATABASE_URL","sqlite:///./business_registry_synthetic.db")
 CONNECT_ARGS={"check_same_thread":False} if DATABASE_URL.startswith("sqlite") else {}
@@ -137,7 +137,10 @@ def issue_registrar_credential(payload:RegistrarCredentialCreate,provisioner:str
         credential_id=str(uuid4()),registrar_id=payload.registrar_id,authority=payload.authority,
         province=payload.province,roles=payload.roles,key_hash=digest,expires_at=payload.expires_at,
         created_by=provisioner)
-    db.add(credential); db.commit(); db.refresh(credential)
+    db.add(credential)
+    db.add(BusinessRegistryCredentialAuditEvent(event_id=str(uuid4()),credential_id=credential.credential_id,
+        action="ISSUED",operator_id=provisioner,outcome="SUCCESS"))
+    db.commit(); db.refresh(credential)
     return {"credential_id":credential.credential_id,"registrar_id":credential.registrar_id,
         "authority":credential.authority,"province":credential.province,"roles":credential.roles,
         "api_key":raw_key,"expires_at":credential.expires_at}
@@ -151,17 +154,25 @@ def list_registrar_credentials(provisioner:str=Depends(require_provisioning_key)
 
 @app.post("/api/v1/business-registry/registrars/credentials/{credential_id}/revoke",response_model=RegistrarCredentialOut)
 def revoke_registrar_credential(credential_id:str,provisioner:str=Depends(require_provisioning_key),db:Session=Depends(get_db)):
-    credential=db.get(BusinessRegistryRegistrarCredential,credential_id)
-    if credential is None:
-        raise HTTPException(status_code=404,detail="Registrar credential not found.")
-    if credential.revoked_at is not None:
+    now=datetime.now(timezone.utc)
+    result=db.execute(update(BusinessRegistryRegistrarCredential)
+        .where(BusinessRegistryRegistrarCredential.credential_id==credential_id,
+               BusinessRegistryRegistrarCredential.revoked_at.is_(None))
+        .values(revoked_at=now,revoked_by=provisioner))
+    if result.rowcount != 1:
+        db.rollback()
+        credential=db.get(BusinessRegistryRegistrarCredential,credential_id)
+        if credential is None:
+            raise HTTPException(status_code=404,detail="Registrar credential not found.")
         raise HTTPException(status_code=409,detail="Registrar credential is already revoked.")
-    credential.revoked_at=datetime.now(timezone.utc)
-    credential.revoked_by=provisioner
-    db.commit(); db.refresh(credential)
+    db.add(BusinessRegistryCredentialAuditEvent(event_id=str(uuid4()),credential_id=credential_id,
+        action="REVOKED",operator_id=provisioner,outcome="SUCCESS"))
+    db.commit()
+    credential=db.get(BusinessRegistryRegistrarCredential,credential_id)
     return {"credential_id":credential.credential_id,"registrar_id":credential.registrar_id,
         "authority":credential.authority,"province":credential.province,"roles":credential.roles,
-        "created_at":credential.created_at,"expires_at":credential.expires_at,"revoked_at":credential.revoked_at,"revoked_by":credential.revoked_by,"created_by":credential.created_by}
+        "created_at":credential.created_at,"expires_at":credential.expires_at,"revoked_at":credential.revoked_at,
+        "revoked_by":credential.revoked_by,"created_by":credential.created_by}
 
 @app.post("/api/v1/business-registry/registrars/credentials/{credential_id}/rotate",response_model=RegistrarCredentialIssued,status_code=status.HTTP_201_CREATED)
 def rotate_registrar_credential(credential_id:str,provisioner:str=Depends(require_provisioning_key),db:Session=Depends(get_db)):
@@ -171,23 +182,32 @@ def rotate_registrar_credential(credential_id:str,provisioner:str=Depends(requir
     current=db.get(BusinessRegistryRegistrarCredential,credential_id)
     if current is None:
         raise HTTPException(status_code=404,detail="Registrar credential not found.")
-    if current.revoked_at is not None:
-        raise HTTPException(status_code=409,detail="A revoked credential cannot be rotated.")
     now=datetime.now(timezone.utc)
     expiry=current.expires_at
     if expiry is not None:
         expiry=expiry.replace(tzinfo=timezone.utc) if expiry.tzinfo is None else expiry.astimezone(timezone.utc)
         if expiry<=now:
             raise HTTPException(status_code=409,detail="An expired credential cannot be rotated.")
+    # Compare-and-set revocation is the concurrency guard. Only one request can
+    # change revoked_at from NULL; losers cannot create a replacement credential.
+    result=db.execute(update(BusinessRegistryRegistrarCredential)
+        .where(BusinessRegistryRegistrarCredential.credential_id==credential_id,
+               BusinessRegistryRegistrarCredential.revoked_at.is_(None))
+        .values(revoked_at=now,revoked_by=provisioner))
+    if result.rowcount != 1:
+        db.rollback()
+        raise HTTPException(status_code=409,detail="Credential was already rotated or revoked.")
     raw_key=secrets.token_urlsafe(36)
     digest=hmac.new(pepper.encode(),raw_key.encode(),hashlib.sha256).hexdigest()
     replacement=BusinessRegistryRegistrarCredential(
         credential_id=str(uuid4()),registrar_id=current.registrar_id,authority=current.authority,
         province=current.province,roles=current.roles,key_hash=digest,expires_at=current.expires_at,
         created_by=provisioner)
-    current.revoked_at=now
-    current.revoked_by=provisioner
     db.add(replacement)
+    db.add(BusinessRegistryCredentialAuditEvent(event_id=str(uuid4()),credential_id=credential_id,
+        action="ROTATED",operator_id=provisioner,outcome="SUCCESS",related_credential_id=replacement.credential_id))
+    db.add(BusinessRegistryCredentialAuditEvent(event_id=str(uuid4()),credential_id=replacement.credential_id,
+        action="ISSUED",operator_id=provisioner,outcome="SUCCESS",related_credential_id=credential_id))
     try:
         db.commit()
     except Exception:
@@ -197,6 +217,14 @@ def rotate_registrar_credential(credential_id:str,provisioner:str=Depends(requir
     return {"credential_id":replacement.credential_id,"registrar_id":replacement.registrar_id,
         "authority":replacement.authority,"province":replacement.province,"roles":replacement.roles,
         "api_key":raw_key,"expires_at":replacement.expires_at}
+
+@app.get("/api/v1/business-registry/registrars/credential-audit")
+def list_registrar_credential_audit(provisioner:str=Depends(require_provisioning_key),db:Session=Depends(get_db)):
+    events=db.scalars(select(BusinessRegistryCredentialAuditEvent)
+        .order_by(BusinessRegistryCredentialAuditEvent.occurred_at.desc())).all()
+    return [{"event_id":e.event_id,"credential_id":e.credential_id,"action":e.action,
+        "operator_id":e.operator_id,"occurred_at":e.occurred_at,"outcome":e.outcome,
+        "related_credential_id":e.related_credential_id} for e in events]
 
 @app.get("/health/ready")
 def readiness(): return {"status":"ready","service":"national-business-registry","data_classification":"SYNTHETIC"}

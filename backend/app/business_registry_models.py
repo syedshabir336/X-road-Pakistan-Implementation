@@ -85,3 +85,16 @@ class BusinessRegistryRegistrarCredential(BusinessRegistryBase):
     revoked_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
     revoked_by:Mapped[str|None]=mapped_column(String(120),nullable=True)
     created_by:Mapped[str]=mapped_column(String(120),nullable=False)
+
+
+class BusinessRegistryCredentialAuditEvent(BusinessRegistryBase):
+    """Append-only audit event for registrar credential administration."""
+    __tablename__="business_registry_credential_audit_events"
+    __table_args__=(Index("ix_business_registry_credential_audit_credential_time","credential_id","occurred_at"),)
+    event_id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    credential_id:Mapped[str]=mapped_column(String(36),nullable=False,index=True)
+    action:Mapped[str]=mapped_column(String(24),nullable=False)
+    operator_id:Mapped[str]=mapped_column(String(120),nullable=False)
+    occurred_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow,nullable=False)
+    outcome:Mapped[str]=mapped_column(String(24),nullable=False)
+    related_credential_id:Mapped[str|None]=mapped_column(String(36),nullable=True)
