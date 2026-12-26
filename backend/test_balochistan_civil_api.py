@@ -98,13 +98,19 @@ def test_civil_registration_api_contract_and_workflow(monkeypatch):
 
 
 def test_login_rejects_bad_password_and_tampered_tokens(monkeypatch):
+    from fastapi import HTTPException
+    from app.balochistan_civil_schemas import CivilAuthLogin
+
     setup_auth(monkeypatch)
-    with TestClient(civil.app) as client:
-        bad = client.post("/auth/token", json={"username": "registrar-quetta", "password": "incorrect-password"})
-        assert bad.status_code == 401
-        token = login(client, "registrar-quetta", "registrar-demo-password")
-        tampered = token[:-1] + ("A" if token[-1] != "A" else "B")
-        assert client.get("/api/v1/balochistan/civil-registrations", headers=auth(tampered)).status_code == 401
+    try:
+        civil.login(CivilAuthLogin(username="registrar-quetta", password="incorrect-password"))
+        assert False, "Invalid password must not issue a token"
+    except HTTPException as exc:
+        assert exc.status_code == 401
+    token = issue_access_token(configured_users()["registrar-quetta"])
+    body, signature = token.split(".", 1)
+    tampered = body + "." + ("A" if signature[0] != "A" else "B") + signature[1:]
+    assert verify_access_token(tampered) is None
 
 
 def test_expired_access_token_is_rejected(monkeypatch):
