@@ -1,5 +1,5 @@
 import os
-os.environ.setdefault("BALOCHISTAN_CIVIL_DEMO_USERS", '{"test-prov":{"subject":"Test Provincial Admin","role":"PROVINCIAL_ADMIN"},"test-reg":{"subject":"Demo Registrar","role":"REGISTRAR","office_code":"LG-DEMO-QTA"},"test-audit":{"subject":"Demo Auditor","role":"AUDITOR","office_code":"LG-DEMO-QTA"},"test-district":{"subject":"District Admin","role":"DISTRICT_ADMIN","district_code":"BA-SYN-QTA"}}')
+os.environ.setdefault("BALOCHISTAN_CIVIL_DEMO_USERS", '{"test-prov":{"subject":"Test Provincial Admin","role":"PROVINCIAL_ADMIN"},"test-reg":{"subject":"Demo Registrar","role":"REGISTRAR","office_code":"LG-DEMO-QTA"},"test-audit":{"subject":"Demo Auditor","role":"AUDITOR","office_code":"LG-DEMO-QTA"},"test-district":{"subject":"District Admin","role":"DISTRICT_ADMIN","district_code":"BA-SYN-GWD"}}')
 
 from fastapi.testclient import TestClient
 
@@ -64,7 +64,7 @@ def test_unknown_local_government_office_is_rejected():
 def test_registration_uses_directory_office_details():
     data = _payload()
     with TestClient(app) as client:
-        response = client.post("/api/v1/balochistan/civil-registrations", json=data)
+        response = client.post("/api/v1/balochistan/civil-registrations", json=data, headers=AUTH)
         assert response.status_code == 201
         record = response.json()
         assert record["local_government_name"] == "Quetta Municipal Corporation (Demo)"
