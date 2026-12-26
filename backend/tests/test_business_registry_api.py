@@ -12,6 +12,7 @@ def client(monkeypatch):
     testing_session=sessionmaker(bind=engine,autoflush=False,autocommit=False)
     BusinessRegistryBase.metadata.create_all(engine)
     monkeypatch.setattr(registry,"SessionLocal",testing_session)
+    monkeypatch.setattr(registry,"engine",engine)
     monkeypatch.setenv("BUSINESS_REGISTRY_ADMIN_KEY","test-registrar-key")
     with TestClient(registry.app) as test_client: yield test_client
     BusinessRegistryBase.metadata.drop_all(engine)
