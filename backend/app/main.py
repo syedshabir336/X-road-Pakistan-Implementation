@@ -10,7 +10,7 @@ from .database import Base, engine, get_db
 from .models import Citizen
 from .schemas import CitizenOut, IdentityVerifyRequest, IdentityVerifyResponse
 from .seed import seed_database
-from .xroad_client import XRoadNotConfigured, XRoadUpstreamError, verify_identity_via_xroad
+from .xroad_client import XRoadNotConfigured, XRoadUpstreamError, list_balochistan_offices_via_xroad, verify_identity_via_xroad
 from .xroad_openapi import XROAD_OPENAPI
 
 
@@ -71,6 +71,37 @@ def xroad_configuration_status():
             else "Set XROAD_CLIENT_ID and XROAD_NADRA_VERIFY_URL after configuring the consumer Security Server."
         ),
     }
+
+
+@app.get("/api/v1/federal/balochistan/xroad/status", tags=["federal-consumer"])
+def balochistan_xroad_configuration_status():
+    configured = bool(
+        os.getenv("XROAD_CLIENT_ID", "").strip()
+        and os.getenv("XROAD_BALOCHISTAN_OFFICES_URL", "").strip()
+    )
+    return {
+        "configured": configured,
+        "mode": "xroad" if configured else "disabled",
+        "message": (
+            "Balochistan X-Road consumer settings are present; connectivity and access rights are not verified."
+            if configured
+            else "Set XROAD_CLIENT_ID and XROAD_BALOCHISTAN_OFFICES_URL after configuring the consumer Security Server."
+        ),
+    }
+
+
+@app.get("/api/v1/federal/balochistan/local-government-offices", response_model=list[dict], tags=["federal-consumer"])
+def list_balochistan_offices_through_xroad(
+    office_type: str | None = Query(default=None, pattern="^(MUNICIPAL_CORPORATION|MUNICIPAL_COMMITTEE|TOWN_COMMITTEE|DISTRICT_COUNCIL)$"),
+    district_code: str | None = None,
+):
+    """Read the provider directory through this member's consumer Security Server."""
+    try:
+        return list_balochistan_offices_via_xroad(office_type=office_type, district_code=district_code)
+    except XRoadNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except XRoadUpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/citizens", response_model=list[CitizenOut], tags=["citizens"])
