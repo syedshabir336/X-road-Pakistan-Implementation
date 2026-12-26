@@ -19,10 +19,10 @@ This repository provisions a **test-only X-Road 7 topology**. Starting container
 3. Configure the Central Server's initial global configuration and test trust services using the NIIS X-Road 7 workshop guide.
 4. Register member organizations/subsystems using clearly marked demo identifiers, for example `GOV/PK-DEMO-NADRA`, `GOV/PK-DEMO-FEDERAL`, and `GOV/PK-DEMO-SINDH`. These are illustrative local IDs, not real registrations.
 5. Register each Security Server against the local Central Server and import the local test CA certificates as instructed by NIIS.
-6. Add the NADRA demo subsystem as a service provider on SS1 and define the service description.
-7. Configure the provider service endpoint to `http://pakgov-synthetic-nadra:8000` (or the appropriate API route) from the SS1 container. The API container is attached to `pakgov-xroad-network`; the database is deliberately not.
-8. Add the consumer subsystem on SS2 and grant only the minimum required access to the published demo service.
-9. Test through the consumer Security Server, not by calling the provider API directly, and inspect the X-Road message log/audit data.
+6. Add the NADRA demo subsystem `TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY` as a service provider on SS1.
+7. In SS1, add a REST service using **OpenAPI 3 Description** URL `http://pakgov-synthetic-nadra:8000/xroad/openapi.json` and service code `SyntheticNADRA`. The OpenAPI `servers.url` points to `http://pakgov-synthetic-nadra:8000`. Enable the imported service and confirm that `POST /api/v1/identity/verify` appears as an endpoint. The API container is attached to `pakgov-xroad-network`; the database is deliberately not.
+8. Add/register the consumer subsystem `TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL` on SS2. On SS1, grant this consumer access to the `POST /api/v1/identity/verify` endpoint only, then enable/approve the access right as required by the Central Server configuration.
+9. From the federal consumer container, invoke the SS2 client-proxy URL. For the demo IDs and service code above, the URL is `http://pakgov-xroad-ss2:8080/r1/TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY/SyntheticNADRA/api/v1/identity/verify`. The `X-Road-Client` header must be `TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL`. Test through SS2, not by calling the provider API directly, and inspect the X-Road message log/audit data.
 
 ## Federal consumer integration
 
@@ -33,8 +33,8 @@ The backend includes a separate consumer-facing route:
 
 The federal route calls the configured X-Road REST endpoint using the standard `X-Road-Client` header. It is disabled until both environment variables are set:
 
-- `XROAD_CLIENT_ID`: registered consumer member/subsystem identifier, e.g. the illustrative local ID `GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL`.
-- `XROAD_NADRA_VERIFY_URL`: complete REST service URL exposed by SS2 for the NADRA provider service. Set this only after publishing the service and granting consumer access. Use the actual URL/path shown by your deployed X-Road service configuration; do not guess the path.
+- `XROAD_CLIENT_ID`: registered consumer member/subsystem identifier, e.g. `TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL`.
+- `XROAD_NADRA_VERIFY_URL`: complete SS2 client-proxy URL. With the demo identifiers and service code in this guide, it is `http://pakgov-xroad-ss2:8080/r1/TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY/SyntheticNADRA/api/v1/identity/verify`. If you choose different identifiers, update every URL/header segment accordingly.
 
 Set values in `.env`, then run `docker compose up -d --build federal-api`. The route returns HTTP 503 before configuration and HTTP 502 on an upstream/security-server failure. It never falls back to direct database access.
 
