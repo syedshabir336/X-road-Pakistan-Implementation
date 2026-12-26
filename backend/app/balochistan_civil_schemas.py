@@ -7,6 +7,17 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 EventType = Literal["BIRTH", "DEATH", "MARRIAGE"]
 
 
+class CivilAuthLogin(BaseModel):
+    username: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class CivilAuthTokenOut(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int
+
+
 class CivilRegistrationCreate(BaseModel):
     event_type: EventType
     local_government_code: str = Field(min_length=2, max_length=40)
