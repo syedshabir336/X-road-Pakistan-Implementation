@@ -117,6 +117,7 @@ The local X-Road environment is based on NIIS's published Docker Compose test-en
 | GET | `/api/v1/citizens/{citizen_id}` | Retrieve synthetic record |
 | POST | `/api/v1/identity/verify` | Provider-side synthetic identity verification |
 | POST | `/api/v1/federal/identity/verify` | Federal consumer route; sends request through X-Road when configured |
+| GET | `/api/v1/federal/balochistan/local-government-offices` | Federal consumer reads Balochistan office directory through SS2 |
 | GET | `/xroad/openapi.json` | Minimal OpenAPI 3 description to import on SS1 |
 | GET | `/api/v1/families/{family_id}` | Retrieve synthetic family group |
 
