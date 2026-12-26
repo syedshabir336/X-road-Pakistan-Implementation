@@ -35,7 +35,7 @@ Endpoints:
 - GET /api/v1/business-registry/verify/{registration_number}
 - GET /api/v1/business-registry/search?q=...
 
-Set BUSINESS_REGISTRY_DATABASE_URL to a dedicated PostgreSQL URL. The isolated prototype defaults to SQLite. Set BUSINESS_REGISTRY_ADMIN_KEY to a long random secret before enabling registrar workflow; without it the workflow fails closed with HTTP 503. This shared-key gate is a temporary development scaffold, not production authentication. Replace it with individual authority-scoped registrar accounts, MFA, audit sessions and X-Road Security Server-enforced consumer identity before deployment.
+Set BUSINESS_REGISTRY_DATABASE_URL to a dedicated PostgreSQL URL. The isolated prototype defaults to SQLite. Apply its independent migration chain from backend with: alembic -c business_registry_alembic.ini upgrade head. Compose starts the service on localhost port 8700 and applies this migration before Uvicorn. Set BUSINESS_REGISTRY_ADMIN_KEY to a long random secret before enabling registrar workflow; without it the workflow fails closed with HTTP 503. This shared-key gate is a temporary development scaffold, not production authentication. Replace it with individual authority-scoped registrar accounts, MFA, audit sessions and X-Road Security Server-enforced consumer identity before deployment.
 
 Run locally from backend:
     BUSINESS_REGISTRY_DATABASE_URL=sqlite:///./business_registry_synthetic.db BUSINESS_REGISTRY_ADMIN_KEY='replace-me' uvicorn app.business_registry_main:app --reload --port 8700
