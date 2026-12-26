@@ -144,7 +144,7 @@ services:
   balochistan-civil-api:
     build: ./backend
     container_name: pakgov-balochistan-civil
-    command: ["uvicorn", "app.balochistan_civil_main:app", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.balochistan_civil_main:app --host 0.0.0.0 --port 8000"]
     environment:
       BALOCHISTAN_CIVIL_DATABASE_URL: sqlite:////data/balochistan_civil_synthetic.db
     ports:

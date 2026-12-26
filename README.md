@@ -150,6 +150,8 @@ cd backend
 python -m pytest
 ```
 
+The Balochistan civil-registration service uses Alembic migrations; Docker Compose applies them before the API starts. See [`docs/balochistan-civil-database.md`](docs/balochistan-civil-database.md) for local migration, upgrade, downgrade, and test instructions.
+
 ## Roadmap
 
 1. Synthetic NADRA-style identity service and reproducible seed dataset.

@@ -6,6 +6,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import balochistan_civil_main as civil
+from app.balochistan_civil_models import BalochistanCivilBase
 
 
 def auth(token="provincial-demo-token"):
@@ -58,6 +59,7 @@ def test_civil_registration_api_contract_and_workflow(monkeypatch):
         }),
     )
     try:
+        BalochistanCivilBase.metadata.create_all(bind=engine)
         with TestClient(civil.app) as client:
             offices = client.get("/api/v1/balochistan/local-government-offices")
             assert offices.status_code == 200

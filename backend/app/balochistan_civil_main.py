@@ -11,7 +11,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from .balochistan_civil_models import (
-    BalochistanCivilBase, CivilRegistration, CivilRegistrationAudit, LocalGovernmentOffice,
+    CivilRegistration, CivilRegistrationAudit, LocalGovernmentOffice,
 )
 from .balochistan_civil_schemas import (
     CivilRegistrationAuditOut, CivilRegistrationCreate, CivilRegistrationOut,
@@ -76,7 +76,6 @@ def get_db():
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    BalochistanCivilBase.metadata.create_all(bind=engine)
     with SessionLocal() as db:
         if db.query(LocalGovernmentOffice).count() == 0:
             db.add_all([
