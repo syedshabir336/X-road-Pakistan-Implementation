@@ -6,6 +6,7 @@ on:
       - "backend/**"
       - "compose.yaml"
       - "compose.dev.yaml"
+      - "scripts/**"
       - ".env.example"
       - ".github/workflows/backend-tests.yml"
   pull_request:
@@ -31,6 +32,9 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
+      - name: Validate X-Road ACL smoke-test script syntax
+        working-directory: .
+        run: bash -n scripts/smoke-test-balochistan-xroad-acl.sh
       - name: Validate private-by-default civil API topology
         working-directory: .
         run: |
