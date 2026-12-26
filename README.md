@@ -11,7 +11,7 @@ A local, synthetic-data implementation of a federated Pakistani digital-governme
 - X-Road 7 local test topology: Central Server, test CA, management/provider Security Server, consumer Security Server, and a separate provincial/provider Security Server.
 - A dedicated OpenAPI 3 description for publishing the synthetic identity-verification endpoint through X-Road.
 - A federal consumer FastAPI route that invokes the provider through SS2's client-proxy interface.
-- Independent Sindh and Punjab provincial provider APIs, each with its own SQLite database, synthetic district directory, and X-Road-ready OpenAPI description.
+- Independent Sindh, Punjab, and KP provincial provider APIs, each with its own SQLite database, synthetic district directory, and X-Road-ready OpenAPI description.
 - Docker Compose orchestration for local development.
 
 ## Architecture
@@ -30,7 +30,7 @@ Citizen / agency clients
   Consumer X-Road Security Server (SS2)
          |
          v
-  Federal consumer API (SS2)       Sindh directory API (SS3)
+  Federal consumer API (SS2)       Sindh directory API (SS3)\n                                    Punjab + KP directory APIs
 
              X-Road Central Server
                      |
@@ -43,7 +43,7 @@ The compose topology is a **local X-Road test environment**, not a configured na
 
 - Docker Engine and Docker Compose plugin
 - 4+ vCPU, 16 GB RAM recommended for the complete X-Road test topology
-- Ports available: 4000, 1000, 2000, 3000, 8888, 8000, 8100, 8200, 8300, 5432
+- Ports available: 4000, 1000, 2000, 3000, 8888, 8000, 8100, 8200, 8300, 8400, 5432
 
 ## Start
 
@@ -118,7 +118,7 @@ The local X-Road environment is based on NIIS's published Docker Compose test-en
 | GET | `/xroad/openapi.json` | Minimal OpenAPI 3 description to import on SS1 |
 | GET | `/api/v1/families/{family_id}` | Retrieve synthetic family group |
 
-The independent Sindh provider is available at `http://localhost:8200/docs`; Punjab is at `http://localhost:8300/docs`. Sindh routes are `GET /api/v1/sindh/districts` and `GET /api/v1/sindh/districts/{district_code}`; Punjab routes are `GET /api/v1/punjab/districts` and `GET /api/v1/punjab/districts/{district_code}`. Each provider has its own persistent SQLite volume and fictional directory entries.
+The independent Sindh provider is available at `http://localhost:8200/docs`; Punjab at `http://localhost:8300/docs`; and KP at `http://localhost:8400/docs`. Their list and lookup routes are respectively `/api/v1/sindh/districts`, `/api/v1/punjab/districts`, and `/api/v1/kp/districts`, each with a `/{district_code}` lookup route. Each provider has its own persistent SQLite volume and fictional directory entries.
 
 Search supports `name`, `district`, `province`, and `limit`. Do not add real CNICs or personal information to this demo.
 
@@ -147,7 +147,7 @@ python -m pytest
 1. Synthetic NADRA-style identity service and reproducible seed dataset.
 2. Complete X-Road local trust-domain bootstrap and publish the identity service.
 3. Add further synthetic federal service providers using independent subsystems.
-4. Add KP and Balochistan providers using separate databases and service descriptions.
+4. Add the Balochistan provider using a separate database and service description.
 5. Citizen portal, consent/authority workflows, and auditable service discovery.
 
 ## License
