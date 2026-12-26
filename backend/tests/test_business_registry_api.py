@@ -1,0 +1,60 @@
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+from app import business_registry_main as registry
+from app.business_registry_models import BusinessRegistryBase
+
+@pytest.fixture()
+def client(monkeypatch):
+    engine=create_engine("sqlite://",connect_args={"check_same_thread":False},poolclass=StaticPool)
+    testing_session=sessionmaker(bind=engine,autoflush=False,autocommit=False)
+    BusinessRegistryBase.metadata.create_all(engine)
+    monkeypatch.setattr(registry,"SessionLocal",testing_session)
+    monkeypatch.setattr(registry,"engine",engine)
+    monkeypatch.setenv("BUSINESS_REGISTRY_ADMIN_KEY","test-registrar-key")
+    with TestClient(registry.app) as test_client: yield test_client
+    BusinessRegistryBase.metadata.drop_all(engine)
+
+def payload(entity_type="PRIVATE_LIMITED",province=None,owners=None):
+    return {"name":"Example Pakistan Technologies","entity_type":entity_type,"jurisdiction_province":province,
+      "registered_address":"Plot 1, Shahrah-e-Faisal, Karachi","district":"Karachi","business_activity":"Software services",
+      "email":"registry@example.test","applicant_reference":"SYNTHETIC-APPLICANT-001",
+      "owners":owners or [{"full_name":"Demo Founder","identity_reference":"SYNTHETIC-ID-001","role":"DIRECTOR","ownership_percent":100,"is_beneficial_owner":True}]}
+
+def test_name_reservation_submission_and_approval(client):
+    created=client.post("/api/v1/business-registry/businesses",json=payload())
+    assert created.status_code==201
+    body=created.json()
+    assert body["status"]=="NAME_RESERVED" and body["registering_authority"]=="FEDERAL_SECP"
+    submitted=client.post(f"/api/v1/business-registry/businesses/{body['business_id']}/submit")
+    assert submitted.status_code==200 and submitted.json()["status"]=="SUBMITTED"
+    denied=client.post(f"/api/v1/business-registry/businesses/{body['business_id']}/workflow",json={"action":"UNDER_REVIEW"})
+    assert denied.status_code==401
+    headers={"X-Registry-Admin-Key":"test-registrar-key"}
+    reviewed=client.post(f"/api/v1/business-registry/businesses/{body['business_id']}/workflow",headers=headers,json={"action":"UNDER_REVIEW"})
+    assert reviewed.status_code==200
+    approved=client.post(f"/api/v1/business-registry/businesses/{body['business_id']}/workflow",headers=headers,json={"action":"ACTIVE"})
+    assert approved.status_code==200
+    number=approved.json()["registration_number"]
+    verified=client.get(f"/api/v1/business-registry/verify/{number}")
+    assert verified.status_code==200 and verified.json()["status"]=="ACTIVE"
+    assert "email" not in verified.json()
+
+def test_provincial_partnership_requires_province_and_two_partners(client):
+    assert client.post("/api/v1/business-registry/businesses",json=payload("PARTNERSHIP_FIRM")).status_code==422
+    owners=[{"full_name":"Partner One","identity_reference":"SYN-1","role":"PARTNER"},{"full_name":"Partner Two","identity_reference":"SYN-2","role":"PARTNER"}]
+    response=client.post("/api/v1/business-registry/businesses",json=payload("PARTNERSHIP_FIRM","SINDH",owners))
+    assert response.status_code==201 and response.json()["registering_authority"]=="PROVINCIAL_REGISTRAR"
+
+def test_duplicate_name_is_case_and_whitespace_insensitive(client):
+    assert client.post("/api/v1/business-registry/businesses",json=payload()).status_code==201
+    duplicate=payload(); duplicate["name"]="  EXAMPLE   PAKISTAN TECHNOLOGIES "
+    assert client.post("/api/v1/business-registry/businesses",json=duplicate).status_code==409
+
+def test_invalid_workflow_transition_is_rejected(client):
+    created=client.post("/api/v1/business-registry/businesses",json=payload()).json()
+    response=client.post(f"/api/v1/business-registry/businesses/{created['business_id']}/workflow",
+      headers={"X-Registry-Admin-Key":"test-registrar-key"},json={"action":"ACTIVE"})
+    assert response.status_code==409

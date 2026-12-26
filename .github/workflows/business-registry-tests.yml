@@ -1,0 +1,28 @@
+name: National business registry tests
+
+on:
+  push:
+    paths:
+      - "backend/app/business_registry_*.py"
+      - "backend/tests/test_business_registry_api.py"
+      - ".github/workflows/business-registry-tests.yml"
+  pull_request:
+    paths:
+      - "backend/app/business_registry_*.py"
+      - "backend/tests/test_business_registry_api.py"
+      - ".github/workflows/business-registry-tests.yml"
+
+jobs:
+  business-registry:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: BUSINESS_REGISTRY_DATABASE_URL=sqlite:////tmp/business-registry-ci.db alembic -c business_registry_alembic.ini upgrade head
+      - run: python -m pytest -q tests/test_business_registry_api.py

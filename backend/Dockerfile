@@ -13,3 +13,6 @@ COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+COPY business_registry_migrations ./business_registry_migrations
+COPY business_registry_alembic.ini ./business_registry_alembic.ini

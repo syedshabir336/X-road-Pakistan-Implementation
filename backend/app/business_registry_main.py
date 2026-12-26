@@ -1,0 +1,89 @@
+"""National Business Registry API; synthetic implementation, not a statutory registrar."""
+import os,re
+from contextlib import asynccontextmanager
+from uuid import uuid4
+from fastapi import Depends,FastAPI,Header,HTTPException,Query,status
+from sqlalchemy import create_engine,select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session,sessionmaker
+from .business_registry_models import Business,BusinessOwner,BusinessRegistryBase,BusinessRegistryEvent
+from .business_registry_schemas import BusinessCreate,BusinessOut,BusinessWorkflowAction,PublicBusinessOut
+DATABASE_URL=os.getenv("BUSINESS_REGISTRY_DATABASE_URL","sqlite:///./business_registry_synthetic.db")
+CONNECT_ARGS={"check_same_thread":False} if DATABASE_URL.startswith("sqlite") else {}
+engine=create_engine(DATABASE_URL,connect_args=CONNECT_ARGS,pool_pre_ping=True)
+SessionLocal=sessionmaker(bind=engine,autoflush=False,autocommit=False)
+ENTITY_AUTHORITIES={"PRIVATE_LIMITED":"FEDERAL_SECP","SINGLE_MEMBER_COMPANY":"FEDERAL_SECP","PUBLIC_LIMITED":"FEDERAL_SECP","SECTION_42_COMPANY":"FEDERAL_SECP","FOREIGN_COMPANY":"FEDERAL_SECP","LIMITED_LIABILITY_PARTNERSHIP":"FEDERAL_SECP","PARTNERSHIP_FIRM":"PROVINCIAL_REGISTRAR","SOLE_PROPRIETORSHIP":"PROVINCIAL_REGISTRAR"}
+PROVINCES={"PUNJAB","SINDH","KHYBER_PAKHTUNKHWA","BALOCHISTAN","ISLAMABAD_CAPITAL_TERRITORY","GILGIT_BALTISTAN","AZAD_JAMMU_AND_KASHMIR"}
+TRANSITIONS={"SUBMITTED":{"UNDER_REVIEW","REJECTED"},"UNDER_REVIEW":{"ACTIVE","REJECTED"},"ACTIVE":{"SUSPENDED","DISSOLVED"},"SUSPENDED":{"ACTIVE","DISSOLVED"}}
+PREFIX={"FEDERAL_SECP":"PK-FBR","PROVINCIAL_REGISTRAR":"PK-PBR"}
+def get_db():
+    db=SessionLocal()
+    try: yield db
+    finally: db.close()
+def require_registrar_key(x_registry_admin_key:str|None=Header(default=None)):
+    expected=os.getenv("BUSINESS_REGISTRY_ADMIN_KEY")
+    if not expected: raise HTTPException(status_code=503,detail="Registrar workflow is disabled until BUSINESS_REGISTRY_ADMIN_KEY is configured.")
+    if not x_registry_admin_key or x_registry_admin_key!=expected: raise HTTPException(status_code=401,detail="Registrar authentication required.")
+    return "configured-registrar"
+def normalize_name(value:str)->str: return re.sub(r"\s+"," ",value).strip().casefold()
+@asynccontextmanager
+async def lifespan(_:FastAPI):
+    BusinessRegistryBase.metadata.create_all(bind=engine)
+    yield
+app=FastAPI(title="Pakistan National Business Registry (Synthetic)",version="0.1.0",description="Federal and provincial business registry demonstrator. Not an official government or SECP service; no legally valid registration is issued.",lifespan=lifespan)
+@app.get("/health/ready")
+def readiness(): return {"status":"ready","service":"national-business-registry","data_classification":"SYNTHETIC"}
+@app.get("/api/v1/business-registry/entity-types")
+def entity_types(): return [{"entity_type":k,"registering_authority":v} for k,v in ENTITY_AUTHORITIES.items()]
+@app.post("/api/v1/business-registry/businesses",response_model=BusinessOut,status_code=status.HTTP_201_CREATED)
+def reserve_business_name(payload:BusinessCreate,db:Session=Depends(get_db)):
+    authority=ENTITY_AUTHORITIES[payload.entity_type]
+    if authority=="PROVINCIAL_REGISTRAR" and not payload.jurisdiction_province: raise HTTPException(status_code=422,detail="Provincial entity types require a jurisdiction_province.")
+    normalized=normalize_name(payload.name)
+    if db.scalar(select(Business.business_id).where(Business.name_normalized==normalized)): raise HTTPException(status_code=409,detail="A business name reservation or registration already exists.")
+    business=Business(business_id=str(uuid4()),name=payload.name.strip(),name_normalized=normalized,entity_type=payload.entity_type,registering_authority=authority,jurisdiction_province=payload.jurisdiction_province,registered_address=payload.registered_address,district=payload.district,business_activity=payload.business_activity,email=payload.email,phone=payload.phone,applicant_reference=payload.applicant_reference,status="NAME_RESERVED")
+    db.add(business); db.flush()
+    for owner in payload.owners:
+        db.add(BusinessOwner(owner_id=str(uuid4()),business_id=business.business_id,full_name=owner.full_name,identity_reference=owner.identity_reference,role=owner.role,ownership_percent=owner.ownership_percent,is_beneficial_owner=owner.is_beneficial_owner))
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business.business_id,event_type="NAME_RESERVED",previous_status=None,new_status="NAME_RESERVED",actor=payload.applicant_reference,note="Synthetic reservation created."))
+    try: db.commit()
+    except IntegrityError:
+        db.rollback(); raise HTTPException(status_code=409,detail="A business name reservation or registration already exists.")
+    db.refresh(business); return business
+@app.post("/api/v1/business-registry/businesses/{business_id}/submit",response_model=BusinessOut)
+def submit_business(business_id:str,db:Session=Depends(get_db)):
+    business=db.get(Business,business_id)
+    if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
+    if business.status!="NAME_RESERVED": raise HTTPException(status_code=409,detail="Only a reserved name can be submitted.")
+    previous=business.status; business.status="SUBMITTED"
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="APPLICATION_SUBMITTED",previous_status=previous,new_status=business.status,actor=business.applicant_reference))
+    db.commit(); db.refresh(business); return business
+@app.post("/api/v1/business-registry/businesses/{business_id}/workflow",response_model=BusinessOut)
+def progress_business(business_id:str,action:BusinessWorkflowAction,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
+    business=db.get(Business,business_id)
+    if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
+    if action.action not in TRANSITIONS.get(business.status,set()): raise HTTPException(status_code=409,detail=f"Invalid transition from {business.status} to {action.action}.")
+    previous=business.status; business.status=action.action
+    if action.action=="ACTIVE": business.registration_number=f"{PREFIX[business.registering_authority]}-{uuid4().hex[:12].upper()}"
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="STATUS_CHANGED",previous_status=previous,new_status=business.status,actor=actor,note=action.note))
+    db.commit(); db.refresh(business); return business
+@app.get("/api/v1/business-registry/businesses/{business_id}",response_model=BusinessOut)
+def get_business(business_id:str,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
+    business=db.get(Business,business_id)
+    if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
+    return business
+@app.get("/api/v1/business-registry/verify/{registration_number}",response_model=PublicBusinessOut)
+def verify_business(registration_number:str,db:Session=Depends(get_db)):
+    business=db.scalar(select(Business).where(Business.registration_number==registration_number))
+    if business is None or business.status!="ACTIVE": raise HTTPException(status_code=404,detail="No active business registration found.")
+    return business
+@app.get("/api/v1/business-registry/search",response_model=list[PublicBusinessOut])
+def search_businesses(q:str=Query(min_length=2,max_length=100),limit:int=Query(default=20,ge=1,le=100),db:Session=Depends(get_db)):
+    return db.scalars(select(Business).where(Business.status=="ACTIVE",Business.name.ilike(f"%{q.strip()}%")).order_by(Business.name).limit(limit)).all()
+
+
+from .business_registry_xroad_openapi import BUSINESS_REGISTRY_XROAD_OPENAPI
+
+@app.get("/xroad/openapi.json", include_in_schema=False)
+def xroad_openapi():
+    return BUSINESS_REGISTRY_XROAD_OPENAPI
