@@ -8,6 +8,7 @@ Standalone synthetic federal/provincial business-registry workflow. This is not 
 python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
+alembic upgrade head
 uvicorn app.business_registry_main:app --reload
 python -m pytest -q
 ```
@@ -20,4 +21,4 @@ python -m pytest -q
 - `BUSINESS_REGISTRY_PROVISIONERS` or transitional `BUSINESS_REGISTRY_PROVISIONING_KEY`: credential administration authorization.
 - `BUSINESS_REGISTRY_ADMIN_KEY`: transitional development-only shared registrar key.
 
-Do not use the transitional shared keys in production. Use a secret manager, unique named operators, managed registrar credentials, independent audit retention, database backups, and security review. The service must be independently governed and must not share a database or credentials with provincial services.
+The package contains its own Alembic history and runs migrations before the API starts. Do not use the transitional shared keys in production. Use a secret manager, unique named operators, managed registrar credentials, independent audit retention, database backups, and security review. The service must be independently governed and must not share a database or credentials with provincial services.
