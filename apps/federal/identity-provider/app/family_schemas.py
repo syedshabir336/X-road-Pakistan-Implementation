@@ -45,3 +45,9 @@ class FamilyRelationshipCorrectionConsent(BaseModel):
 class FamilyRelationshipCorrectionDecision(BaseModel):
     decision: str = Field(pattern="^(APPROVE|REJECT)$")
     reason: str = Field(min_length=3, max_length=500)
+
+
+class FamilyMemberHistoryCreate(BaseModel):
+    event_type: str = Field(pattern="^(DECEASED_RECORDED|HISTORICAL_NOTE|STATUS_CLARIFICATION)$")
+    effective_date: str = Field(pattern="^\\d{4}-\\d{2}-\\d{2}$")
+    note: str = Field(min_length=3, max_length=500)
