@@ -139,3 +139,14 @@ python -m pytest -q
 The browser suite starts an isolated SQLite-backed demo server and verifies the citizen activation, relationship submission, second-party consent, supervisor audit/approval, and approved-link display journey. CI installs Chromium with its system dependencies and runs the same suite. Environments without Playwright skip only the browser test; the API suite remains runnable with `requirements.txt`.
 
 The environment-key mechanism is not production authentication. Before any real deployment, replace it with managed workforce IAM, MFA, short-lived signed sessions, formal centre/staff provisioning and revocation, separation-of-duties controls, protected audit storage, privacy/legal review, and independent security testing. The next citizen self-service stage must add identity-holder authentication and proof-of-possession; a CNIC or synthetic identity reference alone must never grant access.
+
+
+## Visual family tree
+
+Authenticated citizens can view a bounded, multi-generation graph of their approved synthetic family links:
+
+- `GET /api/v1/citizens/me/family-tree?depth=3` — returns the signed-in citizen's connected graph, generation-distance groups, and approved relationship edges. Depth is bounded from 1 to 5 and traversal is capped at 100 people.
+- The citizen portal includes a Family tree section alongside Family links. It displays connected people by graph distance and lists the approved relationship edges.
+- The endpoint returns only synthetic records and explicitly identifies its source as `APPROVED_SYNTHETIC_RELATIONSHIPS`; it does not query or claim access to NADRA records.
+
+The graph is a consent-approved relationship network, not a legal genealogy engine. Relationship correction/dispute workflows, verified deceased/historical records, authoritative NADRA integration, and production identity/security controls remain out of scope and must not be inferred from this read-only view.
