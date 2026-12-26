@@ -58,3 +58,33 @@ def test_invalid_workflow_transition_is_rejected(client):
     response=client.post(f"/api/v1/business-registry/businesses/{created['business_id']}/workflow",
       headers={"X-Registry-Admin-Key":"test-registrar-key"},json={"action":"ACTIVE"})
     assert response.status_code==409
+
+def test_statutory_filing_submission_and_registrar_decision(client):
+    headers={"X-Registry-Admin-Key":"test-registrar-key"}
+    created=client.post("/api/v1/business-registry/businesses",json=payload()).json()
+    business_id=created["business_id"]
+    client.post(f"/api/v1/business-registry/businesses/{business_id}/submit")
+    client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=headers,json={"action":"UNDER_REVIEW"})
+    approved=client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=headers,json={"action":"ACTIVE"})
+    assert approved.status_code==200
+    filing=client.post(f"/api/v1/business-registry/businesses/{business_id}/filings",json={
+        "filing_type":"ANNUAL_RETURN","reporting_period":"2026",
+        "details":{"declared_employees":12,"synthetic":True},"submitted_by":"SYNTHETIC-APPLICANT-001"})
+    assert filing.status_code==201
+    filing_id=filing.json()["filing_id"]
+    assert filing.json()["status"]=="SUBMITTED"
+    assert client.get(f"/api/v1/business-registry/businesses/{business_id}/filings").status_code==401
+    listed=client.get(f"/api/v1/business-registry/businesses/{business_id}/filings",headers=headers)
+    assert listed.status_code==200 and len(listed.json())==1
+    decision=client.post(f"/api/v1/business-registry/filings/{filing_id}/decision",headers=headers,
+        json={"decision":"ACCEPTED","registrar_note":"Synthetic filing accepted."})
+    assert decision.status_code==200 and decision.json()["status"]=="ACCEPTED"
+    assert decision.json()["decided_at"] is not None
+    duplicate=client.post(f"/api/v1/business-registry/filings/{filing_id}/decision",headers=headers,json={"decision":"REJECTED"})
+    assert duplicate.status_code==409
+
+def test_statutory_filings_require_active_business(client):
+    created=client.post("/api/v1/business-registry/businesses",json=payload()).json()
+    response=client.post(f"/api/v1/business-registry/businesses/{created['business_id']}/filings",json={
+        "filing_type":"ANNUAL_RETURN","details":{},"submitted_by":"SYNTHETIC-APPLICANT-001"})
+    assert response.status_code==409
