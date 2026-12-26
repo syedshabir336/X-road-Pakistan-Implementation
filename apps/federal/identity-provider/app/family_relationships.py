@@ -128,6 +128,8 @@ def respond_to_relationship_request(
     ))
     if payload.decision == "DECLINE":
         notify(db, row.requester_citizen_id, "FAMILY_RELATIONSHIP_REJECTED")
+    else:
+        notify(db, row.requester_citizen_id, "FAMILY_RELATIONSHIP_CONSENT_RECEIVED")
     db.commit()
     db.refresh(row)
     return _request_out(row)
@@ -227,6 +229,7 @@ def decide_relationship_request(
         actor_id=staff["staff_id"], details=payload.reason.strip(),
     ))
     notify(db, row.requester_citizen_id, notice_type)
+    notify(db, row.related_citizen_id, notice_type)
     db.commit()
     db.refresh(row)
     return _request_out(row)
