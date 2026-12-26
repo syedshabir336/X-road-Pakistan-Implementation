@@ -96,7 +96,7 @@ def test_browser_citizen_consent_and_supervisor_review(tmp_path):
                 page.locator("#activate-form button").click()
                 expect(page.locator("#workspace-title")).to_have_text("Your services")
 
-                page.get_by_role("button", name="Family links").click()
+                page.get_by_role("button", name="Family links", exact=True).click()
                 page.locator("#family-create input[name='related_citizen_id']").fill(citizens[1]["id"])
                 page.locator("#family-create select[name='relationship_type']").select_option("SIBLING")
                 page.locator("#family-create button").click()
@@ -107,7 +107,7 @@ def test_browser_citizen_consent_and_supervisor_review(tmp_path):
                 page.locator("#citizen-login input[name='password']").fill(second_password)
                 page.locator("#citizen-login button").click()
                 expect(page.locator("#workspace-title")).to_have_text("Your services")
-                page.get_by_role("button", name="Family links").click()
+                page.get_by_role("button", name="Family links", exact=True).click()
                 expect(page.get_by_text("SIBLING · Incoming")).to_be_visible()
                 page.get_by_role("button", name="Accept").click()
                 expect(page.get_by_text("Your response was recorded.")).to_be_visible()
@@ -129,7 +129,7 @@ def test_browser_citizen_consent_and_supervisor_review(tmp_path):
                 page.locator("#citizen-login input[name='citizen_id']").fill(citizens[0]["id"])
                 page.locator("#citizen-login input[name='password']").fill("Portal-First-Citizen-Password-81!")
                 page.locator("#citizen-login button").click()
-                page.get_by_role("button", name="Family links").click()
+                page.get_by_role("button", name="Family links", exact=True).click()
                 expect(page.get_by_text("Linked synthetic citizen: " + citizens[1]["id"])).to_be_visible()
             finally:
                 browser.close()
