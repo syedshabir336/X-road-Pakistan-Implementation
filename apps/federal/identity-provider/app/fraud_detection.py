@@ -1,0 +1,343 @@
+"""Explainable anomaly screening for fictional identity demonstration records.
+
+This module produces investigation leads only. It never changes citizen identity
+status, rejects an application, or makes a legal/fraud determination.
+"""
+from collections import defaultdict
+from datetime import date, datetime, timezone
+import hashlib
+import json
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .centre_security import require_centre_staff, require_role
+from .database import get_db
+from .models import (
+    Citizen, EnrolmentApplication, FamilyRelationship, FamilyMemberHistoryEvent,
+    FraudFinding, FraudFindingAuditEvent, FraudScanRun,
+)
+
+router = APIRouter(tags=["fraud-risk-screening"])
+
+
+class FraudReview(BaseModel):
+    decision: str = Field(pattern="^(INVESTIGATING|CONFIRMED_ANOMALY|CLEARED)$")
+    reason: str = Field(min_length=5, max_length=500)
+
+
+def _normal(value: str | None) -> str:
+    return " ".join((value or "").casefold().split())
+
+
+def _age(dob: str | None, today: date) -> int | None:
+    try:
+        born = date.fromisoformat(dob or "")
+        if born > today:
+            return None
+        return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    except (TypeError, ValueError):
+        return None
+
+
+def _fingerprint(rule: str, citizen_id: str, related_id: str | None) -> str:
+    pair = "|".join(sorted([citizen_id, related_id or ""]))
+    return hashlib.sha256(f"{rule}|{pair}".encode("utf-8")).hexdigest()
+
+
+def _finding_out(row: FraudFinding) -> dict:
+    try:
+        evidence = json.loads(row.evidence_json or "{}")
+    except json.JSONDecodeError:
+        evidence = {"note": "Evidence could not be decoded"}
+    return {
+        "finding_id": row.finding_id,
+        "citizen_id": row.citizen_id,
+        "related_citizen_id": row.related_citizen_id,
+        "rule_code": row.rule_code,
+        "severity": row.severity,
+        "risk_score": row.risk_score,
+        "summary": row.summary,
+        "evidence": evidence,
+        "status": row.status,
+        "first_seen_at": row.first_seen_at,
+        "last_seen_at": row.last_seen_at,
+        "reviewed_by": row.reviewed_by,
+        "review_reason": row.review_reason,
+        "reviewed_at": row.reviewed_at,
+    }
+
+
+def _run_screen(db: Session, staff_id: str) -> dict:
+    citizens = db.scalars(select(Citizen).where(Citizen.data_classification == "SYNTHETIC")).all()
+    applications = db.scalars(select(EnrolmentApplication).order_by(EnrolmentApplication.created_at)).all()
+    links = db.scalars(select(FamilyRelationship)).all()
+    history = db.scalars(select(FamilyMemberHistoryEvent)).all()
+    today = date.today()
+    by_id = {c.citizen_id: c for c in citizens}
+    pending: list[dict] = []
+
+    def emit(citizen_id: str, rule: str, severity: str, score: int, summary: str,
+             evidence: dict, related_id: str | None = None) -> None:
+        pending.append({
+            "fingerprint": _fingerprint(rule, citizen_id, related_id),
+            "citizen_id": citizen_id, "related_citizen_id": related_id,
+            "rule_code": rule, "severity": severity, "risk_score": score,
+            "summary": summary, "evidence_json": json.dumps(evidence, sort_keys=True),
+        })
+
+    # Identity/profile duplicates: exact CNIC matches across the citizen and
+    # enrolment tables, plus exact normalized name + DOB + gender matches.
+    identity_keys: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    profile_keys: dict[tuple[str, str, str], list[tuple[str, str]]] = defaultdict(list)
+    for citizen in citizens:
+        identity_keys[_normal(citizen.cnic)].append(("CITIZEN", citizen.citizen_id))
+        profile_keys[(_normal(citizen.full_name), _normal(citizen.date_of_birth), _normal(citizen.gender))].append(("CITIZEN", citizen.citizen_id))
+        try:
+            born = date.fromisoformat(citizen.date_of_birth)
+            if born > today:
+                emit(citizen.citizen_id, "FUTURE_DATE_OF_BIRTH", "HIGH", 70,
+                     "Date of birth is later than the scan date.", {"date_of_birth": citizen.date_of_birth})
+        except (TypeError, ValueError):
+            emit(citizen.citizen_id, "INVALID_DATE_OF_BIRTH", "MEDIUM", 45,
+                 "Date of birth is not a valid calendar date.", {"date_of_birth": citizen.date_of_birth})
+    for app in applications:
+        identity_keys[_normal(app.cnic)].append(("APPLICATION", app.application_id))
+        profile_keys[(_normal(app.full_name), _normal(app.date_of_birth), _normal(app.gender))].append(("APPLICATION", app.application_id))
+    for key, entries in identity_keys.items():
+        citizen_ids = [entry[1] for entry in entries if entry[0] == "CITIZEN"]
+        if len(entries) > 1 and citizen_ids:
+            for citizen_id in citizen_ids:
+                emit(citizen_id, "DUPLICATE_IDENTITY_IDENTIFIER", "CRITICAL", 90,
+                     "The same normalized identity identifier appears in multiple records.",
+                     {"matching_record_count": len(entries), "record_types": [x[0] for x in entries]})
+    for key, entries in profile_keys.items():
+        citizen_ids = [entry[1] for entry in entries if entry[0] == "CITIZEN"]
+        if len(entries) > 1 and citizen_ids and key[0] and key[1]:
+            for citizen_id in citizen_ids:
+                other = next((x[1] for x in entries if x[0] == "CITIZEN" and x[1] != citizen_id), None)
+                emit(citizen_id, "DUPLICATE_PROFILE_ATTRIBUTES", "HIGH", 65,
+                     "Another record has the same normalized name, date of birth, and gender.",
+                     {"matching_record_count": len(entries), "name_and_birthdate_match": True}, other)
+
+    # Family link structural checks.
+    pair_groups: dict[tuple[str, str], list[FamilyRelationship]] = defaultdict(list)
+    graph: dict[str, list[str]] = defaultdict(list)
+    degree: dict[str, int] = defaultdict(int)
+    for link in links:
+        a, b = link.requester_citizen_id, link.related_citizen_id
+        if a == b:
+            if a in by_id:
+                emit(a, "SELF_RELATIONSHIP", "HIGH", 75,
+                     "A family relationship points from a citizen back to the same citizen.",
+                     {"relationship_id": link.relationship_id})
+            continue
+        pair_groups[tuple(sorted((a, b)))].append(link)
+        if a in by_id:
+            degree[a] += 1
+        if b in by_id:
+            degree[b] += 1
+        # The stored relationship is from requester to related citizen.
+        if link.relationship_type == "PARENT":
+            graph[a].append(b)
+        elif link.relationship_type == "CHILD":
+            graph[b].append(a)
+        if link.relationship_type in {"PARENT", "CHILD"} and a in by_id and b in by_id:
+            parent_id, child_id = (a, b) if link.relationship_type == "PARENT" else (b, a)
+            parent_age = _age(by_id[parent_id].date_of_birth, today)
+            child_age = _age(by_id[child_id].date_of_birth, today)
+            if parent_age is not None and child_age is not None:
+                gap = parent_age - child_age
+                if gap < 12 or gap > 80:
+                    emit(parent_id, "IMPLAUSIBLE_PARENT_CHILD_AGE_GAP", "HIGH", 70,
+                         "The recorded parent/child age gap is outside the configured screening range.",
+                         {"parent_age_years": parent_age, "child_age_years": child_age,
+                          "age_gap_years": gap, "screening_range_years": "12–80"}, child_id)
+                    emit(child_id, "IMPLAUSIBLE_PARENT_CHILD_AGE_GAP", "HIGH", 70,
+                         "The recorded parent/child age gap is outside the configured screening range.",
+                         {"parent_age_years": parent_age, "child_age_years": child_age,
+                          "age_gap_years": gap, "screening_range_years": "12–80"}, parent_id)
+    for pair, group in pair_groups.items():
+        if len(group) > 1:
+            for citizen_id in pair:
+                if citizen_id in by_id:
+                    related = pair[1] if citizen_id == pair[0] else pair[0]
+                    emit(citizen_id, "DUPLICATE_FAMILY_LINK", "MEDIUM", 50,
+                         "More than one approved relationship connects the same two citizens.",
+                         {"relationship_ids": [x.relationship_id for x in group]}, related)
+
+    # Directed parent-to-child cycles are structurally inconsistent.
+    visiting: set[str] = set()
+    visited: set[str] = set()
+    cycle_nodes: set[str] = set()
+    def walk(node: str, trail: list[str]) -> None:
+        if node in visiting:
+            cycle_nodes.update(trail[trail.index(node):] if node in trail else [node])
+            return
+        if node in visited:
+            return
+        visiting.add(node)
+        trail.append(node)
+        for nxt in graph.get(node, []):
+            walk(nxt, trail)
+        trail.pop()
+        visiting.remove(node)
+        visited.add(node)
+    for citizen_id in list(graph):
+        walk(citizen_id, [])
+    for citizen_id in cycle_nodes:
+        emit(citizen_id, "FAMILY_LINEAGE_CYCLE", "HIGH", 75,
+             "Parent/child edges form a directed cycle in the family graph.",
+             {"cycle_detected": True})
+
+    # Orphan records and unusually large family-reference clusters are weak
+    # signals only; they are never treated as proof of a fictitious record.
+    family_groups: dict[str, list[Citizen]] = defaultdict(list)
+    for citizen in citizens:
+        if citizen.family_id:
+            family_groups[_normal(citizen.family_id)].append(citizen)
+        if degree[citizen.citizen_id] == 0:
+            emit(citizen.citizen_id, "NO_APPROVED_FAMILY_LINKS", "LOW", 15,
+                 "No approved family relationship is currently connected to this record.",
+                 {"approved_relationship_count": 0, "interpretation": "May be legitimate; review only if relevant."})
+    for family_ref, members in family_groups.items():
+        if len(members) >= 9:
+            for citizen in members:
+                emit(citizen.citizen_id, "LARGE_FAMILY_REFERENCE_CLUSTER", "MEDIUM", 40,
+                     "A family reference is associated with an unusually large number of synthetic records.",
+                     {"member_count": len(members), "screening_threshold": 9})
+
+    # Historical death annotations are not legal proof. Flag only a status
+    # mismatch so an authorized officer can reconcile the demonstration data.
+    deceased_ids = {event.citizen_id for event in history if event.event_type == "DECEASED_RECORDED"}
+    for citizen_id in deceased_ids:
+        citizen = by_id.get(citizen_id)
+        if citizen and citizen.identity_status == "ACTIVE":
+            emit(citizen_id, "DECEASED_ANNOTATION_ACTIVE_STATUS", "MEDIUM", 45,
+                 "A deceased historical annotation coexists with an ACTIVE synthetic identity status.",
+                 {"identity_status": citizen.identity_status, "annotation_is_not_legal_proof": True})
+
+    existing = {row.fingerprint: row for row in db.scalars(select(FraudFinding)).all()}
+    now = datetime.now(timezone.utc)
+    created = 0
+    touched: set[str] = set()
+    for item in pending:
+        fingerprint = item["fingerprint"]
+        row = existing.get(fingerprint)
+        if row is None:
+            row = FraudFinding(finding_id=str(uuid.uuid4()), **item,
+                               status="OPEN", first_seen_at=now, last_seen_at=now)
+            db.add(row)
+            db.flush()
+            db.add(FraudFindingAuditEvent(
+                finding_id=row.finding_id, event_type="DETECTED",
+                actor_id=staff_id, details=f"Automated rule {row.rule_code} produced a review lead.",
+            ))
+            existing[fingerprint] = row
+            created += 1
+        else:
+            row.last_seen_at = now
+            row.severity = item["severity"]
+            row.risk_score = item["risk_score"]
+            row.summary = item["summary"]
+            row.evidence_json = item["evidence_json"]
+        touched.add(fingerprint)
+
+    run = FraudScanRun(
+        run_id=str(uuid.uuid4()), initiated_by=staff_id,
+        scanned_records=len(citizens) + len(applications),
+        findings_created=created, started_at=now,
+    )
+    db.add(run)
+    db.commit()
+    return {
+        "run_id": run.run_id, "scanned_records": run.scanned_records,
+        "findings_created": created, "findings_observed": len(touched),
+        "completed_at": now, "data_classification": "SYNTHETIC",
+        "note": "Findings are risk indicators for human review, not fraud determinations.",
+    }
+
+
+@router.post("/api/v1/centres/fraud-scans", status_code=201)
+def run_fraud_scan(staff: dict = Depends(require_centre_staff), db: Session = Depends(get_db)):
+    require_role(staff, "NADRA_ADMIN")
+    return _run_screen(db, staff["staff_id"])
+
+
+@router.get("/api/v1/centres/fraud-findings")
+def list_fraud_findings(
+    status: str = Query(default="OPEN", pattern="^(OPEN|INVESTIGATING|CONFIRMED_ANOMALY|CLEARED|ALL)$"),
+    severity: str | None = Query(default=None, pattern="^(LOW|MEDIUM|HIGH|CRITICAL)$"),
+    limit: int = Query(default=100, ge=1, le=250),
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    stmt = select(FraudFinding)
+    if status != "ALL":
+        stmt = stmt.where(FraudFinding.status == status)
+    if severity:
+        stmt = stmt.where(FraudFinding.severity == severity)
+    rows = db.scalars(stmt.order_by(FraudFinding.risk_score.desc(), FraudFinding.last_seen_at.desc()).limit(limit)).all()
+    return [_finding_out(row) for row in rows]
+
+
+@router.get("/api/v1/centres/fraud-scans")
+def list_fraud_scans(
+    limit: int = Query(default=20, ge=1, le=100),
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    rows = db.scalars(select(FraudScanRun).order_by(FraudScanRun.started_at.desc()).limit(limit)).all()
+    return [{
+        "run_id": row.run_id, "initiated_by": row.initiated_by,
+        "scanned_records": row.scanned_records, "findings_created": row.findings_created,
+        "started_at": row.started_at,
+    } for row in rows]
+
+
+@router.post("/api/v1/centres/fraud-findings/{finding_id}/review")
+def review_fraud_finding(
+    finding_id: str,
+    payload: FraudReview,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    row = db.get(FraudFinding, finding_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Fraud screening finding not found")
+    row.status = payload.decision
+    row.reviewed_by = staff["staff_id"]
+    row.review_reason = payload.reason.strip()
+    row.reviewed_at = datetime.now(timezone.utc)
+    db.add(FraudFindingAuditEvent(
+        finding_id=row.finding_id, event_type=payload.decision,
+        actor_id=staff["staff_id"], details=payload.reason.strip(),
+    ))
+    db.commit()
+    db.refresh(row)
+    return _finding_out(row)
+
+
+@router.get("/api/v1/centres/fraud-findings/{finding_id}/audit")
+def audit_fraud_finding(
+    finding_id: str,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    if not db.get(FraudFinding, finding_id):
+        raise HTTPException(status_code=404, detail="Fraud screening finding not found")
+    events = db.scalars(select(FraudFindingAuditEvent).where(
+        FraudFindingAuditEvent.finding_id == finding_id,
+    ).order_by(FraudFindingAuditEvent.event_id)).all()
+    return [{
+        "event_id": event.event_id, "event_type": event.event_type,
+        "actor_id": event.actor_id, "details": event.details,
+        "occurred_at": event.occurred_at,
+    } for event in events]
