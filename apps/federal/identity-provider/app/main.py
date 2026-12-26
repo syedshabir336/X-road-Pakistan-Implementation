@@ -1,12 +1,16 @@
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+import uuid
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from .centre_security import require_centre_staff, require_role
 from .database import Base, engine, get_db
-from .models import Citizen
+from .enrolment_schemas import EnrolmentAuditOut, EnrolmentCreate, EnrolmentDecision, EnrolmentOut
+from .models import Citizen, EnrolmentApplication, EnrolmentAuditEvent
 from .schemas import CitizenOut, IdentityVerifyRequest, IdentityVerifyResponse
 from .seed import seed_database
 from .xroad_openapi import XROAD_OPENAPI
@@ -22,7 +26,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Pakistan Digital Government — Synthetic NADRA Service",
-    version="0.1.0",
+    version="0.2.0",
     description=(
         "Independent citizen-led proof of concept using fictional identity data. "
         "Not sponsored by or affiliated with any government entity and not connected "
@@ -94,6 +98,121 @@ def verify_identity(payload: IdentityVerifyRequest, db: Session = Depends(get_db
         identity_status=citizen.identity_status,
         message="Matched synthetic demonstration record.",
     )
+
+
+@app.post("/api/v1/centres/enrolments", response_model=EnrolmentOut, status_code=201, tags=["centre-enrolment"])
+def submit_enrolment(
+    payload: EnrolmentCreate,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "ENROLMENT_OFFICER", "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    if db.scalar(select(Citizen).where(Citizen.cnic == payload.cnic)) or db.scalar(
+        select(EnrolmentApplication).where(EnrolmentApplication.cnic == payload.cnic)
+    ):
+        raise HTTPException(status_code=409, detail="Synthetic identity identifier already exists")
+    application = EnrolmentApplication(
+        application_id=str(uuid.uuid4()), centre_id=staff["centre_id"], cnic=payload.cnic,
+        full_name=payload.full_name, date_of_birth=payload.date_of_birth.isoformat(),
+        gender=payload.gender, province=payload.province, district=payload.district,
+        tehsil=payload.tehsil, present_address=payload.present_address,
+        permanent_address=payload.permanent_address,
+        family_id=payload.family_id or f"FAM-{uuid.uuid4().hex[:12].upper()}",
+        status="PENDING", submitted_by=staff["staff_id"],
+    )
+    db.add(application)
+    db.flush()
+    db.add(EnrolmentAuditEvent(
+        application_id=application.application_id, event_type="SUBMITTED",
+        actor_id=staff["staff_id"], details=f"Submitted at centre {staff['centre_id']}",
+    ))
+    db.commit()
+    db.refresh(application)
+    return application
+
+
+@app.get("/api/v1/centres/enrolments", response_model=list[EnrolmentOut], tags=["centre-enrolment"])
+def list_centre_enrolments(
+    status: str | None = Query(default=None, pattern="^(PENDING|APPROVED|REJECTED)$"),
+    limit: int = Query(default=50, ge=1, le=100),
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "ENROLMENT_OFFICER", "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    stmt = select(EnrolmentApplication).where(EnrolmentApplication.centre_id == staff["centre_id"])
+    if status:
+        stmt = stmt.where(EnrolmentApplication.status == status)
+    return list(db.scalars(stmt.order_by(EnrolmentApplication.created_at.desc()).limit(limit)).all())
+
+
+@app.get("/api/v1/centres/enrolments/{application_id}", response_model=EnrolmentOut, tags=["centre-enrolment"])
+def get_centre_enrolment(
+    application_id: str, staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "ENROLMENT_OFFICER", "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    application = db.get(EnrolmentApplication, application_id)
+    if not application or (application.centre_id != staff["centre_id"] and "NADRA_ADMIN" not in staff["roles"]):
+        raise HTTPException(status_code=404, detail="Enrolment application not found")
+    return application
+
+
+@app.post("/api/v1/centres/enrolments/{application_id}/decision", response_model=EnrolmentOut, tags=["centre-enrolment"])
+def decide_enrolment(
+    application_id: str, payload: EnrolmentDecision,
+    staff: dict = Depends(require_centre_staff), db: Session = Depends(get_db),
+):
+    require_role(staff, "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    application = db.get(EnrolmentApplication, application_id)
+    if not application or (application.centre_id != staff["centre_id"] and "NADRA_ADMIN" not in staff["roles"]):
+        raise HTTPException(status_code=404, detail="Enrolment application not found")
+    if application.status != "PENDING":
+        raise HTTPException(status_code=409, detail="Only pending enrolments can be decided")
+    if application.submitted_by == staff["staff_id"]:
+        raise HTTPException(status_code=403, detail="A staff member cannot approve their own enrolment")
+
+    application.reviewed_by = staff["staff_id"]
+    application.decision_reason = payload.reason.strip()
+    application.updated_at = datetime.now(timezone.utc)
+    if payload.decision == "APPROVE":
+        citizen_id = f"PK-SYN-{uuid.uuid4().hex[:12].upper()}"
+        db.add(Citizen(
+            citizen_id=citizen_id, cnic=application.cnic, full_name=application.full_name,
+            date_of_birth=application.date_of_birth, gender=application.gender,
+            province=application.province, district=application.district, tehsil=application.tehsil,
+            present_address=application.present_address, permanent_address=application.permanent_address,
+            identity_status="ACTIVE", family_id=application.family_id,
+            data_classification="SYNTHETIC", is_seeded=False,
+        ))
+        application.citizen_id = citizen_id
+        application.status = "APPROVED"
+        event_type = "IDENTITY_CREATED"
+    else:
+        application.status = "REJECTED"
+        event_type = "REJECTED"
+
+    db.add(EnrolmentAuditEvent(
+        application_id=application.application_id, event_type=event_type,
+        actor_id=staff["staff_id"], details=payload.reason.strip(),
+    ))
+    db.commit()
+    db.refresh(application)
+    return application
+
+
+@app.get("/api/v1/centres/enrolments/{application_id}/audit", response_model=list[EnrolmentAuditOut], tags=["centre-enrolment"])
+def enrolment_audit(
+    application_id: str, staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    application = db.get(EnrolmentApplication, application_id)
+    if not application or (application.centre_id != staff["centre_id"] and "NADRA_ADMIN" not in staff["roles"]):
+        raise HTTPException(status_code=404, detail="Enrolment application not found")
+    return list(db.scalars(
+        select(EnrolmentAuditEvent).where(EnrolmentAuditEvent.application_id == application_id)
+        .order_by(EnrolmentAuditEvent.event_id)
+    ).all())
 
 
 @app.get("/api/v1/families/{family_id}", response_model=list[CitizenOut], tags=["families"])
