@@ -30,3 +30,18 @@ class FamilyRelationshipRequestOut(BaseModel):
 class FamilyRelationshipConsent(BaseModel):
     decision: str = Field(pattern="^(ACCEPT|DECLINE)$")
     reason: str = Field(default="", max_length=500)
+
+
+class FamilyRelationshipCorrectionCreate(BaseModel):
+    proposed_relationship_type: str = Field(pattern="^(PARENT|CHILD|SPOUSE|SIBLING|GUARDIAN|DEPENDENT|OTHER)$")
+    reason: str = Field(min_length=10, max_length=500)
+
+
+class FamilyRelationshipCorrectionConsent(BaseModel):
+    decision: str = Field(pattern="^(ACCEPT|DECLINE)$")
+    reason: str = Field(default="", max_length=500)
+
+
+class FamilyRelationshipCorrectionDecision(BaseModel):
+    decision: str = Field(pattern="^(APPROVE|REJECT)$")
+    reason: str = Field(min_length=3, max_length=500)
