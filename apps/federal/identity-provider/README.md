@@ -1,8 +1,62 @@
 # Federal synthetic identity provider
 
-This is the independently buildable federal identity-provider application. It contains its own FastAPI package, SQLAlchemy model/schema/seed modules, X-Road provider service description, dependency manifest, container build, and tests.
+This independently buildable service is the NADRA-style identity authority demonstrator for the government proof of concept. It owns its synthetic citizen database, centre enrolment workflow, identity issuance demonstration, and X-Road provider contract.
 
-All records are fictional. This service is not affiliated with NADRA or any government department and must not receive real citizen data.
+**Fictional data only.** This is an independent software proof of concept, not NADRA, not affiliated with any government entity, and not connected to official records. Do not enter real citizen data or use these workflows for legally valid identity enrolment.
+
+## Centre enrolment workflow
+
+Centre staff are provisioned through the local `NADRA_CENTRE_API_KEYS` environment variable. Its JSON object maps a demo bearer key to staff claims. Example for an isolated workstation:
+
+```json
+{
+  "replace-with-a-long-random-demo-key": {
+    "staff_id": "STAFF-SYN-CENTRE-01",
+    "centre_id": "CENTRE-SYN-KHI-01",
+    "roles": ["ENROLMENT_OFFICER"]
+  },
+  "replace-with-another-long-random-demo-key": {
+    "staff_id": "STAFF-SYN-SUPERVISOR-01",
+    "centre_id": "CENTRE-SYN-KHI-01",
+    "roles": ["CENTRE_SUPERVISOR"]
+  }
+}
+```
+
+Never use the example values as credentials. Do not commit real keys. This environment-based mechanism is only a local PoC stand-in for managed staff identity, MFA, and central workforce access management.
+
+Set `NADRA_CENTRE_API_KEYS` in the local `.env` file before starting Compose. The application deliberately disables centre operations with HTTP 503 when no staff keys are configured.
+
+Submit a synthetic enrolment as an enrolment officer:
+
+```http
+POST /api/v1/centres/enrolments
+Authorization: Bearer <officer-demo-key>
+Content-Type: application/json
+```
+
+Requests must use a reserved fictional identifier in the `00000-0000000-0` pattern and fictional data. Applications are scoped to the submitting centre and start as `PENDING`.
+
+A different centre supervisor reviews the application:
+
+```http
+POST /api/v1/centres/enrolments/{application_id}/decision
+Authorization: Bearer <supervisor-demo-key>
+Content-Type: application/json
+
+{"decision":"APPROVE","reason":"Synthetic demonstration documents reviewed"}
+```
+
+Approval creates a stable synthetic `citizen_id` and an active synthetic citizen record. Rejection does not create an identity. A staff member cannot approve their own submission. Every submission and decision creates an audit event. Centre staff can list and retrieve only their centre's applications; audit history is restricted to supervisors and administrators.
+
+## API
+
+- `POST /api/v1/centres/enrolments` — submit centre enrolment.
+- `GET /api/v1/centres/enrolments` — list this centre's applications; optional `status` filter.
+- `GET /api/v1/centres/enrolments/{application_id}` — retrieve a centre-scoped application.
+- `POST /api/v1/centres/enrolments/{application_id}/decision` — supervisor/admin approval or rejection.
+- `GET /api/v1/centres/enrolments/{application_id}/audit` — supervisor/admin audit history.
+- `POST /api/v1/identity/verify` — existing synthetic identity verification contract published through X-Road.
 
 ## Run locally
 
@@ -10,10 +64,11 @@ All records are fictional. This service is not affiliated with NADRA or any gove
 python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
+export NADRA_CENTRE_API_KEYS='{"demo-key":{"staff_id":"OFFICER-1","centre_id":"CENTRE-1","roles":["ENROLMENT_OFFICER"]},"demo-supervisor-key":{"staff_id":"SUPERVISOR-1","centre_id":"CENTRE-1","roles":["CENTRE_SUPERVISOR"]}}'
 uvicorn app.main:app --reload --port 8000
 ```
 
-The service creates and seeds its own synthetic database. Configure `FEDERAL_IDENTITY_DATABASE_URL` to use a dedicated PostgreSQL database; the default is `./federal_identity_synthetic.db`.
+The service creates its synthetic schema and seeds fictional records at startup. Configure `FEDERAL_IDENTITY_DATABASE_URL` to use a dedicated database; the default is a local SQLite file.
 
 ## Test
 
@@ -21,17 +76,4 @@ The service creates and seeds its own synthetic database. Configure `FEDERAL_IDE
 python -m pytest -q
 ```
 
-## Build
-
-Run from this directory:
-
-```bash
-docker build -t federal-identity-provider:dev .
-docker run --rm -p 8000:8000 -e FEDERAL_IDENTITY_DATABASE_URL=sqlite:///./federal_identity_synthetic.db federal-identity-provider:dev
-```
-
-This package exposes the provider-side synthetic identity API and `/xroad/openapi.json`; it does not contain federal consumer routes or an outbound X-Road client. The independent consumer gateway is in `apps/federal/interoperability-consumer/`. Configure provider service publication, certificates, and access rights separately; this local demo is not a government-connected identity service.
-
-## Ownership boundary
-
-The federal department owns this service's source, database, release, secrets, container, and CI. Provincial systems must not import its internal Python modules or share its database. Interdepartmental exchange uses approved X-Road service contracts.
+The environment-key mechanism is not production authentication. Before any real deployment, replace it with managed workforce IAM, MFA, short-lived signed sessions, formal centre/staff provisioning and revocation, separation-of-duties controls, protected audit storage, privacy/legal review, and independent security testing. The next citizen self-service stage must add identity-holder authentication and proof-of-possession; a CNIC or synthetic identity reference alone must never grant access.
