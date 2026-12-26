@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
 RELATIONSHIP_TYPES = {"PARENT", "CHILD", "SPOUSE", "SIBLING", "GUARDIAN", "DEPENDENT", "OTHER"}
@@ -20,5 +22,5 @@ class FamilyRelationshipRequestOut(BaseModel):
     status: str
     note: str
     decision_reason: str | None
-    created_at: object
-    updated_at: object
+    created_at: datetime
+    updated_at: datetime
