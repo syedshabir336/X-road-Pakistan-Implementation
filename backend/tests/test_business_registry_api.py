@@ -296,3 +296,23 @@ def test_revoked_registrar_credential_cannot_be_rotated(client,monkeypatch):
     assert revoked.status_code==200
     rotated=client.post(f"/api/v1/business-registry/registrars/credentials/{issued['credential_id']}/rotate",headers=headers)
     assert rotated.status_code==409
+
+
+def test_rotation_writes_immutable_audit_events(client,monkeypatch):
+    monkeypatch.setenv("BUSINESS_REGISTRY_PROVISIONING_KEY","audit-provisioner-secret")
+    monkeypatch.setenv("BUSINESS_REGISTRY_CREDENTIAL_PEPPER","audit-test-pepper")
+    headers={"X-Registry-Provisioning-Key":"audit-provisioner-secret"}
+    issued=client.post("/api/v1/business-registry/registrars/credentials",headers=headers,
+        json={"registrar_id":"AUDIT-ROTATE-01","authority":"FEDERAL_SECP","roles":["REGISTRAR"]})
+    assert issued.status_code==201
+    old_id=issued.json()["credential_id"]
+    rotated=client.post(f"/api/v1/business-registry/registrars/credentials/{old_id}/rotate",headers=headers)
+    assert rotated.status_code==201
+    new_id=rotated.json()["credential_id"]
+    audit=client.get("/api/v1/business-registry/registrars/credential-audit",headers=headers)
+    assert audit.status_code==200
+    events=audit.json()
+    assert [(e["credential_id"],e["action"]) for e in events].count((old_id,"ISSUED"))==1
+    assert (old_id,"ROTATED") in [(e["credential_id"],e["action"]) for e in events]
+    assert (new_id,"ISSUED") in [(e["credential_id"],e["action"]) for e in events]
+    assert all(e["operator_id"]=="legacy-shared-provisioner" for e in events)
