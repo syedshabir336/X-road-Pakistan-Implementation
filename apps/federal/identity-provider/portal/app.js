@@ -1,0 +1,115 @@
+(() => {
+  const $ = (selector, root=document) => root.querySelector(selector);
+  const $$ = (selector, root=document) => [...root.querySelectorAll(selector)];
+  const state = { mode:null, citizenToken:null, staffKey:null, profile:null, section:"overview" };
+  const content = $("#content");
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const date = value => value ? new Date(value).toLocaleString() : "—";
+  const chip = status => `<span class="chip ${escapeHtml(String(status||"").toLowerCase())}">${escapeHtml(status||"UNKNOWN")}</span>`;
+  const toast = (message, error=false) => { const el=$("#toast");el.textContent=message;el.className="toast show"+(error?" error":"");setTimeout(()=>el.classList.remove("show"),3500); };
+  async function api(path, options={}, mode=state.mode) {
+    const headers={"Content-Type":"application/json",...(options.headers||{})};
+    const token=mode==="staff"?state.staffKey:state.citizenToken;
+    if(token) headers.Authorization="Bearer "+token;
+    const response=await fetch(path,{...options,headers});
+    const body=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(body.detail||body.message||`Request failed (${response.status})`);
+    return body;
+  }
+  function showApp(mode) {
+    state.mode=mode;$("#auth-view").classList.add("hidden");$("#app-view").classList.remove("hidden");$("#logout").classList.remove("hidden");
+    $("#citizen-nav").classList.toggle("hidden",mode!=="citizen");$("#staff-nav").classList.toggle("hidden",mode!=="staff");
+    $("#workspace-label").textContent=mode==="citizen"?"CITIZEN WORKSPACE":"CENTRE SUPERVISOR WORKSPACE";
+    $("#workspace-title").textContent=mode==="citizen"?"Your services":"Review workspace";
+    $("#workspace-subtitle").textContent=mode==="citizen"?state.profile?.full_name+" · "+state.profile?.citizen_id:"Review consented synthetic relationship requests within your centre scope.";
+    state.section=mode==="citizen"?"overview":"queue";setActiveNav();loadSection();
+  }
+  function setActiveNav(){ $$(".nav-tab").forEach(b=>b.classList.toggle("active",b.dataset.section===state.section)); }
+  async function loadSection(){
+    setActiveNav();content.innerHTML='<div class="loading">Loading…</div>';
+    try{
+      if(state.mode==="citizen") {
+        if(state.section==="overview") await overview();
+        if(state.section==="family") await family();
+        if(state.section==="requests") await requests();
+        if(state.section==="inbox") await inbox();
+      } else if(state.section==="queue") await staffQueue();
+    }catch(e){content.innerHTML=`<div class="empty">${escapeHtml(e.message)}</div>`;if(/session|authentication|expired/i.test(e.message)) logout(false);}
+  }
+  async function overview(){
+    const [profile,reqs,rels,notices]=await Promise.all([
+      api("/api/v1/citizens/me"),api("/api/v1/citizens/me/family-relationship-requests"),api("/api/v1/citizens/me/family-relationships"),api("/api/v1/citizens/me/notifications")
+    ]);
+    state.profile=profile;$("#workspace-subtitle").textContent=profile.full_name+" · "+profile.citizen_id;
+    $("#unread-count").textContent=notices.filter(n=>!n.is_read).length||"";
+    content.innerHTML=`<div class="grid">
+      <div class="stat"><small>Family relationship requests</small><strong>${reqs.length}</strong></div>
+      <div class="stat"><small>Approved family links</small><strong>${rels.length}</strong></div>
+      <div class="stat"><small>Unread notifications</small><strong>${notices.filter(n=>!n.is_read).length}</strong></div>
+    </div><div class="section-head"><div><h2>Citizen profile</h2><p>Read-only synthetic profile summary.</p></div></div>
+    <div class="card"><div class="card-top"><div><h3>${escapeHtml(profile.full_name)}</h3><div class="meta">${escapeHtml(profile.citizen_id)} · ${escapeHtml(profile.identity_status)} · ${escapeHtml(profile.data_classification)}</div></div>${chip("ACTIVE")}</div>
+    <div class="meta">District: ${escapeHtml(profile.district)}, ${escapeHtml(profile.province)}<br>Tehsil: ${escapeHtml(profile.tehsil)}<br>Family reference: ${escapeHtml(profile.family_id)}</div></div>
+    <div class="section-head"><div><h2>Recent activity</h2><p>Latest relationship requests involving your account.</p></div><button class="button button-secondary" data-go="family">Manage family links</button></div>
+    ${reqs.slice(0,3).map(requestCard).join("")||'<div class="empty">No family relationship requests yet.</div>'}`;
+    $$("[data-go]",content).forEach(b=>b.onclick=()=>navigate(b.dataset.go));
+  }
+  function requestCard(r, staff=false){
+    return `<article class="card"><div class="card-top"><div><h3>${escapeHtml(r.relationship_type)} relationship</h3><div class="meta">Request ${escapeHtml(r.request_id)}<br>${staff?"From "+escapeHtml(r.requester_citizen_id)+" · To "+escapeHtml(r.related_citizen_id):"Other citizen: "+escapeHtml(r.requester_citizen_id===state.profile?.citizen_id?r.related_citizen_id:r.requester_citizen_id)}<br>Submitted ${date(r.created_at)}</div></div>${chip(r.status)}</div>
+    <div class="meta">Other party consent: ${escapeHtml(r.related_party_status||"PENDING")} ${r.note?" · "+escapeHtml(r.note):""}</div>${r.decision_reason?`<div class="meta">Review note: ${escapeHtml(r.decision_reason)}</div>`:""}</article>`;
+  }
+  async function family(){
+    const [reqs,rels]=await Promise.all([api("/api/v1/citizens/me/family-relationship-requests"),api("/api/v1/citizens/me/family-relationships")]);
+    content.innerHTML=`<div class="section-head"><div><h2>Request a family link</h2><p>Both citizens must consent, then a centre supervisor reviews the request. This does not change legal identity records.</p></div></div>
+    <form id="family-create" class="card form-card"><div class="form-grid">
+      <label class="field">Other synthetic citizen ID<input name="related_citizen_id" placeholder="PK-SYN-…" required></label>
+      <label class="field">Relationship<select name="relationship_type" required><option value="PARENT">Parent</option><option value="CHILD">Child</option><option value="SPOUSE">Spouse</option><option value="SIBLING">Sibling</option><option value="GUARDIAN">Guardian</option><option value="DEPENDENT">Dependent</option><option value="OTHER">Other</option></select></label>
+    </div><label class="field">Note (optional)<textarea name="note" maxlength="500" placeholder="Brief context using fictional details only"></textarea></label><button class="button button-primary">Submit relationship request</button></form>
+    <div class="section-head"><div><h2>Your requests</h2><p>Incoming requests can be accepted or declined below.</p></div></div>
+    ${reqs.map(r=>`<article class="card"><div class="card-top"><div><h3>${escapeHtml(r.relationship_type)} · ${r.requester_citizen_id===state.profile.citizen_id?"Outgoing":"Incoming"}</h3><div class="meta">${escapeHtml(r.requester_citizen_id===state.profile.citizen_id?r.related_citizen_id:r.requester_citizen_id)}<br>${date(r.created_at)}</div></div>${chip(r.status)}</div><div class="meta">Consent: ${escapeHtml(r.related_party_status||"PENDING")}</div>
+    ${r.related_citizen_id===state.profile.citizen_id&&r.status==="PENDING"&&r.related_party_status==="PENDING"?`<div class="actions"><button class="button button-primary" data-consent="ACCEPT" data-id="${escapeHtml(r.request_id)}">Accept</button><button class="button button-danger" data-consent="DECLINE" data-id="${escapeHtml(r.request_id)}">Decline</button></div>`:""}
+    ${r.decision_reason?`<div class="meta">Decision: ${escapeHtml(r.decision_reason)}</div>`:""}</article>`).join("")||'<div class="empty">No relationship requests yet.</div>'}
+    <div class="section-head"><div><h2>Approved family links</h2><p>Reviewed relationship graph; no changes to family IDs.</p></div></div>
+    ${rels.map(r=>`<article class="card"><div class="card-top"><div><h3>${escapeHtml(r.relationship_type)}</h3><div class="meta">Linked synthetic citizen: ${escapeHtml(r.related_citizen_id)}</div></div>${chip("APPROVED")}</div></article>`).join("")||'<div class="empty">No approved family links yet.</div>'}`;
+    $("#family-create").onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));try{await api("/api/v1/citizens/me/family-relationship-requests",{method:"POST",body:JSON.stringify(data)});toast("Relationship request submitted.");family();}catch(err){toast(err.message,true);}};
+    $$("[data-consent]",content).forEach(b=>b.onclick=async()=>{try{await api(`/api/v1/citizens/me/family-relationship-requests/${encodeURIComponent(b.dataset.id)}/consent`,{method:"POST",body:JSON.stringify({decision:b.dataset.consent,reason:b.dataset.consent==="ACCEPT"?"Accepted in citizen portal":"Declined in citizen portal"})});toast("Your response was recorded.");family();}catch(e){toast(e.message,true);}});
+  }
+  async function requests(){
+    const [items,notifications]=await Promise.all([api("/api/v1/citizens/me/service-requests"),api("/api/v1/citizens/me/notifications")]);
+    content.innerHTML=`<div class="section-head"><div><h2>Request a service</h2><p>Changes are reviewed by centre staff. Card issuance creates a reference only, not a physical credential.</p></div></div>
+    <div class="grid"><form id="card-form" class="card"><h3>Demo card request</h3><label class="field">Request type<select name="card_type"><option>NEW</option><option>REPLACEMENT</option><option>RENEWAL</option></select></label><label class="field">Note<input name="note" maxlength="500"></label><button class="button button-primary">Submit request</button></form>
+    <form id="profile-form" class="card"><h3>Profile change request</h3><label class="field">New present address<input name="present_address" maxlength="240"></label><label class="field">New district<input name="district" maxlength="80"></label><label class="field">Note<input name="note" maxlength="500"></label><button class="button button-secondary">Submit for review</button></form></div>
+    <div class="section-head"><div><h2>Your service requests</h2><p>Submission and review status.</p></div></div>
+    ${items.map(r=>`<article class="card"><div class="card-top"><div><h3>${escapeHtml(r.request_type.replaceAll("_"," "))}</h3><div class="meta">${escapeHtml(r.request_id)} · ${date(r.created_at)}</div></div>${chip(r.status)}</div><div class="meta">${escapeHtml(JSON.stringify(r.payload))}</div>${r.card_reference?`<div class="meta">Synthetic card reference: ${escapeHtml(r.card_reference)}</div>`:""}${r.decision_reason?`<div class="meta">Review note: ${escapeHtml(r.decision_reason)}</div>`:""}</article>`).join("")||'<div class="empty">No service requests yet.</div>'}`;
+    $("#card-form").onsubmit=e=>submitService(e,"/api/v1/citizens/me/card-requests",d=>({card_type:d.card_type,note:d.note}));
+    $("#profile-form").onsubmit=e=>submitService(e,"/api/v1/citizens/me/profile-change-requests",d=>Object.fromEntries(Object.entries(d).filter(([k,v])=>v)));
+  }
+  async function submitService(e,path,shape){e.preventDefault();try{await api(path,{method:"POST",body:JSON.stringify(shape(Object.fromEntries(new FormData(e.currentTarget))))});toast("Request submitted for review.");requests();}catch(err){toast(err.message,true);}}
+  async function inbox(){
+    const notices=await api("/api/v1/citizens/me/notifications");
+    $("#unread-count").textContent=notices.filter(n=>!n.is_read).length||"";
+    content.innerHTML=`<div class="section-head"><div><h2>Notifications</h2><p>Private in-app updates for this synthetic citizen account.</p></div><button class="button button-secondary" id="read-all">Mark all read</button></div>
+    ${notices.map(n=>`<article class="card"><div class="card-top"><div><h3>${escapeHtml(n.message||n.event_type.replaceAll("_"," "))}</h3><div class="meta">${date(n.created_at)}</div></div>${chip(n.is_read?"READ":"UNREAD")}</div>${!n.is_read?`<div class="actions"><button class="button button-secondary" data-read="${escapeHtml(n.notification_id)}">Mark read</button></div>`:""}</article>`).join("")||'<div class="empty">Your inbox is clear.</div>'}`;
+    $("#read-all").onclick=async()=>{try{await api("/api/v1/citizens/me/notifications/read-all",{method:"POST"});inbox();}catch(e){toast(e.message,true);}};
+    $$("[data-read]",content).forEach(b=>b.onclick=async()=>{try{await api(`/api/v1/citizens/me/notifications/${encodeURIComponent(b.dataset.read)}/read`,{method:"POST"});inbox();}catch(e){toast(e.message,true);}});
+  }
+  async function staffQueue(){
+    const rows=await api("/api/v1/centres/family-relationship-requests?status=PENDING");
+    content.innerHTML=`<div class="section-head"><div><h2>Pending family relationship requests</h2><p>Requests are visible only when both synthetic citizens belong to your centre, unless you are a demo administrator.</p></div><button class="button button-secondary" id="refresh-queue">Refresh</button></div>
+    ${rows.map(r=>requestCard(r,true)+`<article class="card"><div class="meta">Request ${escapeHtml(r.request_id)} · Consent: ${escapeHtml(r.related_party_status)}</div><label class="field">Decision reason<input id="reason-${escapeHtml(r.request_id)}" value="Synthetic records reviewed" maxlength="500"></label><div class="actions"><button class="button button-primary" data-decision="APPROVE" data-id="${escapeHtml(r.request_id)}" ${r.related_party_status!=="ACCEPTED"?"disabled":""}>Approve</button><button class="button button-danger" data-decision="REJECT" data-id="${escapeHtml(r.request_id)}">Reject</button><button class="button button-secondary" data-audit="${escapeHtml(r.request_id)}">View audit</button></div><div id="audit-${escapeHtml(r.request_id)}"></div></article>`).join("")||'<div class="empty">No pending requests in your review scope.</div>'}`;
+    $("#refresh-queue").onclick=staffQueue;
+    $$("[data-decision]",content).forEach(b=>b.onclick=async()=>{const reason=$("#reason-"+CSS.escape(b.dataset.id)).value;try{await api(`/api/v1/centres/family-relationship-requests/${encodeURIComponent(b.dataset.id)}/decision`,{method:"POST",body:JSON.stringify({decision:b.dataset.decision,reason})});toast("Decision recorded.");staffQueue();}catch(e){toast(e.message,true);}});
+    $$("[data-audit]",content).forEach(b=>b.onclick=async()=>{try{const events=await api(`/api/v1/centres/family-relationship-requests/${encodeURIComponent(b.dataset.audit)}/audit`);$("#audit-"+CSS.escape(b.dataset.audit)).innerHTML=`<div class="meta"><strong>Audit history</strong><br>${events.map(ev=>escapeHtml(ev.event_type)+" · "+escapeHtml(ev.actor_id)+" · "+date(ev.occurred_at)).join("<br>")}</div>`;}catch(e){toast(e.message,true);}});
+  }
+  function navigate(section){state.section=section;loadSection();}
+  function logout(callApi=true){
+    if(callApi&&state.mode==="citizen"&&state.citizenToken)api("/api/v1/citizen-accounts/logout",{method:"POST"}).catch(()=>{});
+    state.mode=null;state.citizenToken=null;state.staffKey=null;state.profile=null;
+    $("#app-view").classList.add("hidden");$("#auth-view").classList.remove("hidden");$("#logout").classList.add("hidden");$("#citizen-login").reset();$("#staff-login").reset();content.innerHTML="";
+  }
+  $$(".tab").forEach(b=>b.onclick=()=>{$$(".tab").forEach(t=>{t.classList.toggle("active",t===b);t.setAttribute("aria-selected",String(t===b));});$("#citizen-login").classList.toggle("hidden",b.dataset.authTab!=="citizen");$("#staff-login").classList.toggle("hidden",b.dataset.authTab!=="staff");});
+  $("#citizen-login").onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));try{const session=await api("/api/v1/citizen-accounts/login",{method:"POST",body:JSON.stringify(data)},null);state.citizenToken=session.access_token;const profile=await api("/api/v1/citizens/me",{}, "citizen");state.profile=profile;showApp("citizen");}catch(err){toast(err.message,true);}};
+  $("#activate-form").onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));try{const session=await api("/api/v1/citizen-accounts/activate",{method:"POST",body:JSON.stringify(data)},null);state.citizenToken=session.access_token;state.profile=await api("/api/v1/citizens/me",{},"citizen");showApp("citizen");toast("Account activated.");}catch(err){toast(err.message,true);}};
+  $("#staff-login").onsubmit=async e=>{e.preventDefault();const key=new FormData(e.currentTarget).get("api_key").trim();try{const previous=state.staffKey;state.staffKey=key;await api("/api/v1/centres/family-relationship-requests?status=PENDING",{},"staff");showApp("staff");}catch(err){state.staffKey=null;toast(err.message,true);}};
+  $$(".nav-tab").forEach(b=>b.onclick=()=>navigate(b.dataset.section));
+  $("#logout").onclick=()=>logout();
+})();
