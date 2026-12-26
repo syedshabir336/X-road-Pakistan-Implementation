@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102c3a">
+  <meta name="description" content="Synthetic Pakistan digital identity service demonstration portal">
+  <title>Pakistan Digital Services — Demo Portal</title>
+  <link rel="stylesheet" href="/portal/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Pakistan Digital Services home"><span class="brand-mark">P</span><span><strong>Pakistan Digital Services</strong><small>Identity service demonstration</small></span></a>
+    <div class="header-right"><span class="demo-pill">SYNTHETIC DEMO</span><button id="logout" class="button button-quiet hidden">Sign out</button></div>
+  </header>
+  <main class="shell">
+    <section class="notice"><strong>Independent proof of concept.</strong> Not NADRA or a government service. Use fictional demonstration data only. Never enter real CNICs, passwords, or personal information.</section>
+    <section id="auth-view" class="auth-layout">
+      <div class="welcome">
+        <p class="eyebrow">CITIZEN & CENTRE WORKSPACE</p>
+        <h1>Digital services,<br><em>in one place.</em></h1>
+        <p>Access your synthetic citizen profile, submit family relationship requests, and follow review progress. Centre supervisors can review consented requests and inspect their audit history.</p>
+        <div class="welcome-points"><span>● Two-party consent</span><span>● Centre-scoped review</span><span>● Auditable decisions</span></div>
+      </div>
+      <section class="panel auth-panel">
+        <div class="tabs" role="tablist" aria-label="Sign-in type">
+          <button class="tab active" data-auth-tab="citizen" role="tab" aria-selected="true">Citizen</button>
+          <button class="tab" data-auth-tab="staff" role="tab" aria-selected="false">Centre staff</button>
+        </div>
+        <form id="citizen-login" class="auth-form">
+          <h2>Welcome back</h2><p class="muted">Sign in with your synthetic citizen account.</p>
+          <label>Citizen ID<input name="citizen_id" placeholder="PK-SYN-XXXXXXXXXXXX" autocomplete="username" required></label>
+          <label>Password<input name="password" type="password" minlength="12" autocomplete="current-password" required></label>
+          <button class="button button-primary full">Sign in</button>
+          <p class="hint">Need an account? Activate with a one-time code issued by your demo centre supervisor.</p>
+          <details><summary>Activate a demo account</summary>
+            <form id="activate-form" class="nested-form">
+              <label>Citizen ID<input name="citizen_id" required></label>
+              <label>One-time activation code<input name="activation_code" required></label>
+              <label>Create password (12+ characters)<input name="password" type="password" minlength="12" required></label>
+              <button class="button button-secondary">Activate account</button>
+            </form>
+          </details>
+        </form>
+        <form id="staff-login" class="auth-form hidden">
+          <h2>Centre workspace</h2><p class="muted">Use a provisioned demo staff API key.</p>
+          <label>Staff bearer key<input name="api_key" type="password" autocomplete="off" required></label>
+          <p class="hint">Keys are kept only in this browser session and sent as bearer credentials to this service.</p>
+          <button class="button button-primary full">Open staff workspace</button>
+        </form>
+      </section>
+    </section>
+    <section id="app-view" class="hidden">
+      <div class="workspace-head"><div><p class="eyebrow" id="workspace-label">CITIZEN WORKSPACE</p><h1 id="workspace-title">Your services</h1><p id="workspace-subtitle" class="muted"></p></div><span class="status-chip">Demo environment</span></div>
+      <nav id="citizen-nav" class="nav-tabs" aria-label="Citizen sections">
+        <button class="nav-tab active" data-section="overview">Overview</button><button class="nav-tab" data-section="family">Family links</button><button class="nav-tab" data-section="requests">Requests</button><button class="nav-tab" data-section="inbox">Inbox <span id="unread-count"></span></button>
+      </nav>
+      <nav id="staff-nav" class="nav-tabs hidden" aria-label="Staff sections">
+        <button class="nav-tab active" data-section="queue">Family review queue</button>
+      </nav>
+      <div id="content" class="content-area"><div class="loading">Loading your workspace…</div></div>
+    </section>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <footer><span>Pakistan Digital Services · Synthetic demonstration only</span><a href="/docs" target="_blank" rel="noreferrer">API documentation ↗</a></footer>
+  </main>
+  <script src="/portal/app.js" defer></script>
+</body>
+</html>
