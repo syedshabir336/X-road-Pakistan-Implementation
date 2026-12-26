@@ -176,7 +176,7 @@ def create_registration(payload: CivilRegistrationCreate, user: dict = Depends(c
     db.add(registration)
     db.add(CivilRegistrationAudit(
         audit_id=str(uuid4()), registration_id=registration_id,
-        previous_status=None, new_status="SUBMITTED", actor="DEMO-SYSTEM",
+        previous_status=None, new_status="SUBMITTED", actor=user["subject"],
         note="Synthetic demonstration application received.",
     ))
     db.commit()
