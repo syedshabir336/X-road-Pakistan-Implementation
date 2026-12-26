@@ -24,7 +24,7 @@ export BALOCHISTAN_CIVIL_DATABASE_URL=sqlite:///./balochistan_civil_synthetic.db
 alembic upgrade head
 ```
 
-Docker Compose runs `alembic upgrade head` before Uvicorn starts. Migration `0002_civil_security` adds user accounts, role assignments, API keys, API-key role assignments and security audit events.
+Docker Compose runs `alembic upgrade head` before Uvicorn starts. Migration `0002_civil_security` adds user accounts, role assignments, API keys, API-key role assignments and security audit events. Migration `0003_login_throttle` adds persistent login-failure counters and lockout timestamps.
 
 ## Bootstrap the first administrator
 
@@ -60,7 +60,7 @@ Generate a signing secret with `python -c 'import secrets; print(secrets.token_u
 
 ## Human account API
 
-Login: `POST /auth/token` with `{"username":"quetta-registrar","password":"..." }`. The resulting bearer token is short-lived. Every request reloads the account's active status and current role assignments from the database, so deactivation and role changes take effect immediately even while an old token remains unexpired.
+Login: `POST /auth/token` with `{"username":"quetta-registrar","password":"..." }`. The resulting bearer token is short-lived. Failed logins are tracked in the shared database by normalized username (including unknown usernames), so throttling applies across application workers and containers. Defaults are five failures within five minutes followed by a five-minute lockout. Configure `BALOCHISTAN_CIVIL_LOGIN_MAX_FAILURES` (1–20), `BALOCHISTAN_CIVIL_LOGIN_WINDOW_SECONDS` (30–3600), and `BALOCHISTAN_CIVIL_LOGIN_LOCKOUT_SECONDS` (30–86400) to adjust this policy. A successful login clears the counter; lockouts return HTTP 429 with a `Retry-After` header. Every request reloads the account's active status and current role assignments from the database, so deactivation and role changes take effect immediately even while an old token remains unexpired.
 
 Authenticated user and roles: `GET /api/v1/admin/me`.
 
