@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 from .centre_security import require_centre_staff, require_role
 from .database import Base, engine, get_db
 from .enrolment_schemas import EnrolmentAuditOut, EnrolmentCreate, EnrolmentDecision, EnrolmentOut
-from .models import Citizen, EnrolmentApplication, EnrolmentAuditEvent
+from .citizen_schemas import ActivationCodeOut, CitizenActivate, CitizenLogin, CitizenSessionOut, CitizenSelfOut
+from .citizen_security import hash_password, verify_password, token_hash, new_token, require_citizen
+from .models import Citizen, EnrolmentApplication, EnrolmentAuditEvent, CitizenActivation, CitizenAccount
 from .schemas import CitizenOut, IdentityVerifyRequest, IdentityVerifyResponse
 from .seed import seed_database
 from .xroad_openapi import XROAD_OPENAPI
@@ -214,6 +216,82 @@ def enrolment_audit(
         .order_by(EnrolmentAuditEvent.event_id)
     ).all())
 
+
+
+@app.post("/api/v1/centres/enrolments/{application_id}/activation-code", response_model=ActivationCodeOut, tags=["citizen-accounts"])
+def issue_citizen_activation_code(application_id: str, staff: dict = Depends(require_centre_staff), db: Session = Depends(get_db)):
+    require_role(staff, "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    application = db.get(EnrolmentApplication, application_id)
+    if not application or (application.centre_id != staff["centre_id"] and "NADRA_ADMIN" not in staff["roles"]):
+        raise HTTPException(status_code=404, detail="Enrolment application not found")
+    if application.status != "APPROVED" or not application.citizen_id:
+        raise HTTPException(status_code=409, detail="Only approved identities can receive activation codes")
+    if db.get(CitizenAccount, application.citizen_id):
+        raise HTTPException(status_code=409, detail="Citizen account is already activated")
+    now = datetime.now(timezone.utc)
+    for previous in db.scalars(select(CitizenActivation).where(CitizenActivation.citizen_id == application.citizen_id, CitizenActivation.consumed_at.is_(None))).all():
+        previous.consumed_at = now
+    code = new_token()
+    from datetime import timedelta
+    db.add(CitizenActivation(activation_id=str(uuid.uuid4()), citizen_id=application.citizen_id, token_hash=token_hash(code), expires_at=now + timedelta(minutes=30), issued_by=staff["staff_id"]))
+    db.add(EnrolmentAuditEvent(application_id=application.application_id, event_type="ACTIVATION_CODE_ISSUED", actor_id=staff["staff_id"], details="One-time activation code issued; raw code not stored"))
+    db.commit()
+    return ActivationCodeOut(citizen_id=application.citizen_id, activation_code=code, expires_in_seconds=1800)
+
+
+@app.post("/api/v1/citizen-accounts/activate", response_model=CitizenSessionOut, tags=["citizen-accounts"])
+def activate_citizen_account(payload: CitizenActivate, db: Session = Depends(get_db)):
+    citizen = db.get(Citizen, payload.citizen_id)
+    if not citizen or citizen.identity_status != "ACTIVE":
+        raise HTTPException(status_code=400, detail="Activation could not be completed")
+    if db.get(CitizenAccount, payload.citizen_id):
+        raise HTTPException(status_code=409, detail="Citizen account is already activated")
+    activation = db.scalar(select(CitizenActivation).where(CitizenActivation.citizen_id == payload.citizen_id, CitizenActivation.token_hash == token_hash(payload.activation_code), CitizenActivation.consumed_at.is_(None)).with_for_update())
+    now = datetime.now(timezone.utc)
+    if not activation or activation.expires_at.replace(tzinfo=timezone.utc) <= now:
+        raise HTTPException(status_code=400, detail="Activation could not be completed")
+    from datetime import timedelta
+    activation.consumed_at = now
+    session_token = new_token()
+    db.add(CitizenAccount(citizen_id=payload.citizen_id, password_hash=hash_password(payload.password), session_token_hash=token_hash(session_token), session_expires_at=now + timedelta(minutes=30), last_login_at=now))
+    db.commit()
+    return CitizenSessionOut(access_token=session_token, token_type="bearer", expires_in_seconds=1800)
+
+
+@app.post("/api/v1/citizen-accounts/login", response_model=CitizenSessionOut, tags=["citizen-accounts"])
+def citizen_login(payload: CitizenLogin, db: Session = Depends(get_db)):
+    account = db.get(CitizenAccount, payload.citizen_id)
+    if not account or not verify_password(payload.password, account.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid citizen credentials")
+    citizen = db.get(Citizen, payload.citizen_id)
+    if not citizen or citizen.identity_status != "ACTIVE":
+        raise HTTPException(status_code=403, detail="Citizen account is not active")
+    from datetime import timedelta
+    now = datetime.now(timezone.utc)
+    session_token = new_token()
+    account.session_token_hash = token_hash(session_token)
+    account.session_expires_at = now + timedelta(minutes=30)
+    account.last_login_at = now
+    db.commit()
+    return CitizenSessionOut(access_token=session_token, token_type="bearer", expires_in_seconds=1800)
+
+
+@app.get("/api/v1/citizens/me", response_model=CitizenSelfOut, tags=["citizen-accounts"])
+def citizen_self_profile(citizen_id: str = Depends(require_citizen), db: Session = Depends(get_db)):
+    citizen = db.get(Citizen, citizen_id)
+    if not citizen:
+        raise HTTPException(status_code=404, detail="Citizen profile not found")
+    return citizen
+
+
+@app.post("/api/v1/citizen-accounts/logout", tags=["citizen-accounts"])
+def citizen_logout(citizen_id: str = Depends(require_citizen), db: Session = Depends(get_db)):
+    account = db.get(CitizenAccount, citizen_id)
+    if account:
+        account.session_token_hash = None
+        account.session_expires_at = None
+        db.commit()
+    return {"status": "logged_out"}
 
 @app.get("/api/v1/families/{family_id}", response_model=list[CitizenOut], tags=["families"])
 def get_family(family_id: str, db: Session = Depends(get_db)):
