@@ -166,6 +166,8 @@ def _run_screen(db: Session, staff_id: str) -> dict:
     for (centre_id, submitter), group in submission_groups.items():
         ordered = sorted(group, key=lambda app: app.created_at)
         left = 0
+        best_window: list[EnrolmentApplication] = []
+        best_profile_count = 0
         for right, current in enumerate(ordered):
             while left <= right and (current.created_at - ordered[left].created_at).total_seconds() > 1800:
                 left += 1
@@ -174,24 +176,29 @@ def _run_screen(db: Session, staff_id: str) -> dict:
                 (_normal(app.full_name), _normal(app.date_of_birth), _normal(app.gender))
                 for app in window
             })
-            if len(window) < 5 or profile_count < 4:
-                continue
-            anchors = set()
-            for app in window:
-                if app.citizen_id in by_id:
-                    anchors.add(app.citizen_id)
-                matched_citizen = citizen_by_identifier.get(_normal(app.cnic))
-                if matched_citizen:
-                    anchors.add(matched_citizen)
-            for citizen_id in anchors:
-                emit(citizen_id, "COORDINATED_ENROLMENT_BURST", "MEDIUM", 50,
-                     "Several distinct synthetic enrolment profiles were submitted by one account at one centre within a short window.",
-                     {"application_count_in_30_minutes": len(window),
-                      "distinct_profile_count": profile_count,
-                      "centre_id": centre_id, "submitting_staff_id": submitter,
-                      "application_ids": [app.application_id for app in window[:25]],
-                      "window_minutes": 30,
-                      "interpretation": "Batch processing may be legitimate; verify staffing and source records."})
+            if len(window) >= 5 and profile_count >= 4 and (
+                len(window), profile_count
+            ) > (len(best_window), best_profile_count):
+                best_window = window
+                best_profile_count = profile_count
+        if not best_window:
+            continue
+        anchors = set()
+        for app in best_window:
+            if app.citizen_id in by_id:
+                anchors.add(app.citizen_id)
+            matched_citizen = citizen_by_identifier.get(_normal(app.cnic))
+            if matched_citizen:
+                anchors.add(matched_citizen)
+        for citizen_id in anchors:
+            emit(citizen_id, "COORDINATED_ENROLMENT_BURST", "MEDIUM", 50,
+                 "Several distinct synthetic enrolment profiles were submitted by one account at one centre within a short window.",
+                 {"application_count_in_30_minutes": len(best_window),
+                  "distinct_profile_count": best_profile_count,
+                  "centre_id": centre_id, "submitting_staff_id": submitter,
+                  "application_ids": [app.application_id for app in best_window[:25]],
+                  "window_minutes": 30,
+                  "interpretation": "Batch processing may be legitimate; verify staffing and source records."})
 
     # Family link structural checks.
     pair_groups: dict[tuple[str, str], list[FamilyRelationship]] = defaultdict(list)
