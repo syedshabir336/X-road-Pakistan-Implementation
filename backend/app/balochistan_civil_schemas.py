@@ -97,3 +97,63 @@ class LocalGovernmentOfficeOut(BaseModel):
     parent_office_code: str | None
     is_demo: bool
     data_classification: str
+
+
+CivilRole = Literal[
+    "PROVINCIAL_ADMIN", "DISTRICT_ADMIN", "LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR",
+    "REGISTRATION_OFFICER", "SYSTEM_ADMINISTRATOR", "SECURITY_OFFICER",
+    "SERVICE_ADMINISTRATOR", "OBSERVER",
+]
+
+
+class CivilUserCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=120)
+    subject: str = Field(min_length=3, max_length=160)
+    password: str = Field(min_length=12, max_length=256)
+    roles: list[CivilRole] = Field(min_length=1)
+    district_code: str | None = Field(default=None, max_length=24)
+    office_code: str | None = Field(default=None, max_length=40)
+
+
+class CivilUserStatusUpdate(BaseModel):
+    is_active: bool
+
+
+class CivilUserRolesUpdate(BaseModel):
+    roles: list[CivilRole] = Field(min_length=1)
+
+
+class CivilUserOut(BaseModel):
+    user_id: str
+    username: str
+    subject: str
+    roles: list[str]
+    is_active: bool
+    district_code: str | None
+    office_code: str | None
+
+
+class CivilApiKeyCreate(BaseModel):
+    name: str = Field(min_length=3, max_length=120)
+    roles: list[Literal[
+        "REGISTRATION_OFFICER", "SYSTEM_ADMINISTRATOR", "SECURITY_OFFICER",
+        "SERVICE_ADMINISTRATOR", "OBSERVER",
+    ]] = Field(min_length=1)
+
+
+class CivilApiKeyCreated(BaseModel):
+    api_key_id: str
+    name: str
+    key: str
+    roles: list[str]
+
+
+class CivilApiKeyOut(BaseModel):
+    api_key_id: str
+    name: str
+    key_prefix: str
+    roles: list[str]
+    is_active: bool
+    created_at: datetime
+    revoked_at: datetime | None
+    last_used_at: datetime | None
