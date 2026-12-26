@@ -1,6 +1,5 @@
 import os
 import json
-import hmac
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -10,11 +9,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
+from .balochistan_civil_auth import issue_access_token, verify_access_token, verify_password
 from .balochistan_civil_models import (
     CivilRegistration, CivilRegistrationAudit, LocalGovernmentOffice,
 )
 from .balochistan_civil_schemas import (
-    CivilRegistrationAuditOut, CivilRegistrationCreate, CivilRegistrationOut,
+    CivilAuthLogin, CivilAuthTokenOut, CivilRegistrationAuditOut, CivilRegistrationCreate, CivilRegistrationOut,
     CivilWorkflowAction, LocalGovernmentOfficeOut,
 )
 from .balochistan_civil_xroad_openapi import BALOCHISTAN_CIVIL_XROAD_OPENAPI
@@ -29,23 +29,22 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 VALID_ROLES = {"PROVINCIAL_ADMIN", "DISTRICT_ADMIN", "LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR"}
 
-def current_user(authorization: str | None = Header(default=None)):
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Bearer authentication required.")
-    supplied = authorization.removeprefix("Bearer ").strip()
+def load_users() -> dict:
     try:
         users = json.loads(os.getenv("BALOCHISTAN_CIVIL_DEMO_USERS", "{}"))
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=503, detail="Authentication configuration is invalid.") from exc
     if not isinstance(users, dict) or not users:
-        raise HTTPException(status_code=503, detail="No demo users configured; protected API is disabled.")
-    claims = None
-    for token, value in users.items():
-        if isinstance(token, str) and hmac.compare_digest(supplied, token):
-            claims = value
-            break
-    if not isinstance(claims, dict) or claims.get("role") not in VALID_ROLES or not claims.get("subject"):
-        raise HTTPException(status_code=401, detail="Invalid bearer token.")
+        raise HTTPException(status_code=503, detail="No users configured; authentication is disabled.")
+    return users
+
+
+def current_user(authorization: str | None = Header(default=None)):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Bearer authentication required.")
+    claims = verify_access_token(authorization.removeprefix("Bearer ").strip())
+    if not claims or claims.get("role") not in VALID_ROLES:
+        raise HTTPException(status_code=401, detail="Invalid or expired bearer token.")
     return claims
 
 def require_record_scope(record, user):
@@ -90,12 +89,12 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Balochistan Local Government — Civil Registration (Synthetic)",
-    version="0.1.0",
+    version="0.2.0",
     description=(
         "Birth, death and marriage registration workflow demonstrator. "
         "Synthetic data only; not an official government service. No real certificates "
         "are issued. Registration, record, history and workflow routes require the "
-        "configured demo bearer authentication and jurisdiction-scoped roles. "
+        "short-lived signed bearer tokens issued by the login endpoint and jurisdiction-scoped roles. "
         "Do not expose this service publicly or use real personal data."
     ),
     lifespan=lifespan,
@@ -105,6 +104,22 @@ app = FastAPI(
 @app.get("/xroad/openapi.json", include_in_schema=False)
 def xroad_openapi_description():
     return JSONResponse(content=BALOCHISTAN_CIVIL_XROAD_OPENAPI)
+
+
+@app.post("/auth/token", response_model=CivilAuthTokenOut, tags=["authentication"])
+def login(payload: CivilAuthLogin):
+    user = load_users().get(payload.username)
+    if (not isinstance(user, dict) or user.get("role") not in VALID_ROLES
+        or not isinstance(user.get("subject"), str) or not verify_password(payload.password, user)):
+        raise HTTPException(status_code=401, detail="Invalid username or password.")
+    try:
+        ttl = int(os.getenv("BALOCHISTAN_CIVIL_ACCESS_TOKEN_TTL_SECONDS", "900"))
+        if not 60 <= ttl <= 3600:
+            raise ValueError
+        token = issue_access_token(user, ttl_seconds=ttl)
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Authentication signing configuration is invalid.") from exc
+    return CivilAuthTokenOut(access_token=token, expires_in=ttl)
 
 
 @app.get("/health", tags=["operations"])
