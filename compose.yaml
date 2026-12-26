@@ -139,7 +139,7 @@ services:
   # Balochistan local-government civil registration demo (birth/death/marriage).
   # Synthetic records only; not authorised for real citizen data or legal certificates.
   balochistan-civil-api:
-    build: ./backend
+    build: ./apps/provincial/balochistan/civil-registration
     container_name: pakgov-balochistan-civil
     command: ["sh", "-c", "alembic upgrade head && uvicorn app.balochistan_civil_main:app --host 0.0.0.0 --port 8000"]
     environment:
@@ -162,9 +162,9 @@ services:
 
   # Independent synthetic national business registry; isolated persistent database.
   business-registry-api:
-    build: ./backend
+    build: ./apps/federal/business-registry
     container_name: pakgov-business-registry
-    command: ["sh", "-c", "alembic -c business_registry_alembic.ini upgrade head && uvicorn app.business_registry_main:app --host 0.0.0.0 --port 8000"]
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.business_registry_main:app --host 0.0.0.0 --port 8000"]
     environment:
       BUSINESS_REGISTRY_DATABASE_URL: sqlite:////data/business_registry_synthetic.db
       BUSINESS_REGISTRY_ADMIN_KEY: ${BUSINESS_REGISTRY_ADMIN_KEY:-}
