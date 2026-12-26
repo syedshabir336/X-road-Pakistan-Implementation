@@ -254,3 +254,45 @@ def test_individual_provisioner_without_admin_role_is_denied(client,monkeypatch)
     response=client.get("/api/v1/business-registry/registrars/credentials",
         headers={"X-Registry-Provisioning-Key":"read-only-secret"})
     assert response.status_code==403
+
+def test_registrar_credential_rotation_replaces_old_key_atomically(client,monkeypatch):
+    monkeypatch.setenv("BUSINESS_REGISTRY_PROVISIONING_KEY","rotation-provisioner-secret")
+    monkeypatch.setenv("BUSINESS_REGISTRY_CREDENTIAL_PEPPER","rotation-test-pepper")
+    provisioning={"X-Registry-Provisioning-Key":"rotation-provisioner-secret"}
+    issued=client.post("/api/v1/business-registry/registrars/credentials",headers=provisioning,
+        json={"registrar_id":"SECP-ROTATE-01","authority":"FEDERAL_SECP","roles":["REGISTRAR"]})
+    assert issued.status_code==201
+    original=issued.json()
+    business=client.post("/api/v1/business-registry/businesses",json=payload()).json()
+    path=f"/api/v1/business-registry/businesses/{business['business_id']}"
+    old_headers={"X-Registry-Admin-Key":original["api_key"]}
+    assert client.get(path,headers=old_headers).status_code==200
+    rotated=client.post(f"/api/v1/business-registry/registrars/credentials/{original['credential_id']}/rotate",
+        headers=provisioning)
+    assert rotated.status_code==201
+    replacement=rotated.json()
+    assert replacement["credential_id"]!=original["credential_id"]
+    assert replacement["registrar_id"]==original["registrar_id"]
+    assert replacement["authority"]==original["authority"]
+    assert replacement["roles"]==original["roles"]
+    assert replacement["api_key"]!=original["api_key"]
+    assert client.get(path,headers=old_headers).status_code==401
+    assert client.get(path,headers={"X-Registry-Admin-Key":replacement["api_key"]}).status_code==200
+    listing=client.get("/api/v1/business-registry/registrars/credentials",headers=provisioning).json()
+    old_record=next(row for row in listing if row["credential_id"]==original["credential_id"])
+    new_record=next(row for row in listing if row["credential_id"]==replacement["credential_id"])
+    assert old_record["revoked_at"] is not None
+    assert old_record["revoked_by"]=="legacy-shared-provisioner"
+    assert new_record["created_by"]=="legacy-shared-provisioner"
+
+
+def test_revoked_registrar_credential_cannot_be_rotated(client,monkeypatch):
+    monkeypatch.setenv("BUSINESS_REGISTRY_PROVISIONING_KEY","rotation-provisioner-secret")
+    monkeypatch.setenv("BUSINESS_REGISTRY_CREDENTIAL_PEPPER","rotation-test-pepper")
+    headers={"X-Registry-Provisioning-Key":"rotation-provisioner-secret"}
+    issued=client.post("/api/v1/business-registry/registrars/credentials",headers=headers,
+        json={"registrar_id":"SECP-ROTATE-02","authority":"FEDERAL_SECP","roles":["REGISTRAR"]}).json()
+    revoked=client.post(f"/api/v1/business-registry/registrars/credentials/{issued['credential_id']}/revoke",headers=headers)
+    assert revoked.status_code==200
+    rotated=client.post(f"/api/v1/business-registry/registrars/credentials/{issued['credential_id']}/rotate",headers=headers)
+    assert rotated.status_code==409
