@@ -8,6 +8,7 @@ from .database import Base, engine, get_db
 from .models import Citizen
 from .schemas import CitizenOut, IdentityVerifyRequest, IdentityVerifyResponse
 from .seed import seed_database
+from .xroad_client import XRoadNotConfigured, XRoadUpstreamError, verify_identity_via_xroad
 
 
 @asynccontextmanager
@@ -76,6 +77,20 @@ def verify_identity(payload: IdentityVerifyRequest, db: Session = Depends(get_db
         message="Matched synthetic demonstration record.",
     )
 
+
+@app.post(
+    "/api/v1/federal/identity/verify",
+    response_model=IdentityVerifyResponse,
+    tags=["federal-consumer"],
+)
+def verify_identity_through_xroad(payload: IdentityVerifyRequest):
+    """Consumer-side demo route; sends the request through the configured X-Road Security Server."""
+    try:
+        return verify_identity_via_xroad(payload)
+    except XRoadNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except XRoadUpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 @app.get("/api/v1/families/{family_id}", response_model=list[CitizenOut], tags=["families"])
 def get_family(family_id: str, db: Session = Depends(get_db)):
