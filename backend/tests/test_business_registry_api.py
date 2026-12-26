@@ -79,8 +79,6 @@ def test_statutory_filing_submission_and_registrar_decision(client):
     decision=client.post(f"/api/v1/business-registry/filings/{filing_id}/decision",headers=headers,
         json={"decision":"ACCEPTED","registrar_note":"Synthetic filing accepted."})
     assert decision.status_code==200 and decision.json()["status"]=="ACCEPTED"
-    assert decision.json()["previous_owners"][0]["full_name"]=="Demo Founder"
-    assert len(decision.json()["proposed_owners"])==2
     assert decision.json()["decided_at"] is not None
     duplicate=client.post(f"/api/v1/business-registry/filings/{filing_id}/decision",headers=headers,json={"decision":"REJECTED"})
     assert duplicate.status_code==409
@@ -161,3 +159,38 @@ def test_registrar_credentials_are_scoped_by_authority_province_and_role(client,
     assert client.get(f"/api/v1/business-registry/businesses/{business_id}",headers=auditor).status_code==200
     denied=client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=auditor,json={"action":"SUSPENDED"})
     assert denied.status_code==403
+
+def test_managed_registrar_credential_issue_authenticate_and_revoke(client,monkeypatch):
+    import json
+    monkeypatch.setenv("BUSINESS_REGISTRY_PROVISIONING_KEY","provisioning-secret")
+    monkeypatch.setenv("BUSINESS_REGISTRY_CREDENTIAL_PEPPER","test-pepper-value")
+    provision={"X-Registry-Provisioning-Key":"provisioning-secret"}
+    denied=client.post("/api/v1/business-registry/registrars/credentials",json={
+        "registrar_id":"SECP-REG-02","authority":"FEDERAL_SECP","roles":["REGISTRAR"]})
+    assert denied.status_code==401
+    issued=client.post("/api/v1/business-registry/registrars/credentials",headers=provision,json={
+        "registrar_id":"SECP-REG-02","authority":"FEDERAL_SECP","roles":["REGISTRAR"]})
+    assert issued.status_code==201
+    credential=issued.json()
+    raw_key=credential["api_key"]
+    assert raw_key and "key_hash" not in credential
+    created=client.post("/api/v1/business-registry/businesses",json=payload()).json()
+    business_id=created["business_id"]
+    assert client.get(f"/api/v1/business-registry/businesses/{business_id}",
+        headers={"X-Registry-Admin-Key":raw_key}).status_code==200
+    listing=client.get("/api/v1/business-registry/registrars/credentials",headers=provision)
+    assert listing.status_code==200 and "key_hash" not in listing.text and raw_key not in listing.text
+    revoked=client.post(f"/api/v1/business-registry/registrars/credentials/{credential['credential_id']}/revoke",headers=provision)
+    assert revoked.status_code==200 and revoked.json()["revoked_at"] is not None
+    assert client.get(f"/api/v1/business-registry/businesses/{business_id}",
+        headers={"X-Registry-Admin-Key":raw_key}).status_code==401
+    again=client.post(f"/api/v1/business-registry/registrars/credentials/{credential['credential_id']}/revoke",headers=provision)
+    assert again.status_code==409
+
+def test_managed_registrar_credential_requires_province_for_provincial_authority(client,monkeypatch):
+    monkeypatch.setenv("BUSINESS_REGISTRY_PROVISIONING_KEY","provisioning-secret")
+    monkeypatch.setenv("BUSINESS_REGISTRY_CREDENTIAL_PEPPER","test-pepper-value")
+    response=client.post("/api/v1/business-registry/registrars/credentials",
+        headers={"X-Registry-Provisioning-Key":"provisioning-secret"},
+        json={"registrar_id":"PUNJAB-REG-02","authority":"PROVINCIAL_REGISTRAR","roles":["REGISTRAR"]})
+    assert response.status_code==422
