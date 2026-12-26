@@ -74,6 +74,15 @@ Authenticated citizens receive privacy-minimal in-app notifications when they su
 
 The inbox is authenticated and strictly scoped to the current citizen. These are in-app records only; no SMS, email, push provider, or external delivery service is contacted. The notification table is registered with the identity provider's existing SQLAlchemy metadata and is created by its startup schema initialization.
 
+
+## Family relationship registration and review
+
+An authenticated citizen can submit a synthetic relationship request to another activated or not-yet-activated synthetic citizen using `POST /api/v1/citizens/me/family-relationship-requests`. The other citizen receives an in-app consent notice and must accept through `POST /api/v1/citizens/me/family-relationship-requests/{request_id}/consent` before a supervisor can approve it. Declining closes the request. This two-party consent step prevents one account from unilaterally asserting a relationship.
+
+Supervisors can review requests using `GET /api/v1/centres/family-relationship-requests` and decide using `POST /api/v1/centres/family-relationship-requests/{request_id}/decision`. Non-admin supervisors can see or decide a request only when both synthetic citizens have approved enrolments at that same centre. Administrators can review across centres. Every submission, consent response, and staff decision is recorded in a separate audit history.
+
+Citizens can view their own approved relationship links at `GET /api/v1/citizens/me/family-relationships` and their submitted requests at `GET /api/v1/citizens/me/family-relationship-requests`. This feature creates a reviewed relationship graph only; it does not merge `family_id` values, alter a citizen's identity profile, or establish a legally recognized kinship status. All records are fictional demonstration data.
+
 ## API
 
 - `POST /api/v1/centres/enrolments` — submit centre enrolment.
@@ -86,6 +95,8 @@ The inbox is authenticated and strictly scoped to the current citizen. These are
 - `GET /api/v1/citizens/me` and `POST /api/v1/citizen-accounts/logout` — authenticated self-service profile/logout.
 - `POST /api/v1/citizens/me/profile-change-requests` — submit a reviewed profile change.
 - `POST /api/v1/citizens/me/card-requests` and `GET /api/v1/citizens/me/service-requests` — request and track synthetic card services.
+- `POST /api/v1/citizens/me/family-relationship-requests`, `POST /api/v1/citizens/me/family-relationship-requests/{request_id}/consent`, and `GET /api/v1/citizens/me/family-relationships` — request, consent to, and view reviewed synthetic family links.
+- `GET /api/v1/centres/family-relationship-requests` and `POST /api/v1/centres/family-relationship-requests/{request_id}/decision` — supervisor review and decision.
 - `GET /api/v1/centres/service-requests`, `POST /api/v1/centres/service-requests/{request_id}/decision`, and `POST /api/v1/centres/service-requests/{request_id}/issue-card` — supervisor queue, review, and synthetic card issuance.
 - `POST /api/v1/identity/verify` — existing synthetic identity verification contract published through X-Road.
 
