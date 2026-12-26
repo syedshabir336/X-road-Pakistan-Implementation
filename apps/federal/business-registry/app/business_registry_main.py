@@ -4,8 +4,8 @@ from datetime import datetime,timezone
 from contextlib import asynccontextmanager
 from uuid import uuid4
 from fastapi import Depends,FastAPI,Header,HTTPException,Query,status
-from sqlalchemy import create_engine,select,update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import create_engine,select,text,update
+from sqlalchemy.exc import IntegrityError,SQLAlchemyError
 from sqlalchemy.orm import Session,sessionmaker
 from .business_registry_models import Business,BusinessOwner,BusinessRegistryBase,BusinessRegistryEvent,BusinessStatutoryFiling,BusinessOwnershipChange,BusinessRegistryRegistrarCredential,BusinessRegistryCredentialAuditEvent
 from .business_registry_schemas import BusinessCreate,BusinessOut,BusinessWorkflowAction,PublicBusinessOut,StatutoryFilingCreate,StatutoryFilingDecision,StatutoryFilingOut,OwnershipChangeCreate,OwnershipChangeDecision,OwnershipChangeOut,RegistrarCredentialCreate,RegistrarCredentialIssued,RegistrarCredentialOut
@@ -91,7 +91,8 @@ def authorize_registrar(actor:dict,business:Business,write:bool=True):
 def normalize_name(value:str)->str: return re.sub(r"\s+"," ",value).strip().casefold()
 @asynccontextmanager
 async def lifespan(_:FastAPI):
-    BusinessRegistryBase.metadata.create_all(bind=engine)
+    # Schema ownership belongs to Alembic. The container entrypoint runs
+    # `alembic upgrade head` before Uvicorn; never create tables implicitly.
     yield
 app=FastAPI(title="Pakistan National Business Registry (Synthetic)",version="0.1.0",description="Federal and provincial business registry demonstrator. Not an official government or SECP service; no legally valid registration is issued.",lifespan=lifespan)
 
@@ -227,7 +228,12 @@ def list_registrar_credential_audit(provisioner:str=Depends(require_provisioning
         "related_credential_id":e.related_credential_id} for e in events]
 
 @app.get("/health/ready")
-def readiness(): return {"status":"ready","service":"national-business-registry","data_classification":"SYNTHETIC"}
+def readiness(db:Session=Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        raise HTTPException(status_code=503,detail="Business registry database is unavailable.")
+    return {"status":"ready","service":"national-business-registry","data_classification":"SYNTHETIC"}
 @app.get("/api/v1/business-registry/entity-types")
 def entity_types(): return [{"entity_type":k,"registering_authority":v} for k,v in ENTITY_AUTHORITIES.items()]
 @app.post("/api/v1/business-registry/businesses",response_model=BusinessOut,status_code=status.HTTP_201_CREATED)
