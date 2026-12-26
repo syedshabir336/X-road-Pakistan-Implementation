@@ -43,7 +43,7 @@ The compose topology is a **local X-Road test environment**, not a configured na
 
 - Docker Engine and Docker Compose plugin
 - 4+ vCPU, 16 GB RAM recommended for the complete X-Road test topology
-- Ports available: 4000, 1000, 2000, 3000, 8888, 8000, 8100, 8200, 8300, 8400, 5432
+- Ports available: 4000, 1000, 2000, 3000, 8888, 8000, 8100, 8200, 8300, 8400, 8500, 5432
 
 ## Start
 
@@ -118,7 +118,7 @@ The local X-Road environment is based on NIIS's published Docker Compose test-en
 | GET | `/xroad/openapi.json` | Minimal OpenAPI 3 description to import on SS1 |
 | GET | `/api/v1/families/{family_id}` | Retrieve synthetic family group |
 
-The independent Sindh provider is available at `http://localhost:8200/docs`; Punjab at `http://localhost:8300/docs`; and KP at `http://localhost:8400/docs`. Their list and lookup routes are respectively `/api/v1/sindh/districts`, `/api/v1/punjab/districts`, and `/api/v1/kp/districts`, each with a `/{district_code}` lookup route. Each provider has its own persistent SQLite volume and fictional directory entries.
+The independent Sindh provider is available at `http://localhost:8200/docs`; Punjab at `http://localhost:8300/docs`; KP at `http://localhost:8400/docs`; and Balochistan at `http://localhost:8500/docs`. Their list and lookup routes are respectively `/api/v1/sindh/districts`, `/api/v1/punjab/districts`, `/api/v1/kp/districts`, and `/api/v1/balochistan/districts`, each with a `/{district_code}` lookup route. Each provider has its own persistent SQLite volume and fictional directory entries.
 
 Search supports `name`, `district`, `province`, and `limit`. Do not add real CNICs or personal information to this demo.
 
@@ -128,7 +128,7 @@ See [`docs/xroad-bootstrap.md`](docs/xroad-bootstrap.md) for the member identifi
 
 - [UK General Data Protection Regulation (UK GDPR)](docs/legal/uk-gdpr.md) — project legal-reference note and official consolidated legislation link.
 
-The UK GDPR is included as a comparative reference; its applicability to this Pakistan-focused proof of concept must be assessed separately. The repository links to the official legislation rather than reproducing an incomplete statutory copy.
+The UK GDPR is included as a comparative reference; its applicability to this Pakistan-focused proof of concept must be assessed separately. The repository includes a text conversion of the supplied legislation PDF; verify against the official consolidated legislation before relying on it.
 
 ## Data and security boundaries
 
@@ -153,7 +153,7 @@ python -m pytest
 1. Synthetic NADRA-style identity service and reproducible seed dataset.
 2. Complete X-Road local trust-domain bootstrap and publish the identity service.
 3. Add further synthetic federal service providers using independent subsystems.
-4. Add the Balochistan provider using a separate database and service description.
+4. Add the Balochistan provider using a separate database and service description. (Implemented as a synthetic local provider.)
 5. Citizen portal, consent/authority workflows, and auditable service discovery.
 
 ## License
