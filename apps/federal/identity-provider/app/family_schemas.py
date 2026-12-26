@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 RELATIONSHIP_TYPES = {"PARENT", "CHILD", "SPOUSE", "SIBLING", "GUARDIAN", "DEPENDENT", "OTHER"}
 
@@ -51,3 +51,12 @@ class FamilyMemberHistoryCreate(BaseModel):
     event_type: str = Field(pattern="^(DECEASED_RECORDED|HISTORICAL_NOTE|STATUS_CLARIFICATION)$")
     effective_date: str = Field(pattern="^\\d{4}-\\d{2}-\\d{2}$")
     note: str = Field(min_length=3, max_length=500)
+
+    @field_validator("effective_date")
+    @classmethod
+    def validate_effective_date(cls, value: str) -> str:
+        try:
+            date.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("effective_date must be a real calendar date in YYYY-MM-DD format") from exc
+        return value
