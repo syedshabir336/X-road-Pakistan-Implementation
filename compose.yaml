@@ -300,6 +300,7 @@ volumes:
   kp-data:
   balochistan-data:
   balochistan-civil-data:
+  business-registry-data:
   punjab-data:
   sindh-data:
   postgres-data:
