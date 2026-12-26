@@ -48,7 +48,7 @@ def test_birth_registration_and_workflow():
 
         assert result.json()["certificate_number"].startswith("BA-DEMO-BRC-")
         history = client.get(
-            f"/api/v1/balochistan/civil-registrations/{record['registration_id']}/history"
+            f"/api/v1/balochistan/civil-registrations/{record['registration_id']}/history", headers=AUTH
         )
         assert history.status_code == 200
         assert len(history.json()) == 4
