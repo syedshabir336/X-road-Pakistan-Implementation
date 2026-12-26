@@ -130,6 +130,31 @@ After starting the stack:
 8. From a registered consumer Security Server, call `/r1/TEST/GOV/PK-DEMO-BALOCHISTAN/CIVIL-REGISTRY/BalochistanCivilRegistry/api/v1/balochistan/local-government-offices` and set `X-Road-Client` to the consumer's registered member/subsystem identifier. The service proxy maps the request to the internal API URL. For protected civil-registration operations, pass the configured synthetic `Authorization: Bearer <token>` header and verify that the API returns the expected authentication and jurisdiction result. The service descriptor exposes the bearer scheme for protected operations and does not claim that X-Road transport identity is a human user identity.
 9. Confirm the request in both consumer and provider message logs, including X-Road request identifiers and the exact endpoint. A successful HTTP response alone is not proof that Central Server registration, access-right approval, or certificate trust is complete.
 
+### Live positive/negative consumer ACL acceptance test
+
+The repository includes `scripts/smoke-test-balochistan-xroad-acl.sh`. It calls the same read-only office-directory endpoint through two different consumer Security Servers and requires:
+- the approved SS2 consumer to receive a 2xx response;
+- a registered but unapproved SS3 consumer to receive HTTP 403.
+
+Before running it, complete the real Central Server/SS2/SS3/SS5 registrations and certificate setup. Register a separate test member/subsystem on SS3 (for example, `TEST/GOV/PK-DEMO-UNAPPROVED/TEST-CLIENT`) and ensure it is otherwise healthy and able to use the X-Road client proxy. Do not grant this subsystem access to the Balochistan service on SS5. On SS5, grant only the federal subsystem access to the directory endpoint. Set the application allowlist to the approved consumer only:
+
+```dotenv
+BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT=true
+BALOCHISTAN_CIVIL_XROAD_ALLOWED_CLIENTS=TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL
+```
+
+Run the script from the repository root on the Docker host:
+
+```bash
+export XROAD_APPROVED_OFFICE_URL='http://localhost:2080/r1/TEST/GOV/PK-DEMO-BALOCHISTAN/CIVIL-REGISTRY/BalochistanCivilRegistry/api/v1/balochistan/local-government-offices'
+export XROAD_APPROVED_CLIENT_ID='TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL'
+export XROAD_DENIED_OFFICE_URL='http://localhost:3080/r1/TEST/GOV/PK-DEMO-BALOCHISTAN/CIVIL-REGISTRY/BalochistanCivilRegistry/api/v1/balochistan/local-government-offices'
+export XROAD_DENIED_CLIENT_ID='TEST/GOV/PK-DEMO-UNAPPROVED/TEST-CLIENT'
+bash scripts/smoke-test-balochistan-xroad-acl.sh
+```
+
+The denied consumer must be registered and its Security Server must be trusted and operational; otherwise a connection or registration failure could be mistaken for an ACL rejection. The script deliberately requires HTTP 403 for the negative case and fails on other errors. Review SS2 and SS5 message logs to confirm the positive request and the explicit access-denied event. This is a live operator-run acceptance test, not something CI can prove without a configured X-Road trust domain.
+
 Important security boundary: the API's current environment-mapped opaque bearer tokens are a demo mechanism, not an identity provider. X-Road transports and audits inter-system messages; it does not replace user authentication or legal authorisation inside the civil registry. Before production, replace these demo tokens with a supported identity and authorisation design, establish authenticated user context and purpose limitation, and confirm how user identity is conveyed and audited. Never rely on a caller-supplied `X-Road-UserId` as proof of identity.
 
 The civil API and SS5 share a dedicated internal backend network; other Security Servers and provider containers do not have direct network access to the civil API. The default Compose configuration publishes no host port for the civil API. Direct localhost access is available only through the explicitly named `compose.dev.yaml` override, which disables the X-Road header requirement and is strictly for isolated developer testing. The service is now wired into the local Compose network through SS5, but it is **not automatically registered with the Central Server**. Member approval, Security Server registration, certificates, service import/enablement, and consumer ACL approval are administrative actions that must be completed in the running trust domain.
