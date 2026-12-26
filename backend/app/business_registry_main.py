@@ -25,7 +25,7 @@ def require_registrar_key(x_registry_admin_key:str|None=Header(default=None)):
     if not expected: raise HTTPException(status_code=503,detail="Registrar workflow is disabled until BUSINESS_REGISTRY_ADMIN_KEY is configured.")
     if not x_registry_admin_key or x_registry_admin_key!=expected: raise HTTPException(status_code=401,detail="Registrar authentication required.")
     return "configured-registrar"
-def normalize_name(value:str)->str: return re.sub(r"\\s+"," ",value).strip().casefold()
+def normalize_name(value:str)->str: return re.sub(r"\s+"," ",value).strip().casefold()
 @asynccontextmanager
 async def lifespan(_:FastAPI):
     BusinessRegistryBase.metadata.create_all(bind=engine)
@@ -68,7 +68,7 @@ def progress_business(business_id:str,action:BusinessWorkflowAction,actor:str=De
     db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="STATUS_CHANGED",previous_status=previous,new_status=business.status,actor=actor,note=action.note))
     db.commit(); db.refresh(business); return business
 @app.get("/api/v1/business-registry/businesses/{business_id}",response_model=BusinessOut)
-def get_business(business_id:str,db:Session=Depends(get_db)):
+def get_business(business_id:str,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
     business=db.get(Business,business_id)
     if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
     return business
