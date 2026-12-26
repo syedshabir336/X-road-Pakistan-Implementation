@@ -15,7 +15,7 @@ class Business(BusinessRegistryBase):
     jurisdiction_province:Mapped[str|None]=mapped_column(String(32),nullable=True,index=True)
     registered_address:Mapped[str]=mapped_column(String(500)); district:Mapped[str|None]=mapped_column(String(100),nullable=True)
     business_activity:Mapped[str]=mapped_column(String(500)); email:Mapped[str]=mapped_column(String(254))
-    phone:Mapped[str|None]=mapped_column(String(32),nullable=True); status:Mapped[str]=mapped_column(String(24),default="NAME_RESERVED",index=True)
+    phone:Mapped[str|None]=mapped_column(String(32),nullable=True); authorized_share_capital:Mapped[int|None]=mapped_column(Integer,nullable=True); paid_up_share_capital:Mapped[int|None]=mapped_column(Integer,nullable=True); currency:Mapped[str]=mapped_column(String(3),default="PKR"); status:Mapped[str]=mapped_column(String(24),default="NAME_RESERVED",index=True)
     applicant_reference:Mapped[str]=mapped_column(String(120)); data_classification:Mapped[str]=mapped_column(String(20),default="SYNTHETIC")
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow); updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow,onupdate=utcnow)
     owners:Mapped[list["BusinessOwner"]]=relationship(back_populates="business",cascade="all, delete-orphan")
