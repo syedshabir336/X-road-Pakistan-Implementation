@@ -83,3 +83,16 @@ def test_civil_openapi_descriptor():
         spec = client.get("/xroad/openapi.json").json()
         assert spec["openapi"] == "3.0.3"
         assert "/api/v1/balochistan/civil-registrations" in spec["paths"]
+
+
+def test_local_government_office_hierarchy_is_demo_labelled():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/balochistan/local-government-offices")
+        assert response.status_code == 200
+        offices = response.json()
+        assert {office["office_type"] for office in offices} == {
+            "MUNICIPAL_CORPORATION", "MUNICIPAL_COMMITTEE",
+            "TOWN_COMMITTEE", "DISTRICT_COUNCIL",
+        }
+        assert all(office["is_demo"] for office in offices)
+        assert all(office["data_classification"] == "SYNTHETIC" for office in offices)
