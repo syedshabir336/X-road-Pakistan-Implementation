@@ -31,6 +31,7 @@
       if(state.mode==="citizen") {
         if(state.section==="overview") await overview();
         if(state.section==="family") await family();
+        if(state.section==="family-tree") await familyTree();
         if(state.section==="requests") await requests();
         if(state.section==="inbox") await inbox();
       } else if(state.section==="queue") await staffQueue();
@@ -74,6 +75,18 @@
     $("#family-create").onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));try{await api("/api/v1/citizens/me/family-relationship-requests",{method:"POST",body:JSON.stringify(data)});toast("Relationship request submitted.");family();}catch(err){toast(err.message,true);}};
     $$("[data-consent]",content).forEach(b=>b.onclick=async()=>{try{await api(`/api/v1/citizens/me/family-relationship-requests/${encodeURIComponent(b.dataset.id)}/consent`,{method:"POST",body:JSON.stringify({decision:b.dataset.consent,reason:b.dataset.consent==="ACCEPT"?"Accepted in citizen portal":"Declined in citizen portal"})});toast("Your response was recorded.");family();}catch(e){toast(e.message,true);}});
   }
+
+  async function familyTree(){
+    const tree=await api("/api/v1/citizens/me/family-tree?depth=3");
+    const generations=new Map();
+    tree.nodes.forEach(person=>{const level=person.generation;if(!generations.has(level))generations.set(level,[]);generations.get(level).push(person);});
+    const names={[-5]:"Earlier generation",[-4]:"Earlier generation",[-3]:"Earlier generation",[-2]:"Grandparents / earlier",[-1]:"Parents / earlier",0:"Your generation",1:"Children / next generation",2:"Grandchildren / next generation",3:"Later generation",4:"Later generation",5:"Later generation"};
+    const rows=[...generations.entries()].sort((a,b)=>a[0]-b[0]).map(([level,people])=>`<section class="tree-generation"><div class="tree-generation-label">${escapeHtml(level===0?"Your generation":level<0?"Connected relatives · "+Math.abs(level)+" link(s) away":"Connected relatives · "+level+" link(s) away")}</div><div class="tree-people">${people.map(person=>{const related=tree.edges.filter(edge=>edge.source===person.citizen_id||edge.target===person.citizen_id);return `<article class="tree-person"><div class="tree-avatar" aria-hidden="true">${escapeHtml((person.full_name||"?").trim().charAt(0).toUpperCase())}</div><div><strong>${escapeHtml(person.full_name)}</strong><div class="meta">${escapeHtml(person.citizen_id)}</div><div class="meta">${escapeHtml(person.identity_status)} · ${related.length} approved link(s)</div></div></article>`;}).join("")}</div></section>`).join("");
+    const links=tree.edges.map(edge=>`<article class="card tree-link"><div><strong>${escapeHtml(edge.relationship_type.replaceAll("_"," "))}</strong><div class="meta">${escapeHtml(edge.source)} ↔ ${escapeHtml(edge.target)}</div></div>${chip("APPROVED")}</article>`).join("");
+    content.innerHTML=`<div class="section-head"><div><h2>Family tree</h2><p>Multi-generation view of approved synthetic relationships connected to your account.</p></div><button class="button button-secondary" id="refresh-tree">Refresh tree</button></div><div class="tree-disclaimer">Synthetic demonstration graph only. This is not an official NADRA family record and does not verify legal kinship.</div><div class="tree-summary"><span><strong>${tree.nodes.length}</strong> people</span><span><strong>${tree.edges.length}</strong> approved relationships</span><span><strong>${tree.depth}</strong> link depth</span></div>${rows||'<div class="empty">No approved family relationships are connected to this account yet.</div>'}<div class="section-head"><div><h2>Relationship connections</h2><p>Each connection originates from a consented and staff-approved request.</p></div></div>${links||'<div class="empty">No approved connections yet.</div>'}`;
+    $("#refresh-tree").onclick=familyTree;
+  }
+
   async function requests(){
     const [items,notifications]=await Promise.all([api("/api/v1/citizens/me/service-requests"),api("/api/v1/citizens/me/notifications")]);
     content.innerHTML=`<div class="section-head"><div><h2>Request a service</h2><p>Changes are reviewed by centre staff. Card issuance creates a reference only, not a physical credential.</p></div></div>
