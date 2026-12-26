@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -36,8 +36,8 @@ class EnrolmentOut(BaseModel):
     reviewed_by: str | None
     decision_reason: str | None
     citizen_id: str | None
-    created_at: str
-    updated_at: str
+    created_at: datetime
+    updated_at: datetime
 
 
 class EnrolmentAuditOut(BaseModel):
@@ -46,5 +46,5 @@ class EnrolmentAuditOut(BaseModel):
     application_id: str
     event_type: str
     actor_id: str
-    occurred_at: str
+    occurred_at: datetime
     details: str
