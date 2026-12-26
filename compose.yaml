@@ -34,6 +34,18 @@ services:
       - xroad-network
     restart: unless-stopped
 
+  # Federal consumer API: sends requests through SS2 when X-Road is configured.
+  federal-api:
+    build: ./backend
+    container_name: pakgov-federal-consumer
+    environment:
+      XROAD_CLIENT_ID: ${XROAD_CLIENT_ID:-GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL}
+      XROAD_NADRA_VERIFY_URL: ${XROAD_NADRA_VERIFY_URL:-}
+    ports:
+      - "127.0.0.1:8100:8000"
+    networks: [xroad-network]
+    restart: unless-stopped
+
   # X-Road 7 local development/test trust domain.
   # Test CA and default UI credentials are NEVER production-safe.
   ca:
