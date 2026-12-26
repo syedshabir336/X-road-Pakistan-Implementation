@@ -57,7 +57,7 @@ class BusinessOwnershipChange(BusinessRegistryBase):
     __table_args__=(Index("ix_business_registry_ownership_changes_business_status","business_id","status"),)
     change_id:Mapped[str]=mapped_column(String(36),primary_key=True)
     business_id:Mapped[str]=mapped_column(ForeignKey("business_registry_businesses.business_id"),index=True)
-    proposed_owners:Mapped[list]=mapped_column(JSON,nullable=False)
+    previous_owners:Mapped[list]=mapped_column(JSON,nullable=False)\n    proposed_owners:Mapped[list]=mapped_column(JSON,nullable=False)
     authorized_share_capital:Mapped[int|None]=mapped_column(Integer,nullable=True)
     paid_up_share_capital:Mapped[int|None]=mapped_column(Integer,nullable=True)
     currency:Mapped[str]=mapped_column(String(3),default="PKR")
