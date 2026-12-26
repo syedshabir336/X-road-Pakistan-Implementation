@@ -15,7 +15,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     env:
-      PYTHONPATH: apps/federal/education-registry
+      PYTHONPATH: .
     defaults:
       run:
         working-directory: apps/federal/education-registry
