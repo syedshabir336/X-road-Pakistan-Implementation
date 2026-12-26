@@ -78,6 +78,14 @@ def search_citizens(
     return list(db.scalars(stmt.order_by(Citizen.citizen_id).limit(limit)).all())
 
 
+@app.get("/api/v1/citizens/me", response_model=CitizenSelfOut, tags=["citizen-accounts"])
+def citizen_self_profile(citizen_id: str = Depends(require_citizen), db: Session = Depends(get_db)):
+    citizen = db.get(Citizen, citizen_id)
+    if not citizen:
+        raise HTTPException(status_code=404, detail="Citizen profile not found")
+    return citizen
+
+
 @app.get("/api/v1/citizens/{citizen_id}", response_model=CitizenOut, tags=["citizens"])
 def get_citizen(citizen_id: str, db: Session = Depends(get_db)):
     citizen = db.get(Citizen, citizen_id)
@@ -277,14 +285,6 @@ def citizen_login(payload: CitizenLogin, db: Session = Depends(get_db)):
     return CitizenSessionOut(access_token=session_token, token_type="bearer", expires_in_seconds=1800)
 
 
-@app.get("/api/v1/citizens/me", response_model=CitizenSelfOut, tags=["citizen-accounts"])
-def citizen_self_profile(citizen_id: str = Depends(require_citizen), db: Session = Depends(get_db)):
-    citizen = db.get(Citizen, citizen_id)
-    if not citizen:
-        raise HTTPException(status_code=404, detail="Citizen profile not found")
-    return citizen
-
-
 @app.post("/api/v1/citizen-accounts/logout", tags=["citizen-accounts"])
 def citizen_logout(citizen_id: str = Depends(require_citizen), db: Session = Depends(get_db)):
     account = db.get(CitizenAccount, citizen_id)
@@ -350,8 +350,6 @@ def decide_service_request(request_id: str, payload: ServiceDecision, staff: dic
             raise HTTPException(status_code=404, detail="Service request not found")
     if request.status != "PENDING":
         raise HTTPException(status_code=409, detail="Only pending service requests can be decided")
-    if request.citizen_id == staff["staff_id"]:
-        raise HTTPException(status_code=403, detail="A citizen cannot review their own request")
     request.reviewed_by = staff["staff_id"]
     request.decision_reason = payload.reason.strip()
     request.updated_at = datetime.now(timezone.utc)
