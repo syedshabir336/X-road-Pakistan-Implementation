@@ -384,7 +384,7 @@ def fraud_risk_summary(
     """Return explainable, person-level triage summaries; this is not a probability."""
     require_role(staff, "NADRA_ADMIN")
     rows = db.scalars(select(FraudFinding).where(
-        FraudFinding.status != "CLEARED",
+        FraudFinding.status.notin_(["CLEARED", "STALE"]),
     )).all()
     grouped: dict[str, list[FraudFinding]] = defaultdict(list)
     for row in rows:
