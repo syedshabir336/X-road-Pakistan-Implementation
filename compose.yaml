@@ -322,6 +322,7 @@ volumes:
   balochistan-data:
   balochistan-civil-data:
   business-registry-data:
+  education-registry-data:
   punjab-data:
   sindh-data:
   postgres-data:
