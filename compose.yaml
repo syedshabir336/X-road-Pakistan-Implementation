@@ -24,6 +24,7 @@ services:
     container_name: pakgov-synthetic-nadra
     environment:
       FEDERAL_IDENTITY_DATABASE_URL: ${FEDERAL_IDENTITY_DATABASE_URL:-postgresql+psycopg://pakistan_gov:local-demo-only-change-me@db:5432/pakistan_gov}
+      NADRA_CENTRE_API_KEYS: ${NADRA_CENTRE_API_KEYS:-}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
