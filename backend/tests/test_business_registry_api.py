@@ -194,3 +194,34 @@ def test_managed_registrar_credential_requires_province_for_provincial_authority
         headers={"X-Registry-Provisioning-Key":"provisioning-secret"},
         json={"registrar_id":"PUNJAB-REG-02","authority":"PROVINCIAL_REGISTRAR","roles":["REGISTRAR"]})
     assert response.status_code==422
+
+def test_managed_credentials_authenticate_even_if_legacy_json_is_malformed(client,monkeypatch):
+    monkeypatch.setenv("BUSINESS_REGISTRY_PROVISIONING_KEY","provisioning-secret")
+    monkeypatch.setenv("BUSINESS_REGISTRY_CREDENTIAL_PEPPER","test-pepper-value")
+    issued=client.post("/api/v1/business-registry/registrars/credentials",
+        headers={"X-Registry-Provisioning-Key":"provisioning-secret"},
+        json={"registrar_id":"SECP-REG-03","authority":"FEDERAL_SECP","roles":["REGISTRAR"]})
+    assert issued.status_code==201
+    monkeypatch.setenv("BUSINESS_REGISTRY_REGISTRAR_KEYS","{not-valid-json")
+    created=client.post("/api/v1/business-registry/businesses",json=payload()).json()
+    response=client.get(f"/api/v1/business-registry/businesses/{created['business_id']}",
+        headers={"X-Registry-Admin-Key":issued.json()["api_key"]})
+    assert response.status_code==200
+
+
+def test_static_registrar_credentials_reject_invalid_roles_and_scope(client,monkeypatch):
+    import json
+    monkeypatch.setenv("BUSINESS_REGISTRY_REGISTRAR_KEYS",json.dumps([{
+        "api_key":"bad-role-key","registrar_id":"SECP-REG-04","authority":"FEDERAL_SECP",
+        "roles":["ROOT"]
+    }]))
+    bad_role=client.get("/api/v1/business-registry/businesses/nonexistent",
+        headers={"X-Registry-Admin-Key":"bad-role-key"})
+    assert bad_role.status_code==503
+    monkeypatch.setenv("BUSINESS_REGISTRY_REGISTRAR_KEYS",json.dumps([{
+        "api_key":"bad-scope-key","registrar_id":"SECP-REG-05","authority":"FEDERAL_SECP",
+        "province":"SINDH","roles":["REGISTRAR"]
+    }]))
+    bad_scope=client.get("/api/v1/business-registry/businesses/nonexistent",
+        headers={"X-Registry-Admin-Key":"bad-scope-key"})
+    assert bad_scope.status_code==503
