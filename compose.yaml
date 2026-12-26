@@ -119,6 +119,26 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Balochistan provincial provider: independent synthetic directory and isolated SQLite volume.
+  balochistan-api:
+    build: ./backend
+    container_name: pakgov-synthetic-balochistan
+    command: ["uvicorn", "app.balochistan_main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      BALOCHISTAN_DATABASE_URL: sqlite:////data/balochistan_synthetic.db
+    ports:
+      - "127.0.0.1:8500:8000"
+    volumes:
+      - balochistan-data:/data
+    networks: [xroad-network]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
   # X-Road 7 local development/test trust domain.
   # Test CA and default UI credentials are NEVER production-safe.
   ca:
@@ -205,6 +225,7 @@ services:
 
 volumes:
   kp-data:
+  balochistan-data:
   punjab-data:
   sindh-data:
   postgres-data:
