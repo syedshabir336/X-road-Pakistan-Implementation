@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import json
 from datetime import datetime, timezone
 import uuid
 
@@ -10,9 +11,9 @@ from sqlalchemy.orm import Session
 from .centre_security import require_centre_staff, require_role
 from .database import Base, engine, get_db
 from .enrolment_schemas import EnrolmentAuditOut, EnrolmentCreate, EnrolmentDecision, EnrolmentOut
-from .citizen_schemas import ActivationCodeOut, CitizenActivate, CitizenLogin, CitizenSessionOut, CitizenSelfOut
+from .citizen_schemas import ActivationCodeOut, CitizenActivate, CitizenLogin, CitizenSessionOut, CitizenSelfOut, ProfileChangeCreate, CardRequestCreate, ServiceRequestOut, ServiceDecision
 from .citizen_security import hash_password, verify_password, token_hash, new_token, require_citizen
-from .models import Citizen, EnrolmentApplication, EnrolmentAuditEvent, CitizenActivation, CitizenAccount
+from .models import Citizen, EnrolmentApplication, EnrolmentAuditEvent, CitizenActivation, CitizenAccount, CitizenServiceRequest, CitizenServiceAuditEvent
 from .schemas import CitizenOut, IdentityVerifyRequest, IdentityVerifyResponse
 from .seed import seed_database
 from .xroad_openapi import XROAD_OPENAPI
@@ -292,6 +293,114 @@ def citizen_logout(citizen_id: str = Depends(require_citizen), db: Session = Dep
         account.session_expires_at = None
         db.commit()
     return {"status": "logged_out"}
+
+
+@app.post("/api/v1/citizens/me/profile-change-requests", response_model=ServiceRequestOut, status_code=201, tags=["citizen-services"])
+def create_profile_change_request(payload: ProfileChangeCreate, citizen_id: str = Depends(require_citizen), db: Session = Depends(get_db)):
+    changes = payload.model_dump(exclude_none=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="At least one proposed change is required")
+    request = CitizenServiceRequest(request_id=str(uuid.uuid4()), citizen_id=citizen_id, request_type="PROFILE_CHANGE", status="PENDING", payload_json=json.dumps(changes), citizen_note=payload.note or "")
+    db.add(request)
+    db.flush()
+    db.add(CitizenServiceAuditEvent(request_id=request.request_id, event_type="SUBMITTED", actor_id=citizen_id, details="Citizen submitted a profile change request"))
+    db.commit()
+    db.refresh(request)
+    return service_request_out(request)
+
+
+@app.post("/api/v1/citizens/me/card-requests", response_model=ServiceRequestOut, status_code=201, tags=["citizen-services"])
+def create_card_request(payload: CardRequestCreate, citizen_id: str = Depends(require_citizen), db: Session = Depends(get_db)):
+    request = CitizenServiceRequest(request_id=str(uuid.uuid4()), citizen_id=citizen_id, request_type="CARD_REQUEST", status="PENDING", payload_json=json.dumps({"card_type": payload.card_type}), citizen_note=payload.note or "")
+    db.add(request)
+    db.flush()
+    db.add(CitizenServiceAuditEvent(request_id=request.request_id, event_type="SUBMITTED", actor_id=citizen_id, details="Citizen submitted a synthetic card request"))
+    db.commit()
+    db.refresh(request)
+    return service_request_out(request)
+
+
+@app.get("/api/v1/citizens/me/service-requests", response_model=list[ServiceRequestOut], tags=["citizen-services"])
+def list_my_service_requests(citizen_id: str = Depends(require_citizen), db: Session = Depends(get_db)):
+    rows = db.scalars(select(CitizenServiceRequest).where(CitizenServiceRequest.citizen_id == citizen_id).order_by(CitizenServiceRequest.created_at.desc())).all()
+    return [service_request_out(row) for row in rows]
+
+
+@app.get("/api/v1/centres/service-requests", response_model=list[ServiceRequestOut], tags=["citizen-services"])
+def list_service_requests(status: str | None = Query(default=None, pattern="^(PENDING|APPROVED|REJECTED|ISSUED)$"), limit: int = Query(default=50, ge=1, le=100), staff: dict = Depends(require_centre_staff), db: Session = Depends(get_db)):
+    require_role(staff, "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    stmt = select(CitizenServiceRequest)
+    if "NADRA_ADMIN" not in staff["roles"]:
+        stmt = stmt.join(Citizen, Citizen.citizen_id == CitizenServiceRequest.citizen_id).join(EnrolmentApplication, EnrolmentApplication.citizen_id == Citizen.citizen_id).where(EnrolmentApplication.centre_id == staff["centre_id"])
+    if status:
+        stmt = stmt.where(CitizenServiceRequest.status == status)
+    rows = db.scalars(stmt.order_by(CitizenServiceRequest.created_at.asc()).limit(limit)).all()
+    return [service_request_out(row) for row in rows]
+
+
+@app.post("/api/v1/centres/service-requests/{request_id}/decision", response_model=ServiceRequestOut, tags=["citizen-services"])
+def decide_service_request(request_id: str, payload: ServiceDecision, staff: dict = Depends(require_centre_staff), db: Session = Depends(get_db)):
+    require_role(staff, "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    request = db.get(CitizenServiceRequest, request_id)
+    if not request:
+        raise HTTPException(status_code=404, detail="Service request not found")
+    if "NADRA_ADMIN" not in staff["roles"]:
+        citizen_application = db.scalar(select(EnrolmentApplication).where(EnrolmentApplication.citizen_id == request.citizen_id, EnrolmentApplication.centre_id == staff["centre_id"]))
+        if not citizen_application:
+            raise HTTPException(status_code=404, detail="Service request not found")
+    if request.status != "PENDING":
+        raise HTTPException(status_code=409, detail="Only pending service requests can be decided")
+    if request.citizen_id == staff["staff_id"]:
+        raise HTTPException(status_code=403, detail="A citizen cannot review their own request")
+    request.reviewed_by = staff["staff_id"]
+    request.decision_reason = payload.reason.strip()
+    request.updated_at = datetime.now(timezone.utc)
+    if payload.decision == "REJECT":
+        request.status = "REJECTED"
+        event_type = "REJECTED"
+    else:
+        request.status = "APPROVED"
+        event_type = "APPROVED"
+        if request.request_type == "PROFILE_CHANGE":
+            changes = json.loads(request.payload_json)
+            citizen = db.get(Citizen, request.citizen_id)
+            for field, value in changes.items():
+                if field in {"full_name", "province", "district", "tehsil", "present_address", "permanent_address"}:
+                    setattr(citizen, field, value)
+    db.add(CitizenServiceAuditEvent(request_id=request.request_id, event_type=event_type, actor_id=staff["staff_id"], details=payload.reason.strip()))
+    db.commit()
+    db.refresh(request)
+    return service_request_out(request)
+
+
+@app.post("/api/v1/centres/service-requests/{request_id}/issue-card", response_model=ServiceRequestOut, tags=["citizen-services"])
+def issue_synthetic_card(request_id: str, staff: dict = Depends(require_centre_staff), db: Session = Depends(get_db)):
+    require_role(staff, "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    request = db.get(CitizenServiceRequest, request_id)
+    if not request or request.request_type != "CARD_REQUEST":
+        raise HTTPException(status_code=404, detail="Card request not found")
+    if request.status != "APPROVED":
+        raise HTTPException(status_code=409, detail="Only approved card requests can be issued")
+    if "NADRA_ADMIN" not in staff["roles"]:
+        citizen_application = db.scalar(select(EnrolmentApplication).where(EnrolmentApplication.citizen_id == request.citizen_id, EnrolmentApplication.centre_id == staff["centre_id"]))
+        if not citizen_application:
+            raise HTTPException(status_code=404, detail="Card request not found")
+    request.status = "ISSUED"
+    request.card_reference = "CARD-SYN-" + uuid.uuid4().hex[:12].upper()
+    request.updated_at = datetime.now(timezone.utc)
+    db.add(CitizenServiceAuditEvent(request_id=request.request_id, event_type="CARD_ISSUED", actor_id=staff["staff_id"], details="Synthetic card reference generated; no physical credential created"))
+    db.commit()
+    db.refresh(request)
+    return service_request_out(request)
+
+
+def service_request_out(request: CitizenServiceRequest) -> ServiceRequestOut:
+    return ServiceRequestOut(
+        request_id=request.request_id, request_type=request.request_type, status=request.status,
+        payload=json.loads(request.payload_json), citizen_note=request.citizen_note,
+        decision_reason=request.decision_reason, card_reference=request.card_reference,
+        created_at=request.created_at, updated_at=request.updated_at,
+    )
 
 @app.get("/api/v1/families/{family_id}", response_model=list[CitizenOut], tags=["families"])
 def get_family(family_id: str, db: Session = Depends(get_db)):
