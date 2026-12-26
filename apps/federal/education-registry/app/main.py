@@ -245,11 +245,12 @@ def register_student(payload: StudentIn, actor: Actor = Depends(require("SCHOOL_
 
 
 @app.post("/api/v1/education/enrollments", status_code=201)
-def create_enrollment(payload: EnrollmentIn, actor: Actor = Depends(require("SCHOOL_REGISTRAR", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
-    institution = owned_institution(db, actor, {"SCHOOL", "UNIVERSITY"})
+def create_enrollment(payload: EnrollmentIn, actor: Actor = Depends(require("SCHOOL_REGISTRAR", "BOARD_OFFICER", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
+    allowed_institutions = {"SCHOOL"} if actor.role == "SCHOOL_REGISTRAR" else {"BISE"} if actor.role == "BOARD_OFFICER" else {"UNIVERSITY"}
+    institution = owned_institution(db, actor, allowed_institutions)
     if not db.get(Student, payload.student_ref):
         raise HTTPException(status_code=404, detail="Student not found")
-    allowed_levels = {"PRIMARY", "MIDDLE", "MATRIC", "INTERMEDIATE"} if institution.institution_type == "SCHOOL" else {"UNDERGRADUATE", "POSTGRADUATE", "DOCTORAL"}
+    allowed_levels = ({"PRIMARY", "MIDDLE", "MATRIC", "INTERMEDIATE"} if institution.institution_type == "SCHOOL" else {"MATRIC", "INTERMEDIATE"} if institution.institution_type == "BISE" else {"UNDERGRADUATE", "POSTGRADUATE", "DOCTORAL"})
     if payload.level not in allowed_levels:
         raise HTTPException(status_code=422, detail="Education level is not valid for this institution type")
     row = Enrollment(enrollment_id=str(uuid.uuid4()), student_ref=payload.student_ref, institution_id=institution.institution_id,
@@ -285,7 +286,7 @@ def issue_credential(payload: CredentialIn, actor: Actor = Depends(require("BOAR
     if not enrollment:
         raise HTTPException(status_code=404, detail="Enrollment not found")
     if actor.role == "BOARD_OFFICER":
-        if enrollment.level not in {"MATRIC", "INTERMEDIATE"} or payload.credential_type not in {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"}:
+        if enrollment.institution_id != institution.institution_id or enrollment.level not in {"MATRIC", "INTERMEDIATE"} or payload.credential_type not in {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"}:
             raise HTTPException(status_code=403, detail="Boards may issue Matric/Intermediate credentials only for eligible school records")
         if payload.credential_type == "MATRIC_CERTIFICATE" and enrollment.level != "MATRIC":
             raise HTTPException(status_code=422, detail="Matric credential requires a Matric enrollment")
@@ -341,7 +342,7 @@ def student_history(student_ref: str, actor: Actor = Depends(require("NATIONAL_A
         linked = db.scalar(select(Enrollment).where(Enrollment.student_ref == student_ref, Enrollment.institution_id == actor.institution_id))
         if not linked:
             raise HTTPException(status_code=404, detail="Student history not found for this institution")
-    enrollments = db.scalars(select(Enrollment).where(Enrollment.student_ref == student_ref)).all()
+    enrollment_query = select(Enrollment).where(Enrollment.student_ref == student_ref)\n    if actor.role != "NATIONAL_ADMIN":\n        enrollment_query = enrollment_query.where(Enrollment.institution_id == actor.institution_id)\n    enrollments = db.scalars(enrollment_query).all()
     result = []
     for enrollment in enrollments:
         events = db.scalars(select(AcademicEvent).where(AcademicEvent.enrollment_id == enrollment.enrollment_id).order_by(AcademicEvent.recorded_at)).all()
