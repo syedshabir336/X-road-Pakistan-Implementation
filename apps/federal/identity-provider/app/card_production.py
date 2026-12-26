@@ -13,7 +13,8 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from .centre_security import require_centre_staff, require_role
 from .citizen_security import require_citizen
 from .database import Base, get_db
-from .models import CitizenServiceRequest, CitizenServiceAuditEvent, EnrolmentApplication\nfrom .citizen_notifications import notify
+from .models import CitizenServiceRequest, CitizenServiceAuditEvent, EnrolmentApplication
+from .citizen_notifications import notify
 
 router = APIRouter(tags=["synthetic-card-production"])
 
@@ -99,7 +100,8 @@ def start(request_id: str, staff: dict = Depends(require_centre_staff), db: Sess
         raise HTTPException(409, "Production already started")
     rec = CardProduction(request_id=request_id, status="IN_PRODUCTION")
     db.add(rec)
-    _audit(db, request_id, staff["staff_id"], "PRODUCTION_STARTED", "Synthetic production started")\n    notify(db, req.citizen_id, "CARD_PRODUCTION_STARTED", request_id)
+    _audit(db, request_id, staff["staff_id"], "PRODUCTION_STARTED", "Synthetic production started")
+    notify(db, req.citizen_id, "CARD_PRODUCTION_STARTED", request_id)
     db.commit()
     db.refresh(rec)
     return _out(rec, req)
@@ -113,7 +115,8 @@ def complete(request_id: str, staff: dict = Depends(require_centre_staff), db: S
         raise HTTPException(409, "Card must be in production before completion")
     _secret()
     rec.status, rec.produced_at = "PRODUCED", datetime.now(timezone.utc)
-    _audit(db, request_id, staff["staff_id"], "CARD_PRODUCED", "Synthetic card produced; no physical credential created")\n    notify(db, req.citizen_id, "CARD_PRODUCED", request_id)
+    _audit(db, request_id, staff["staff_id"], "CARD_PRODUCED", "Synthetic card produced; no physical credential created")
+    notify(db, req.citizen_id, "CARD_PRODUCED", request_id)
     db.commit()
     db.refresh(rec)
     return _out(rec, req, True)
@@ -127,7 +130,8 @@ def dispatch(request_id: str, staff: dict = Depends(require_centre_staff), db: S
         raise HTTPException(409, "Only produced cards can be dispatched")
     rec.status, rec.dispatched_at = "DISPATCHED", datetime.now(timezone.utc)
     rec.tracking_reference = "SHIP-SYN-" + uuid.uuid4().hex[:12].upper()
-    _audit(db, request_id, staff["staff_id"], "CARD_DISPATCHED", "Synthetic dispatch recorded; no carrier contacted")\n    notify(db, req.citizen_id, "CARD_DISPATCHED", request_id)
+    _audit(db, request_id, staff["staff_id"], "CARD_DISPATCHED", "Synthetic dispatch recorded; no carrier contacted")
+    notify(db, req.citizen_id, "CARD_DISPATCHED", request_id)
     db.commit()
     db.refresh(rec)
     return _out(rec, req)
@@ -140,7 +144,8 @@ def deliver(request_id: str, staff: dict = Depends(require_centre_staff), db: Se
     if not rec or rec.status != "DISPATCHED":
         raise HTTPException(409, "Only dispatched cards can be delivered")
     rec.status, rec.delivered_at = "DELIVERED", datetime.now(timezone.utc)
-    _audit(db, request_id, staff["staff_id"], "CARD_DELIVERED", "Synthetic delivery recorded; no physical delivery occurred")\n    notify(db, req.citizen_id, "CARD_DELIVERED", request_id)
+    _audit(db, request_id, staff["staff_id"], "CARD_DELIVERED", "Synthetic delivery recorded; no physical delivery occurred")
+    notify(db, req.citizen_id, "CARD_DELIVERED", request_id)
     db.commit()
     db.refresh(rec)
     return _out(rec, req)
