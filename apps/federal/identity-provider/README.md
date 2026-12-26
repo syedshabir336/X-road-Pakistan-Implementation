@@ -128,8 +128,14 @@ The service creates its synthetic schema and seeds fictional records at startup.
 
 ## Test
 
+Run the API and portal browser suites (Chromium):
+
 ```bash
+pip install -r requirements-e2e.txt
+python -m playwright install chromium
 python -m pytest -q
 ```
+
+The browser suite starts an isolated SQLite-backed demo server and verifies the citizen activation, relationship submission, second-party consent, supervisor audit/approval, and approved-link display journey. CI installs Chromium with its system dependencies and runs the same suite. Environments without Playwright skip only the browser test; the API suite remains runnable with `requirements.txt`.
 
 The environment-key mechanism is not production authentication. Before any real deployment, replace it with managed workforce IAM, MFA, short-lived signed sessions, formal centre/staff provisioning and revocation, separation-of-duties controls, protected audit storage, privacy/legal review, and independent security testing. The next citizen self-service stage must add identity-holder authentication and proof-of-possession; a CNIC or synthetic identity reference alone must never grant access.
