@@ -66,7 +66,7 @@ Citizens may request a synthetic new, replacement, or renewal card at `POST /api
 
 ## Citizen notification inbox
 
-Authenticated citizens receive privacy-minimal in-app notifications when they submit profile/card service requests and when staff approve or reject them. The synthetic card lifecycle also emits notices for production start, production completion, dispatch, and delivery. Notification text contains no CNIC, address, date of birth, or other profile values.
+Authenticated citizens receive privacy-minimal in-app notifications when they submit profile/card/family relationship requests, when a related citizen is asked for consent, and when staff approve or reject them. The synthetic card lifecycle also emits notices for production start, production completion, dispatch, and delivery. Notification text contains no CNIC, address, date of birth, or other profile values.
 
 - `GET /api/v1/citizens/me/notifications` — list the signed-in citizen's newest notices; supports `unread_only=true` and a bounded `limit`.
 - `POST /api/v1/citizens/me/notifications/{notification_id}/read` — mark one of the caller's notices as read.
@@ -96,7 +96,7 @@ Citizens can view their own approved relationship links at `GET /api/v1/citizens
 - `POST /api/v1/citizens/me/profile-change-requests` — submit a reviewed profile change.
 - `POST /api/v1/citizens/me/card-requests` and `GET /api/v1/citizens/me/service-requests` — request and track synthetic card services.
 - `POST /api/v1/citizens/me/family-relationship-requests`, `POST /api/v1/citizens/me/family-relationship-requests/{request_id}/consent`, and `GET /api/v1/citizens/me/family-relationships` — request, consent to, and view reviewed synthetic family links.
-- `GET /api/v1/centres/family-relationship-requests` and `POST /api/v1/centres/family-relationship-requests/{request_id}/decision` — supervisor review and decision.
+- `GET /api/v1/centres/family-relationship-requests`, `POST /api/v1/centres/family-relationship-requests/{request_id}/decision`, and `GET /api/v1/centres/family-relationship-requests/{request_id}/audit` — supervisor queue, decision, and audit history.
 - `GET /api/v1/centres/service-requests`, `POST /api/v1/centres/service-requests/{request_id}/decision`, and `POST /api/v1/centres/service-requests/{request_id}/issue-card` — supervisor queue, review, and synthetic card issuance.
 - `POST /api/v1/identity/verify` — existing synthetic identity verification contract published through X-Road.
 
