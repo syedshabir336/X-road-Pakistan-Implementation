@@ -8,7 +8,11 @@ import uuid
 from pathlib import Path
 
 import httpx
-from playwright.sync_api import expect, sync_playwright
+import pytest
+
+playwright_api = pytest.importorskip('playwright.sync_api')
+expect = playwright_api.expect
+sync_playwright = playwright_api.sync_playwright
 
 
 APP_DIR = Path(__file__).resolve().parents[2]
