@@ -5,6 +5,7 @@ on:
     paths:
       - "backend/**"
       - "compose.yaml"
+      - "compose.dev.yaml"
       - ".env.example"
       - ".github/workflows/backend-tests.yml"
   pull_request:
