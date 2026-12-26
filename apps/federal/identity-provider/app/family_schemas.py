@@ -24,3 +24,8 @@ class FamilyRelationshipRequestOut(BaseModel):
     decision_reason: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class FamilyRelationshipConsent(BaseModel):
+    decision: str = Field(pattern="^(ACCEPT|DECLINE)$")
+    reason: str = Field(default="", max_length=500)
