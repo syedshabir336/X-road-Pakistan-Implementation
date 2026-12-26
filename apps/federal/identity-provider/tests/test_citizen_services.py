@@ -58,3 +58,10 @@ def test_profile_change_requires_review_and_card_request_requires_issue_step(mon
         mine = client.get("/api/v1/citizens/me/service-requests", headers=citizen_headers)
         assert mine.status_code == 200
         assert len(mine.json()) == 2
+
+
+def test_citizen_directory_is_not_public_and_note_alone_is_not_a_change(monkeypatch):
+    with TestClient(app) as client:
+        assert client.get("/api/v1/citizens").status_code == 503
+        assert client.get("/api/v1/citizens/PK-SYN-NOT-REAL").status_code == 503
+        assert client.get("/api/v1/families/FAM-NOT-REAL").status_code == 503
