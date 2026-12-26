@@ -149,3 +149,31 @@ class FamilyRelationshipAuditEvent(Base):
     actor_id: Mapped[str] = mapped_column(String(80))
     details: Mapped[str] = mapped_column(Text, default="")
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class FamilyRelationshipCorrectionRequest(Base):
+    __tablename__ = "family_relationship_correction_requests"
+    correction_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    relationship_id: Mapped[str] = mapped_column(ForeignKey("family_relationships.relationship_id"), index=True)
+    requester_citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.citizen_id"), index=True)
+    other_citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.citizen_id"), index=True)
+    current_relationship_type: Mapped[str] = mapped_column(String(20))
+    proposed_relationship_type: Mapped[str] = mapped_column(String(20))
+    requester_reason: Mapped[str] = mapped_column(String(500))
+    other_party_status: Mapped[str] = mapped_column(String(20), default="PENDING")
+    other_party_reason: Mapped[str] = mapped_column(String(500), default="")
+    status: Mapped[str] = mapped_column(String(20), default="PENDING", index=True)
+    reviewed_by: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    decision_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
+class FamilyRelationshipCorrectionAuditEvent(Base):
+    __tablename__ = "family_relationship_correction_audit_events"
+    event_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    correction_id: Mapped[str] = mapped_column(ForeignKey("family_relationship_correction_requests.correction_id"), index=True)
+    event_type: Mapped[str] = mapped_column(String(40))
+    actor_id: Mapped[str] = mapped_column(String(80))
+    details: Mapped[str] = mapped_column(Text, default="")
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
