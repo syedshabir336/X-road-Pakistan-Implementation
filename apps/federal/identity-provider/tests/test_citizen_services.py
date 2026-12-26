@@ -156,6 +156,11 @@ def test_family_relationship_requires_supervisor_review_and_centre_scope(monkeyp
         })
         assert target_session.status_code == 200
         target_headers = {"Authorization": "Bearer " + target_session.json()["access_token"]}
+        incoming = client.get("/api/v1/citizens/me/family-relationship-requests", headers=target_headers)
+        assert incoming.status_code == 200
+        assert incoming.json()[0]["request_id"] == request_id
+        target_notices = client.get("/api/v1/citizens/me/notifications", headers=target_headers)
+        assert "FAMILY_RELATIONSHIP_CONSENT_REQUIRED" in {item["event_type"] for item in target_notices.json()}
         consent = client.post(
             f"/api/v1/citizens/me/family-relationship-requests/{request_id}/consent",
             headers=target_headers,
