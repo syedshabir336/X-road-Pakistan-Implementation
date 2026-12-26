@@ -78,7 +78,9 @@ API keys follow the Central Server management pattern: they are associated with 
 
 - Create: `POST /api/v1/admin/api-keys` (System Administrator)
 - List metadata: `GET /api/v1/admin/api-keys` (System Administrator or Security Officer)
+- Edit roles: `PUT /api/v1/admin/api-keys/{api_key_id}/roles` (System Administrator or Security Officer; revoked keys cannot be edited)
 - Revoke: `DELETE /api/v1/admin/api-keys/{api_key_id}` (System Administrator or Security Officer)
+- Review security events: `GET /api/v1/admin/security-audit` (System Administrator or Security Officer)
 
 The key is sent as `Authorization: X-Road-ApiKey token=<key>`. This is an application-local management credential using the documented X-Road header convention; it is not a Central Server API key and does not authenticate a member-to-member X-Road message. The allowed key roles are Registration Officer, System Administrator, Security Officer, Service Administrator and Observer.
 
