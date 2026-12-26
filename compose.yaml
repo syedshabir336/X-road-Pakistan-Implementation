@@ -225,6 +225,33 @@ services:
     depends_on: [cs, ca]
     restart: unless-stopped
 
+  # SS5: dedicated Balochistan civil-registration provider Security Server.
+  # Member/subsystem registration, trust anchor, certificates and service ACLs
+  # are completed by an authorised X-Road administrator after startup.
+  ss5:
+    image: niis/xroad-security-server-sidecar:7.8.3
+    container_name: pakgov-xroad-ss5
+    hostname: ss5
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:5000:4000"
+      - "127.0.0.1:5080:8080"
+      - "127.0.0.1:5443:8443"
+    volumes:
+      - ss5-db-data:/var/lib/postgresql/16/main
+      - ss5-conf-data:/etc/xroad
+      - ss5-archive-data:/var/lib/xroad
+    networks: [xroad-network]
+    depends_on:
+      cs:
+        condition: service_started
+      ca:
+        condition: service_started
+      balochistan-civil-api:
+        condition: service_healthy
+    restart: unless-stopped
+
   # SS3: provincial agency/provider placeholder.
   ss3:
     image: niis/xroad-security-server-sidecar:7.8.3
@@ -263,6 +290,9 @@ volumes:
   ss3-db-data:
   ss3-conf-data:
   ss3-archive-data:
+  ss5-db-data:
+  ss5-conf-data:
+  ss5-archive-data:
 
 networks:
   default:
