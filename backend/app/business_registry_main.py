@@ -36,7 +36,9 @@ def require_registrar_key(x_registry_admin_key:str|None=Header(default=None),db:
             if stored is not None:
                 now=datetime.now(timezone.utc)
                 expiry=stored.expires_at
-                if stored.revoked_at is not None or (expiry is not None and expiry.replace(tzinfo=timezone.utc)<=now):
+                if expiry is not None:
+                    expiry=expiry.replace(tzinfo=timezone.utc) if expiry.tzinfo is None else expiry.astimezone(timezone.utc)
+                if stored.revoked_at is not None or (expiry is not None and expiry<=now):
                     raise HTTPException(status_code=401,detail="Registrar credential is expired or revoked.")
                 return {"registrar_id":stored.registrar_id,"authority":stored.authority,"province":stored.province,"roles":stored.roles,"legacy":False}
         for item in credentials:
@@ -144,7 +146,7 @@ def submit_business(business_id:str,db:Session=Depends(get_db)):
     db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="APPLICATION_SUBMITTED",previous_status=previous,new_status=business.status,actor=business.applicant_reference))
     db.commit(); db.refresh(business); return business
 @app.post("/api/v1/business-registry/businesses/{business_id}/workflow",response_model=BusinessOut)
-def progress_business(business_id:str,action:BusinessWorkflowAction,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
+def progress_business(business_id:str,action:BusinessWorkflowAction,actor:dict=Depends(require_registrar_key),db:Session=Depends(get_db)):
     business=db.get(Business,business_id)
     if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
     if action.action not in TRANSITIONS.get(business.status,set()): raise HTTPException(status_code=409,detail=f"Invalid transition from {business.status} to {action.action}.")
