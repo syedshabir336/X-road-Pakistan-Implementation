@@ -121,6 +121,8 @@ class FamilyRelationshipRequest(Base):
     related_citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.citizen_id"), index=True)
     relationship_type: Mapped[str] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(20), default="PENDING", index=True)
+    related_party_status: Mapped[str] = mapped_column(String(20), default="PENDING")
+    related_party_responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     note: Mapped[str] = mapped_column(String(500), default="")
     decision_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     reviewed_by: Mapped[str | None] = mapped_column(String(80), nullable=True)
