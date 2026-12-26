@@ -93,3 +93,39 @@ class OwnershipChangeOut(BaseModel):
     registrar_note:str|None
     created_at:datetime
     decided_at:datetime|None
+
+
+class RegistrarCredentialCreate(BaseModel):
+    registrar_id:str=Field(min_length=3,max_length=120)
+    authority:Literal["FEDERAL_SECP","PROVINCIAL_REGISTRAR"]
+    province:Province|None=None
+    roles:list[Literal["REGISTRAR","SUPERVISOR","AUDITOR"]]=Field(min_length=1)
+    expires_at:datetime|None=None
+    @model_validator(mode="after")
+    def validate_scope_and_expiry(self):
+        if self.authority=="PROVINCIAL_REGISTRAR" and self.province is None:
+            raise ValueError("Provincial registrar credentials require a province.")
+        if self.authority=="FEDERAL_SECP" and self.province is not None:
+            raise ValueError("Federal SECP credentials cannot specify a province.")
+        if self.expires_at is not None and self.expires_at<=datetime.now().astimezone():
+            raise ValueError("Credential expiry must be in the future.")
+        if len(set(self.roles))!=len(self.roles):
+            raise ValueError("Credential roles must be unique.")
+        return self
+class RegistrarCredentialIssued(BaseModel):
+    credential_id:str
+    registrar_id:str
+    authority:str
+    province:str|None
+    roles:list[str]
+    api_key:str
+    expires_at:datetime|None
+class RegistrarCredentialOut(BaseModel):
+    credential_id:str
+    registrar_id:str
+    authority:str
+    province:str|None
+    roles:list[str]
+    created_at:datetime
+    expires_at:datetime|None
+    revoked_at:datetime|None
