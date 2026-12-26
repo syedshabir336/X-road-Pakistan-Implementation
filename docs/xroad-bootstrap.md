@@ -8,23 +8,24 @@ This repository provisions a **test-only X-Road 7 topology**. Starting container
 - Test CA (OCSP/TSA): `ca`
 - `ss1`: management services and synthetic NADRA provider
 - `ss2`: federal/agency consumer
-- `ss3`: provincial service provider placeholder
+- `ss3`: Sindh provincial synthetic directory provider
 - Synthetic NADRA API: `nadra-api:8000`, attached to both the app network and X-Road network
 - PostgreSQL: app network only; not attached to the X-Road network
+- Sindh directory API: `sindh-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
 
 ## Initial configuration sequence
 
 1. Start the stack with `docker compose up -d`.
 2. Wait for the Central Server and Security Server administration UIs to become ready.
 3. Configure the Central Server's initial global configuration and test trust services using the NIIS X-Road 7 workshop guide.
-4. Create the local X-Road instance identifier `TEST` and register the demo members/subsystems used in this guide: NADRA member `TEST/GOV/PK-DEMO-NADRA` with subsystem `NADRA-REGISTRY`; federal member `TEST/GOV/PK-DEMO-FEDERAL` with subsystem `IDENTITY-PORTAL`; and, later, Sindh member `TEST/GOV/PK-DEMO-SINDH`. These are illustrative local IDs, not real registrations.
+4. Create the local X-Road instance identifier `TEST` and register the demo members/subsystems used in this guide: NADRA member `TEST/GOV/PK-DEMO-NADRA` with subsystem `NADRA-REGISTRY`; federal member `TEST/GOV/PK-DEMO-FEDERAL` with subsystem `IDENTITY-PORTAL`; and Sindh member `TEST/GOV/PK-DEMO-SINDH` with subsystem `PROVINCIAL-SERVICES`. These are illustrative local IDs, not real registrations.
 5. Register each Security Server against the local Central Server and import the local test CA certificates as instructed by NIIS.
 6. Add the NADRA demo subsystem `TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY` as a service provider on SS1.
 7. In SS1, add a REST service using **OpenAPI 3 Description** URL `http://pakgov-synthetic-nadra:8000/xroad/openapi.json` and service code `SyntheticNADRA`. The OpenAPI `servers.url` points to `http://pakgov-synthetic-nadra:8000`. Enable the imported service and confirm that `POST /api/v1/identity/verify` appears as an endpoint. The API container is attached to `pakgov-xroad-network`; the database is deliberately not.
 8. Add/register the consumer subsystem `TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL` on SS2. On SS1, grant this consumer access to the `POST /api/v1/identity/verify` endpoint only, then enable/approve the access right as required by the Central Server configuration.
-9. From the federal consumer container, invoke the SS2 client-proxy URL. For the demo IDs and service code above, the URL is `http://pakgov-xroad-ss2:8080/r1/TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY/SyntheticNADRA/api/v1/identity/verify`. The `X-Road-Client` header must be `TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL`. Test through SS2, not by calling the provider API directly, and inspect the X-Road message log/audit data.
+9. On SS3, add the Sindh demo subsystem `TEST/GOV/PK-DEMO-SINDH/PROVINCIAL-SERVICES` as a provider. Import the REST service using OpenAPI 3 Description URL `http://pakgov-synthetic-sindh:8000/xroad/openapi.json` and service code `SindhDirectory`. The OpenAPI server points to `http://pakgov-synthetic-sindh:8000`. Enable the imported district-directory operations. This provider has its own database volume and does not share the NADRA database.\n10. From the federal consumer container, invoke the SS2 client-proxy URL. For the demo IDs and service code above, the URL is `http://pakgov-xroad-ss2:8080/r1/TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY/SyntheticNADRA/api/v1/identity/verify`. The `X-Road-Client` header must be `TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL`. Test through SS2, not by calling the provider API directly, and inspect the X-Road message log/audit data.
 
-## Federal consumer integration
+## Sindh provincial provider\n\nThe independent Sindh directory API is exposed locally at `http://localhost:8200` (Swagger UI: `/docs`). It contains fictional directory entries only and does not represent an official government directory.\n\n- List entries: `GET /api/v1/sindh/districts`\n- Filter by division: `GET /api/v1/sindh/districts?division=Karachi`\n- Retrieve one entry: `GET /api/v1/sindh/districts/SD-SYN-KHI-CENTRAL`\n- Provider OpenAPI for SS3: `GET /xroad/openapi.json`\n\nIts database is persisted separately in the `sindh-data` Docker volume. The container joins the X-Road network, but it is not yet registered with the Central Server and no X-Road trust or access rights are created automatically.\n\n## Federal consumer integration
 
 The backend includes a separate consumer-facing route:
 
