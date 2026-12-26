@@ -9,10 +9,10 @@ from .centre_security import require_centre_staff, require_role
 from .citizen_notifications import notify
 from .citizen_security import require_citizen
 from .database import get_db
-from .family_schemas import FamilyRelationshipConsent, FamilyRelationshipCreate, FamilyRelationshipDecision
+from .family_schemas import (FamilyRelationshipConsent, FamilyRelationshipCreate, FamilyRelationshipDecision,\n    FamilyRelationshipCorrectionCreate, FamilyRelationshipCorrectionConsent, FamilyRelationshipCorrectionDecision)
 from .models import (
     Citizen, EnrolmentApplication, FamilyRelationship,
-    FamilyRelationshipAuditEvent, FamilyRelationshipRequest,
+    FamilyRelationshipAuditEvent, FamilyRelationshipRequest,\n    FamilyRelationshipCorrectionRequest, FamilyRelationshipCorrectionAuditEvent,
 )
 
 router = APIRouter(tags=["family-relationships"])
@@ -321,3 +321,181 @@ def get_my_family_tree(
         "source": "APPROVED_SYNTHETIC_RELATIONSHIPS",
         "authoritative_nadra_data": False,
     }
+
+
+def _correction_out(row: FamilyRelationshipCorrectionRequest) -> dict:
+    return {
+        "correction_id": row.correction_id,
+        "relationship_id": row.relationship_id,
+        "requester_citizen_id": row.requester_citizen_id,
+        "other_citizen_id": row.other_citizen_id,
+        "current_relationship_type": row.current_relationship_type,
+        "proposed_relationship_type": row.proposed_relationship_type,
+        "requester_reason": row.requester_reason,
+        "other_party_status": row.other_party_status,
+        "other_party_reason": row.other_party_reason,
+        "status": row.status,
+        "decision_reason": row.decision_reason,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+    }
+
+
+@router.get("/api/v1/citizens/me/family-corrections")
+def list_my_family_corrections(
+    citizen_id: str = Depends(require_citizen),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(select(FamilyRelationshipCorrectionRequest).where(or_(
+        FamilyRelationshipCorrectionRequest.requester_citizen_id == citizen_id,
+        FamilyRelationshipCorrectionRequest.other_citizen_id == citizen_id,
+    )).order_by(FamilyRelationshipCorrectionRequest.created_at.desc()).limit(100)).all()
+    return [_correction_out(row) for row in rows]
+
+
+@router.post("/api/v1/citizens/me/family-relationships/{relationship_id}/corrections", status_code=201)
+def submit_family_correction(
+    relationship_id: str,
+    payload: FamilyRelationshipCorrectionCreate,
+    citizen_id: str = Depends(require_citizen),
+    db: Session = Depends(get_db),
+):
+    link = db.get(FamilyRelationship, relationship_id)
+    if not link or citizen_id not in (link.requester_citizen_id, link.related_citizen_id):
+        raise HTTPException(status_code=404, detail="Approved family relationship not found")
+    first = db.get(Citizen, link.requester_citizen_id)
+    second = db.get(Citizen, link.related_citizen_id)
+    if not first or not second or first.data_classification != "SYNTHETIC" or second.data_classification != "SYNTHETIC":
+        raise HTTPException(status_code=403, detail="Corrections are limited to synthetic demonstration relationships")
+    if payload.proposed_relationship_type == link.relationship_type:
+        raise HTTPException(status_code=422, detail="Proposed relationship type is unchanged")
+    pending = db.scalar(select(FamilyRelationshipCorrectionRequest).where(
+        FamilyRelationshipCorrectionRequest.relationship_id == relationship_id,
+        FamilyRelationshipCorrectionRequest.status == "PENDING",
+    ))
+    if pending:
+        raise HTTPException(status_code=409, detail="A correction request is already pending for this relationship")
+    other_id = link.related_citizen_id if citizen_id == link.requester_citizen_id else link.requester_citizen_id
+    row = FamilyRelationshipCorrectionRequest(
+        correction_id=str(uuid.uuid4()), relationship_id=relationship_id,
+        requester_citizen_id=citizen_id, other_citizen_id=other_id,
+        current_relationship_type=link.relationship_type,
+        proposed_relationship_type=payload.proposed_relationship_type,
+        requester_reason=payload.reason.strip(),
+    )
+    db.add(row)
+    db.flush()
+    db.add(FamilyRelationshipCorrectionAuditEvent(
+        correction_id=row.correction_id, event_type="SUBMITTED",
+        actor_id=citizen_id, details=payload.reason.strip(),
+    ))
+    notify(db, other_id, "FAMILY_RELATIONSHIP_CORRECTION_CONSENT_REQUIRED")
+    db.commit()
+    db.refresh(row)
+    return _correction_out(row)
+
+
+@router.post("/api/v1/citizens/me/family-corrections/{correction_id}/consent")
+def respond_to_family_correction(
+    correction_id: str,
+    payload: FamilyRelationshipCorrectionConsent,
+    citizen_id: str = Depends(require_citizen),
+    db: Session = Depends(get_db),
+):
+    row = db.get(FamilyRelationshipCorrectionRequest, correction_id)
+    if not row or row.other_citizen_id != citizen_id:
+        raise HTTPException(status_code=404, detail="Family correction request not found")
+    if row.status != "PENDING" or row.other_party_status != "PENDING":
+        raise HTTPException(status_code=409, detail="This correction request can no longer receive a response")
+    row.other_party_status = "ACCEPTED" if payload.decision == "ACCEPT" else "DECLINED"
+    row.other_party_reason = payload.reason.strip()
+    row.updated_at = datetime.now(timezone.utc)
+    if payload.decision == "DECLINE":
+        row.status = "REJECTED"
+        row.decision_reason = "Other citizen declined the proposed correction"
+    db.add(FamilyRelationshipCorrectionAuditEvent(
+        correction_id=row.correction_id, event_type="OTHER_PARTY_" + payload.decision,
+        actor_id=citizen_id, details=payload.reason.strip(),
+    ))
+    notify(db, row.requester_citizen_id, "FAMILY_RELATIONSHIP_CORRECTION_" + payload.decision)
+    db.commit()
+    db.refresh(row)
+    return _correction_out(row)
+
+
+@router.get("/api/v1/centres/family-corrections")
+def list_centre_family_corrections(
+    status: str = Query(default="PENDING", pattern="^(PENDING|APPROVED|REJECTED)$"),
+    limit: int = Query(default=50, ge=1, le=100),
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    rows = db.scalars(select(FamilyRelationshipCorrectionRequest).where(
+        FamilyRelationshipCorrectionRequest.status == status,
+    ).order_by(FamilyRelationshipCorrectionRequest.created_at.asc()).limit(limit)).all()
+    output = []
+    for row in rows:
+        if _staff_can_review(db, staff, row.requester_citizen_id, row.other_citizen_id):
+            output.append(_correction_out(row))
+    return output
+
+
+@router.post("/api/v1/centres/family-corrections/{correction_id}/decision")
+def decide_family_correction(
+    correction_id: str,
+    payload: FamilyRelationshipCorrectionDecision,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    row = db.get(FamilyRelationshipCorrectionRequest, correction_id)
+    if not row or not _staff_can_review(db, staff, row.requester_citizen_id, row.other_citizen_id):
+        raise HTTPException(status_code=404, detail="Family correction request not found")
+    if row.status != "PENDING":
+        raise HTTPException(status_code=409, detail="Only pending correction requests can be decided")
+    if payload.decision == "APPROVE":
+        if row.other_party_status != "ACCEPTED":
+            raise HTTPException(status_code=409, detail="The other citizen must consent before correction approval")
+        link = db.get(FamilyRelationship, row.relationship_id)
+        if not link:
+            raise HTTPException(status_code=409, detail="The approved relationship no longer exists")
+        if link.relationship_type != row.current_relationship_type:
+            raise HTTPException(status_code=409, detail="The relationship changed after this correction was submitted")
+        link.relationship_type = row.proposed_relationship_type
+        event_type = "APPROVED"
+    else:
+        event_type = "REJECTED"
+    row.status = event_type
+    row.reviewed_by = staff["staff_id"]
+    row.decision_reason = payload.reason.strip()
+    row.updated_at = datetime.now(timezone.utc)
+    db.add(FamilyRelationshipCorrectionAuditEvent(
+        correction_id=row.correction_id, event_type=event_type,
+        actor_id=staff["staff_id"], details=payload.reason.strip(),
+    ))
+    notify(db, row.requester_citizen_id, "FAMILY_RELATIONSHIP_CORRECTION_" + event_type)
+    notify(db, row.other_citizen_id, "FAMILY_RELATIONSHIP_CORRECTION_" + event_type)
+    db.commit()
+    db.refresh(row)
+    return _correction_out(row)
+
+
+@router.get("/api/v1/centres/family-corrections/{correction_id}/audit")
+def family_correction_audit(
+    correction_id: str,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "CENTRE_SUPERVISOR", "NADRA_ADMIN")
+    row = db.get(FamilyRelationshipCorrectionRequest, correction_id)
+    if not row or not _staff_can_review(db, staff, row.requester_citizen_id, row.other_citizen_id):
+        raise HTTPException(status_code=404, detail="Family correction request not found")
+    events = db.scalars(select(FamilyRelationshipCorrectionAuditEvent).where(
+        FamilyRelationshipCorrectionAuditEvent.correction_id == correction_id,
+    ).order_by(FamilyRelationshipCorrectionAuditEvent.event_id)).all()
+    return [{
+        "event_id": event.event_id, "event_type": event.event_type,
+        "actor_id": event.actor_id, "details": event.details,
+        "occurred_at": event.occurred_at,
+    } for event in events]
