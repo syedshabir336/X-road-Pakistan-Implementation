@@ -84,6 +84,21 @@ API keys follow the Central Server management pattern: they are associated with 
 
 The key is sent as `Authorization: X-Road-ApiKey token=<key>`. This is an application-local management credential using the documented X-Road header convention; it is not a Central Server API key and does not authenticate a member-to-member X-Road message. The allowed key roles are Registration Officer, System Administrator, Security Officer, Service Administrator and Observer.
 
+## X-Road consumer subsystem enforcement
+
+The X-Road REST service description is served at `GET /xroad/openapi.json`. Every operation declares the mandatory `X-Road-Client` protocol header. Protected registration, record, workflow and history operations additionally require the civil-registry bearer token; the synthetic office directory is read-only and does not require that application token.
+
+Configure exact consumer subsystem identifiers using:
+
+```dotenv
+BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT=true
+BALOCHISTAN_CIVIL_XROAD_ALLOWED_CLIENTS=TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL
+```
+
+Multiple approved consumers may be comma-separated. An empty allowlist denies all requests that include an X-Road client header. When `BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT=true`, requests without the header are also denied. The application allowlist supplements, but never replaces, SS5's own service-level and endpoint-level access rights.
+
+Compose connects the civil API only to a dedicated internal backend network shared with SS5. Other X-Road Security Servers cannot directly route to the civil API. The loopback host port is retained only for local synthetic testing; remove it for a real deployment. A directly exposed API must never trust a caller-supplied `X-Road-Client` header as identity proof: the Security Server must validate the signed X-Road exchange before forwarding the request.
+
 ## X-Road responsibilities and deployment
 
 The X-Road Central Server owns the member/subsystem and Security Server registry, trust policy and signed global configuration. Each Security Server uses registered authentication certificates to establish trusted connections. The provider Security Server controls which consumer member/subsystems may invoke the published service. In this repository, SS5 is the intended Balochistan civil-registry provider.
