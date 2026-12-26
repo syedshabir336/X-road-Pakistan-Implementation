@@ -91,10 +91,31 @@ def bootstrap_users(db: Session):
     db.commit()
 
 
+def check_xroad_client(client: str | None):
+    require_xroad = os.getenv("BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT", "false").lower() in {"1", "true", "yes"}
+    allowed = {
+        item.strip() for item in os.getenv("BALOCHISTAN_CIVIL_XROAD_ALLOWED_CLIENTS", "").split(",")
+        if item.strip()
+    }
+    if not client:
+        if require_xroad:
+            raise HTTPException(status_code=403, detail="An X-Road consumer identity is required.")
+        return None
+    if client not in allowed:
+        raise HTTPException(status_code=403, detail="This X-Road consumer subsystem is not authorised for the civil-registry service.")
+    return client
+
+
+def xroad_client_dependency(x_road_client: str | None = Header(default=None, alias="X-Road-Client")):
+    return check_xroad_client(x_road_client)
+
+
 def authenticated_user(
     authorization: str | None = Header(default=None),
+    x_road_client: str | None = Header(default=None, alias="X-Road-Client"),
     db: Session = Depends(get_db),
 ):
+    check_xroad_client(x_road_client)
     if not authorization:
         raise HTTPException(status_code=401, detail="Authentication required.")
     if authorization.startswith("Bearer "):
@@ -386,6 +407,7 @@ def list_local_government_offices(
     office_type: str | None = Query(default=None, pattern="^(MUNICIPAL_CORPORATION|MUNICIPAL_COMMITTEE|TOWN_COMMITTEE|DISTRICT_COUNCIL)$"),
     district_code: str | None = None,
     db: Session = Depends(get_db),
+    _xroad_client: str | None = Depends(xroad_client_dependency),
 ):
     stmt = select(LocalGovernmentOffice).order_by(LocalGovernmentOffice.district_name, LocalGovernmentOffice.office_name)
     if office_type:
