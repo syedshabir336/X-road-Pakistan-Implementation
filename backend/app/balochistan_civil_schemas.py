@@ -76,3 +76,17 @@ class CivilRegistrationAuditOut(BaseModel):
     actor: str
     note: str | None
     occurred_at: datetime
+
+
+class LocalGovernmentOfficeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    office_code: str
+    office_name: str
+    office_type: Literal["MUNICIPAL_CORPORATION", "MUNICIPAL_COMMITTEE", "TOWN_COMMITTEE", "DISTRICT_COUNCIL"]
+    district_code: str
+    district_name: str
+    tehsil_or_town: str
+    parent_office_code: str | None
+    is_demo: bool
+    data_classification: str
