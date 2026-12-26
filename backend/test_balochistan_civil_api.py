@@ -212,3 +212,22 @@ def test_xroad_consumer_allowlist_is_enforced(monkeypatch):
         assert client.get("/api/v1/admin/me", headers={**auth(token), **denied}).status_code == 403
     finally:
         close_client(client, engine)
+
+
+def test_xroad_openapi_declares_consumer_identity_and_bearer_security(monkeypatch):
+    client, engine = make_test_client(monkeypatch)
+    try:
+        spec = client.get("/xroad/openapi.json")
+        assert spec.status_code == 200
+        document = spec.json()
+        directory = document["paths"]["/api/v1/balochistan/local-government-offices"]["get"]
+        submit = document["paths"]["/api/v1/balochistan/civil-registrations"]["post"]
+        assert any(
+            parameter["name"] == "X-Road-Client" and parameter["required"] is True
+            for parameter in directory["parameters"]
+        )
+        assert directory["security"] == []
+        assert submit["security"] == [{"BearerAuth": []}]
+        assert document["components"]["securitySchemes"]["BearerAuth"]["scheme"] == "bearer"
+    finally:
+        close_client(client, engine)
