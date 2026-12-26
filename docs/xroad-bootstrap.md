@@ -17,7 +17,7 @@ This repository provisions a **test-only X-Road 7 topology**. Starting container
 1. Start the stack with `docker compose up -d`.
 2. Wait for the Central Server and Security Server administration UIs to become ready.
 3. Configure the Central Server's initial global configuration and test trust services using the NIIS X-Road 7 workshop guide.
-4. Register member organizations/subsystems using clearly marked demo identifiers, for example `GOV/PK-DEMO-NADRA`, `GOV/PK-DEMO-FEDERAL`, and `GOV/PK-DEMO-SINDH`. These are illustrative local IDs, not real registrations.
+4. Create the local X-Road instance identifier `TEST` and register the demo members/subsystems used in this guide: NADRA member `TEST/GOV/PK-DEMO-NADRA` with subsystem `NADRA-REGISTRY`; federal member `TEST/GOV/PK-DEMO-FEDERAL` with subsystem `IDENTITY-PORTAL`; and, later, Sindh member `TEST/GOV/PK-DEMO-SINDH`. These are illustrative local IDs, not real registrations.
 5. Register each Security Server against the local Central Server and import the local test CA certificates as instructed by NIIS.
 6. Add the NADRA demo subsystem `TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY` as a service provider on SS1.
 7. In SS1, add a REST service using **OpenAPI 3 Description** URL `http://pakgov-synthetic-nadra:8000/xroad/openapi.json` and service code `SyntheticNADRA`. The OpenAPI `servers.url` points to `http://pakgov-synthetic-nadra:8000`. Enable the imported service and confirm that `POST /api/v1/identity/verify` appears as an endpoint. The API container is attached to `pakgov-xroad-network`; the database is deliberately not.
