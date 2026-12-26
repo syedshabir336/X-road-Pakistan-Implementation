@@ -17,6 +17,12 @@ from .models import (
 
 router = APIRouter(tags=["family-relationships"])
 
+_INVERSE_RELATIONSHIPS = {
+    "PARENT": "CHILD", "CHILD": "PARENT", "SPOUSE": "SPOUSE",
+    "SIBLING": "SIBLING", "GUARDIAN": "DEPENDENT",
+    "DEPENDENT": "GUARDIAN", "OTHER": "OTHER",
+}
+
 
 def _staff_can_review(db: Session, staff: dict, requester_id: str, related_id: str) -> bool:
     if "NADRA_ADMIN" in staff["roles"]:
@@ -152,7 +158,7 @@ def list_my_relationships(
     return [{
         "relationship_id": row.relationship_id,
         "related_citizen_id": row.related_citizen_id if row.requester_citizen_id == citizen_id else row.requester_citizen_id,
-        "relationship_type": row.relationship_type if row.requester_citizen_id == citizen_id else "RELATED_TO_REQUESTER",
+        "relationship_type": row.relationship_type if row.requester_citizen_id == citizen_id else _INVERSE_RELATIONSHIPS[row.relationship_type],
         "created_at": row.created_at,
     } for row in rows]
 
