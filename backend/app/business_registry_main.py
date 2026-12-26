@@ -7,8 +7,8 @@ from fastapi import Depends,FastAPI,Header,HTTPException,Query,status
 from sqlalchemy import create_engine,select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session,sessionmaker
-from .business_registry_models import Business,BusinessOwner,BusinessRegistryBase,BusinessRegistryEvent,BusinessStatutoryFiling
-from .business_registry_schemas import BusinessCreate,BusinessOut,BusinessWorkflowAction,PublicBusinessOut,StatutoryFilingCreate,StatutoryFilingDecision,StatutoryFilingOut
+from .business_registry_models import Business,BusinessOwner,BusinessRegistryBase,BusinessRegistryEvent,BusinessStatutoryFiling,BusinessOwnershipChange
+from .business_registry_schemas import BusinessCreate,BusinessOut,BusinessWorkflowAction,PublicBusinessOut,StatutoryFilingCreate,StatutoryFilingDecision,StatutoryFilingOut,OwnershipChangeCreate,OwnershipChangeDecision,OwnershipChangeOut
 DATABASE_URL=os.getenv("BUSINESS_REGISTRY_DATABASE_URL","sqlite:///./business_registry_synthetic.db")
 CONNECT_ARGS={"check_same_thread":False} if DATABASE_URL.startswith("sqlite") else {}
 engine=create_engine(DATABASE_URL,connect_args=CONNECT_ARGS,pool_pre_ping=True)
@@ -114,3 +114,48 @@ def decide_statutory_filing(filing_id:str,payload:StatutoryFilingDecision,actor:
     filing.decided_at=datetime.now(timezone.utc)
     db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=filing.business_id,event_type=f"STATUTORY_FILING_{payload.decision}",previous_status="SUBMITTED",new_status=payload.decision,actor=actor,note=payload.registrar_note or filing.filing_type))
     db.commit(); db.refresh(filing); return filing
+
+@app.post("/api/v1/business-registry/businesses/{business_id}/ownership-changes",response_model=OwnershipChangeOut,status_code=status.HTTP_201_CREATED)
+def submit_ownership_change(business_id:str,payload:OwnershipChangeCreate,db:Session=Depends(get_db)):
+    business=db.get(Business,business_id)
+    if business is None: raise HTTPException(status_code=404,detail="Business registration not found.")
+    if business.status!="ACTIVE": raise HTTPException(status_code=409,detail="Ownership changes require an active registration.")
+    if business.entity_type=="SINGLE_MEMBER_COMPANY" and len([o for o in payload.owners if o.role=="SHAREHOLDER"])!=1:
+        raise HTTPException(status_code=422,detail="A single-member company requires exactly one shareholder.")
+    if business.entity_type=="SOLE_PROPRIETORSHIP" and len([o for o in payload.owners if o.role=="PROPRIETOR"])!=1:
+        raise HTTPException(status_code=422,detail="A sole proprietorship requires exactly one proprietor.")
+    if business.entity_type=="PARTNERSHIP_FIRM" and len([o for o in payload.owners if o.role=="PARTNER"])<2:
+        raise HTTPException(status_code=422,detail="A partnership firm requires at least two partners.")
+    change=BusinessOwnershipChange(change_id=str(uuid4()),business_id=business_id,
+        proposed_owners=[o.model_dump() for o in payload.owners],
+        authorized_share_capital=payload.authorized_share_capital,paid_up_share_capital=payload.paid_up_share_capital,
+        currency=payload.currency,reason=payload.reason,status="SUBMITTED",submitted_by=payload.submitted_by)
+    db.add(change)
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="OWNERSHIP_CHANGE_SUBMITTED",
+        previous_status=None,new_status="SUBMITTED",actor=payload.submitted_by,note=payload.reason))
+    db.commit(); db.refresh(change); return change
+
+@app.get("/api/v1/business-registry/businesses/{business_id}/ownership-changes",response_model=list[OwnershipChangeOut])
+def list_ownership_changes(business_id:str,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
+    if db.get(Business,business_id) is None: raise HTTPException(status_code=404,detail="Business registration not found.")
+    return db.scalars(select(BusinessOwnershipChange).where(BusinessOwnershipChange.business_id==business_id).order_by(BusinessOwnershipChange.created_at.desc())).all()
+
+@app.post("/api/v1/business-registry/ownership-changes/{change_id}/decision",response_model=OwnershipChangeOut)
+def decide_ownership_change(change_id:str,payload:OwnershipChangeDecision,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
+    change=db.get(BusinessOwnershipChange,change_id)
+    if change is None: raise HTTPException(status_code=404,detail="Ownership change request not found.")
+    if change.status!="SUBMITTED": raise HTTPException(status_code=409,detail="Only submitted ownership changes can receive a decision.")
+    business=db.get(Business,change.business_id)
+    if payload.decision=="ACCEPTED":
+        db.query(BusinessOwner).filter(BusinessOwner.business_id==business.business_id).delete(synchronize_session=False)
+        for owner in change.proposed_owners:
+            db.add(BusinessOwner(owner_id=str(uuid4()),business_id=business.business_id,**owner))
+        change.status="ACCEPTED"
+    else:
+        change.status="REJECTED"
+    change.registrar_note=payload.registrar_note
+    change.decided_at=datetime.now(timezone.utc)
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business.business_id,
+        event_type=f"OWNERSHIP_CHANGE_{change.status}",previous_status="SUBMITTED",new_status=change.status,
+        actor=actor,note=payload.registrar_note or change.reason))
+    db.commit(); db.refresh(change); return change
