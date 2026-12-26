@@ -29,6 +29,7 @@ def api(monkeypatch):
     monkeypatch.setattr(civil, "engine", engine)
     monkeypatch.setattr(civil, "SessionLocal", sessionmaker(bind=engine, autoflush=False, autocommit=False))
     monkeypatch.setenv("BALOCHISTAN_CIVIL_AUTH_SECRET", "test-suite-secret-with-at-least-32-bytes")
+    monkeypatch.setenv("BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT", "false")
     users = {
         "prov": {"subject": "Test Provincial Admin", "roles": ["PROVINCIAL_ADMIN"], **hash_password("provincial-test-password")},
         "reg": {"subject": "Demo Registrar", "roles": ["REGISTRAR"], "office_code": "LG-DEMO-QTA", **hash_password("registrar-test-password")},
