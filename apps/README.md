@@ -10,3 +10,8 @@ Each application must own its runtime entry point, dependency lock/requirements,
 Shared protocol code belongs in a separately versioned `packages/` library; it must not contain department-specific business rules or data models.
 
 The extracted `apps/` directories are the active source for root Compose services. The legacy `backend/` tree is retained temporarily for compatibility regression tests and migration reference; it is not the build context for deployed Compose services. Do not add new features to the legacy copy. Retire it only after compatibility tests and migration assets have been deliberately relocated or replaced.
+
+
+## Independent image publishing
+
+Each department can publish only its selected application image through [Publish department app image](../.github/workflows/publish-department-app-image.yml). Run the workflow manually on `main`, select one app, and provide a tag. It publishes that app to GitHub Container Registry (`ghcr.io`) with both the requested tag and an immutable commit-SHA tag. The workflow does not deploy to a runtime environment. Configure package visibility and consumer access in GitHub Packages before distributing images; production deployment still requires an approved hosting environment, secrets, approvals, and operational controls.
