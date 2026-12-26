@@ -56,11 +56,9 @@ apps/
     punjab/
     khyber-pakhtunkhwa/
     balochistan/
-packages/
-  xroad-client/              # shared protocol client only; no department business logic
 ```
 
-Independent source extractions now include `apps/federal/identity-provider/`, `apps/federal/business-registry/`, `apps/federal/interoperability-consumer/`, the Sindh, Punjab, and Khyber Pakhtunkhwa provincial directory apps, and separate Balochistan directory and civil-registration apps. All extracted applications have passed their standalone test and Docker-build workflows. The root Compose topology now builds the federal identity provider, federal consumer gateway, all four provincial directory providers, Balochistan civil-registration, and federal business registry from their own application directories. Civil-registration and business-registry Alembic histories are packaged with their respective services and run before startup. The Compose configuration validation workflow and compatibility backend regression tests have passed for the initial cutover. The compatibility backend remains in place until those final migrations and service cutovers are completed; this is a staged transition, not a claim that every service has already switched.
+Independent source extractions now include `apps/federal/identity-provider/`, `apps/federal/business-registry/`, `apps/federal/interoperability-consumer/`, the Sindh, Punjab, and Khyber Pakhtunkhwa provincial directory apps, and separate Balochistan directory and civil-registration apps. All extracted applications have passed their standalone test and Docker-build workflows. The root Compose topology now builds the federal identity provider, federal consumer gateway, all four provincial directory providers, Balochistan civil-registration, and federal business registry from their own application directories. Civil-registration and business-registry Alembic histories are packaged with their respective services and run before startup. The Compose configuration validation workflow and compatibility backend regression tests have passed for the initial cutover. The legacy `backend/` tree remains temporarily for compatibility regression tests and migration reference only; root Compose no longer builds services from it. It is not the active source for the extracted applications.
 
 The target operating model is independent departmental maintenance and release: no cross-department imports or shared databases, separate secrets and runtime identities, and versioned X-Road/API contracts for interdepartmental exchange. See [application ownership boundaries](apps/README.md), [federal apps](apps/federal/README.md), and [provincial apps](apps/provincial/README.md).
 
@@ -175,16 +173,15 @@ cd backend
 python -m pytest
 ```
 
-The Balochistan civil-registration service uses Alembic migrations; Docker Compose applies them before the API starts. See [`docs/balochistan-civil-database.md`](docs/balochistan-civil-database.md) for local migration, upgrade, downgrade, and test instructions.
+The Balochistan civil-registration and federal business-registry services each use their own Alembic migrations; Docker Compose applies them before the APIs start. See [`docs/balochistan-civil-database.md`](docs/balochistan-civil-database.md) for local migration, upgrade, downgrade, and test instructions.
 
 ## Roadmap
 
 1. Synthetic NADRA-style identity service and reproducible seed dataset.
 2. Complete X-Road local trust-domain bootstrap and publish the identity service.
-3. Add further synthetic federal service providers using independent subsystems.
-4. Add the Balochistan directory provider using a separate database and service description. (Implemented as a synthetic local provider.)
-5. Build the Balochistan local-government birth, death and marriage registration workflows. (Synthetic workflow and illustrative local-government office categories implemented; official jurisdiction mapping, legal rules, authentication and production controls remain outstanding.)
-5. Citizen portal, consent/authority workflows, and auditable service discovery.
+3. Complete the legacy backend retirement after compatibility-only tests and migration references are separated or retired.
+4. Add per-department image publishing and environment-specific deployment automation.
+5. Complete production architecture reviews, legal authority, security controls, operational ownership, and X-Road trust-domain governance before any real-data use.
 
 ## License
 
