@@ -20,10 +20,10 @@ services:
     restart: unless-stopped
 
   nadra-api:
-    build: ./backend
+    build: ./apps/federal/identity-provider
     container_name: pakgov-synthetic-nadra
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://pakistan_gov:local-demo-only-change-me@db:5432/pakistan_gov}
+      FEDERAL_IDENTITY_DATABASE_URL: ${FEDERAL_IDENTITY_DATABASE_URL:-postgresql+psycopg://pakistan_gov:local-demo-only-change-me@db:5432/pakistan_gov}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -42,7 +42,7 @@ services:
 
   # Federal consumer API: sends requests through SS2 when X-Road is configured.
   federal-api:
-    build: ./backend
+    build: ./apps/federal/interoperability-consumer
     container_name: pakgov-federal-consumer
     environment:
       XROAD_CLIENT_ID: ${XROAD_CLIENT_ID:-TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL}
@@ -62,9 +62,8 @@ services:
 
   # Sindh provincial provider: independent synthetic directory and isolated SQLite volume.
   sindh-api:
-    build: ./backend
+    build: ./apps/provincial/sindh
     container_name: pakgov-synthetic-sindh
-    command: ["uvicorn", "app.sindh_main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       SINDH_DATABASE_URL: sqlite:////data/sindh_synthetic.db
     ports:
@@ -82,9 +81,8 @@ services:
 
   # Punjab provincial provider: independent synthetic directory and isolated SQLite volume.
   punjab-api:
-    build: ./backend
+    build: ./apps/provincial/punjab
     container_name: pakgov-synthetic-punjab
-    command: ["uvicorn", "app.punjab_main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       PUNJAB_DATABASE_URL: sqlite:////data/punjab_synthetic.db
     ports:
@@ -102,9 +100,8 @@ services:
 
   # KP provincial provider: independent synthetic directory and isolated SQLite volume.
   kp-api:
-    build: ./backend
+    build: ./apps/provincial/khyber-pakhtunkhwa
     container_name: pakgov-synthetic-kp
-    command: ["uvicorn", "app.kp_main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       KP_DATABASE_URL: sqlite:////data/kp_synthetic.db
     ports:
@@ -122,9 +119,8 @@ services:
 
   # Balochistan provincial provider: independent synthetic directory and isolated SQLite volume.
   balochistan-api:
-    build: ./backend
+    build: ./apps/provincial/balochistan
     container_name: pakgov-synthetic-balochistan
-    command: ["uvicorn", "app.balochistan_main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       BALOCHISTAN_DATABASE_URL: sqlite:////data/balochistan_synthetic.db
     ports:
