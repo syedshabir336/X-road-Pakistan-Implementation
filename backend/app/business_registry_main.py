@@ -127,7 +127,8 @@ def submit_ownership_change(business_id:str,payload:OwnershipChangeCreate,db:Ses
     if business.entity_type=="PARTNERSHIP_FIRM" and len([o for o in payload.owners if o.role=="PARTNER"])<2:
         raise HTTPException(status_code=422,detail="A partnership firm requires at least two partners.")
     pending=db.scalar(select(BusinessOwnershipChange.change_id).where(BusinessOwnershipChange.business_id==business_id,BusinessOwnershipChange.status=="SUBMITTED"))
-    if pending: raise HTTPException(status_code=409,detail="An ownership change is already awaiting registrar review.")\n    next_authorized=payload.authorized_share_capital if payload.authorized_share_capital is not None else business.authorized_share_capital
+    if pending: raise HTTPException(status_code=409,detail="An ownership change is already awaiting registrar review.")
+    next_authorized=payload.authorized_share_capital if payload.authorized_share_capital is not None else business.authorized_share_capital
     next_paid=payload.paid_up_share_capital if payload.paid_up_share_capital is not None else business.paid_up_share_capital
     if next_authorized is not None and next_paid is not None and next_paid>next_authorized:
         raise HTTPException(status_code=422,detail="Paid-up share capital cannot exceed authorized share capital.")
