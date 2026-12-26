@@ -101,3 +101,14 @@ class CitizenServiceAuditEvent(Base):
     actor_id: Mapped[str] = mapped_column(String(80))
     details: Mapped[str] = mapped_column(Text, default="")
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class CitizenNotification(Base):
+    __tablename__ = "citizen_notifications"
+    notification_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.citizen_id"), index=True)
+    request_id: Mapped[str | None] = mapped_column(ForeignKey("citizen_service_requests.request_id"), nullable=True, index=True)
+    event_type: Mapped[str] = mapped_column(String(40), index=True)
+    message: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
