@@ -11,6 +11,7 @@ A local, synthetic-data implementation of a federated Pakistani digital-governme
 - X-Road 7 local test topology: Central Server, test CA, management/provider Security Server, consumer Security Server, and a separate provincial/provider Security Server.
 - A dedicated OpenAPI 3 description for publishing the synthetic identity-verification endpoint through X-Road.
 - A federal consumer FastAPI route that invokes the provider through SS2's client-proxy interface.
+- An independent Sindh provincial provider API with its own SQLite database, synthetic district directory, and SS3-ready OpenAPI description.
 - Docker Compose orchestration for local development.
 
 ## Architecture
@@ -29,7 +30,7 @@ Citizen / agency clients
   Consumer X-Road Security Server (SS2)
          |
          v
-  Federal / provincial agency services (future modules)
+  Federal consumer API (SS2)       Sindh directory API (SS3)
 
              X-Road Central Server
                      |
@@ -117,6 +118,8 @@ The local X-Road environment is based on NIIS's published Docker Compose test-en
 | GET | `/xroad/openapi.json` | Minimal OpenAPI 3 description to import on SS1 |
 | GET | `/api/v1/families/{family_id}` | Retrieve synthetic family group |
 
+The independent Sindh provider is available at `http://localhost:8200/docs`. Its routes are `GET /api/v1/sindh/districts` and `GET /api/v1/sindh/districts/{district_code}`. It uses a separate persistent SQLite volume and contains only fictional directory entries.
+
 Search supports `name`, `district`, `province`, and `limit`. Do not add real CNICs or personal information to this demo.
 
 See [`docs/xroad-bootstrap.md`](docs/xroad-bootstrap.md) for the member identifiers, SS1 OpenAPI import URL, SS2 client-proxy URL, and manual registration/access-right sequence. The federal consumer container listens on `http://localhost:8100`; it must be configured with the real local SS2 client-proxy URL only after the X-Road trust domain and provider access right are active.
@@ -143,8 +146,8 @@ python -m pytest
 
 1. Synthetic NADRA-style identity service and reproducible seed dataset.
 2. Complete X-Road local trust-domain bootstrap and publish the identity service.
-3. Federal service providers (tax, immigration, federal health) using independent subsystems.
-4. Provincial services for Sindh, Punjab, KP, and Balochistan.
+3. Add further synthetic federal service providers using independent subsystems.
+4. Expand provincial providers for Punjab, KP, and Balochistan using separate databases and service descriptions.
 5. Citizen portal, consent/authority workflows, and auditable service discovery.
 
 ## License
