@@ -86,6 +86,8 @@ def _run_screen(db: Session, staff_id: str) -> dict:
     history = db.scalars(select(FamilyMemberHistoryEvent)).all()
     today = date.today()
     by_id = {c.citizen_id: c for c in citizens}
+    citizen_by_identifier = {_normal(c.cnic): c.citizen_id for c in citizens}
+    application_by_id = {app.application_id: app for app in applications}
     pending: list[dict] = []
 
     def emit(citizen_id: str, rule: str, severity: str, score: int, summary: str,
@@ -137,22 +139,21 @@ def _run_screen(db: Session, staff_id: str) -> dict:
         # Repeated application profiles are independently visible when at
         # least one application can be safely anchored to a synthetic citizen.
         if len(application_ids) >= 2 and key[0] and key[1]:
-            app_by_id = {app.application_id: app for app in applications}
             anchors = set()
             for application_id in application_ids:
-                app = app_by_id[application_id]
+                app = application_by_id[application_id]
                 if app.citizen_id in by_id:
                     anchors.add(app.citizen_id)
-                for citizen in citizens:
-                    if _normal(citizen.cnic) == _normal(app.cnic):
-                        anchors.add(citizen.citizen_id)
+                matched_citizen = citizen_by_identifier.get(_normal(app.cnic))
+                if matched_citizen:
+                    anchors.add(matched_citizen)
             for citizen_id in anchors:
                 emit(citizen_id, "REPEATED_ENROLMENT_PROFILE", "MEDIUM", 55,
                      "Multiple enrolment applications share the same normalized name, date of birth, and gender.",
                      {"application_count": len(application_ids),
                       "application_ids": application_ids[:25],
-                      "distinct_centre_count": len({app_by_id[x].centre_id for x in application_ids}),
-                      "application_statuses": sorted({app_by_id[x].status for x in application_ids}),
+                      "distinct_centre_count": len({application_by_id[x].centre_id for x in application_ids}),
+                      "application_statuses": sorted({application_by_id[x].status for x in application_ids}),
                       "exact_profile_values_withheld": True})
 
     # Coordinated submission bursts are grouped by centre and submitting
@@ -179,9 +180,9 @@ def _run_screen(db: Session, staff_id: str) -> dict:
             for app in window:
                 if app.citizen_id in by_id:
                     anchors.add(app.citizen_id)
-                for citizen in citizens:
-                    if _normal(citizen.cnic) == _normal(app.cnic):
-                        anchors.add(citizen.citizen_id)
+                matched_citizen = citizen_by_identifier.get(_normal(app.cnic))
+                if matched_citizen:
+                    anchors.add(matched_citizen)
             for citizen_id in anchors:
                 emit(citizen_id, "COORDINATED_ENROLMENT_BURST", "MEDIUM", 50,
                      "Several distinct synthetic enrolment profiles were submitted by one account at one centre within a short window.",
