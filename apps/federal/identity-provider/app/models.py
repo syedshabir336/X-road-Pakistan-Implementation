@@ -227,3 +227,48 @@ class FraudFindingAuditEvent(Base):
     actor_id: Mapped[str] = mapped_column(String(80))
     details: Mapped[str] = mapped_column(Text, default="")
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class FraudInvestigationCase(Base):
+    __tablename__ = "fraud_investigation_cases"
+    case_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    title: Mapped[str] = mapped_column(String(160))
+    summary: Mapped[str] = mapped_column(String(1000), default="")
+    status: Mapped[str] = mapped_column(String(20), default="OPEN", index=True)
+    priority: Mapped[str] = mapped_column(String(20), default="MEDIUM", index=True)
+    assigned_to: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    created_by: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FraudCaseFinding(Base):
+    __tablename__ = "fraud_case_findings"
+    __table_args__ = (UniqueConstraint("case_id", "finding_id", name="uq_fraud_case_finding"),)
+    link_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("fraud_investigation_cases.case_id"), index=True)
+    finding_id: Mapped[str] = mapped_column(ForeignKey("fraud_findings.finding_id"), index=True)
+    added_by: Mapped[str] = mapped_column(String(80))
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class FraudCaseEvidence(Base):
+    __tablename__ = "fraud_case_evidence"
+    evidence_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("fraud_investigation_cases.case_id"), index=True)
+    finding_id: Mapped[str | None] = mapped_column(ForeignKey("fraud_findings.finding_id"), nullable=True, index=True)
+    note: Mapped[str] = mapped_column(String(2000))
+    source_reference: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    recorded_by: Mapped[str] = mapped_column(String(80))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class FraudCaseAuditEvent(Base):
+    __tablename__ = "fraud_case_audit_events"
+    event_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("fraud_investigation_cases.case_id"), index=True)
+    event_type: Mapped[str] = mapped_column(String(40))
+    actor_id: Mapped[str] = mapped_column(String(80))
+    details: Mapped[str] = mapped_column(Text, default="")
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
