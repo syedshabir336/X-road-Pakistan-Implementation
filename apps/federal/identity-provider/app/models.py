@@ -177,3 +177,15 @@ class FamilyRelationshipCorrectionAuditEvent(Base):
     actor_id: Mapped[str] = mapped_column(String(80))
     details: Mapped[str] = mapped_column(Text, default="")
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class FamilyMemberHistoryEvent(Base):
+    __tablename__ = "family_member_history_events"
+    event_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.citizen_id"), index=True)
+    event_type: Mapped[str] = mapped_column(String(30), index=True)
+    effective_date: Mapped[str] = mapped_column(String(10))
+    note: Mapped[str] = mapped_column(String(500), default="")
+    recorded_by: Mapped[str] = mapped_column(String(80))
+    data_classification: Mapped[str] = mapped_column(String(20), default="SYNTHETIC")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
