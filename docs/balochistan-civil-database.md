@@ -97,7 +97,7 @@ BALOCHISTAN_CIVIL_XROAD_ALLOWED_CLIENTS=TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL
 
 Multiple approved consumers may be comma-separated. An empty allowlist denies all requests that include an X-Road client header. When `BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT=true`, requests without the header are also denied. The application allowlist supplements, but never replaces, SS5's own service-level and endpoint-level access rights.
 
-Compose connects the civil API only to a dedicated internal backend network shared with SS5. Other X-Road Security Servers cannot directly route to the civil API. The loopback host port is retained only for local synthetic testing; remove it for a real deployment. A directly exposed API must never trust a caller-supplied `X-Road-Client` header as identity proof: the Security Server must validate the signed X-Road exchange before forwarding the request.
+Compose connects the civil API only to a dedicated internal backend network shared with SS5. Other X-Road Security Servers cannot directly route to the civil API. The default Compose deployment publishes no host port for the civil API and requires an X-Road client identity. For local-only Swagger/API exploration, explicitly start with `docker compose -f compose.yaml -f compose.dev.yaml up -d --build balochistan-civil-api`; this development override publishes `127.0.0.1:8600` and disables the X-Road-header requirement. Do not use the development override in shared, staging or production environments. A directly exposed API must never trust a caller-supplied `X-Road-Client` header as identity proof: the Security Server must validate the signed X-Road exchange before forwarding the request.
 
 ## X-Road responsibilities and deployment
 
@@ -108,7 +108,7 @@ For an actual X-Road deployment, complete the following in the Central Server an
 2. Generate and register SS5's authentication certificate using a CA trusted by the instance.
 3. Register the civil-registry service on SS5 and configure its backend URL on the private X-Road network.
 4. Grant service access only to the explicitly approved consumer member/subsystems; verify denied consumers are rejected.
-5. Keep the FastAPI service unreachable from untrusted networks. In production, remove direct host port publishing and allow inbound traffic only from the provider Security Server network.
+5. Keep the FastAPI service unreachable from untrusted networks. The default Compose deployment now publishes no host port and requires X-Road identity; allow inbound traffic only from the provider Security Server network.
 
 The Compose X-Road CA is a development/test CA. Default token PINs and demo identities are not production credentials. Central Server registration, CA issuance, SS5 certificate registration and service ACL configuration are operator tasks; this repository does not claim those have been completed.
 
