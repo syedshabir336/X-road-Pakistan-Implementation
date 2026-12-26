@@ -9,6 +9,7 @@ This repository provisions a **test-only X-Road 7 topology**. Starting container
 - `ss1`: management services and synthetic NADRA provider
 - `ss2`: federal/agency consumer
 - `ss3`: Sindh provincial synthetic directory provider
+- `ss5`: dedicated Balochistan civil-registration provider Security Server
 - Synthetic NADRA API: `nadra-api:8000`, attached to both the app network and X-Road network
 - PostgreSQL: app network only; not attached to the X-Road network
 - Sindh directory API: `sindh-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
@@ -22,7 +23,7 @@ This repository provisions a **test-only X-Road 7 topology**. Starting container
 1. Start the stack with `docker compose up -d`.
 2. Wait for the Central Server and Security Server administration UIs to become ready.
 3. Configure the Central Server's initial global configuration and test trust services using the NIIS X-Road 7 workshop guide.
-4. Create the local X-Road instance identifier `TEST` and register the demo members/subsystems used in this guide: NADRA member `TEST/GOV/PK-DEMO-NADRA` with subsystem `NADRA-REGISTRY`; federal member `TEST/GOV/PK-DEMO-FEDERAL` with subsystem `IDENTITY-PORTAL`; and Sindh member `TEST/GOV/PK-DEMO-SINDH` with subsystem `PROVINCIAL-SERVICES`. These are illustrative local IDs, not real registrations.
+4. Create the local X-Road instance identifier `TEST` and register the demo members/subsystems used in this guide: NADRA member `TEST/GOV/PK-DEMO-NADRA` with subsystem `NADRA-REGISTRY`; federal member `TEST/GOV/PK-DEMO-FEDERAL` with subsystem `IDENTITY-PORTAL`; Sindh member `TEST/GOV/PK-DEMO-SINDH` with subsystem `PROVINCIAL-SERVICES`; and Balochistan member `TEST/GOV/PK-DEMO-BALOCHISTAN` with subsystem `CIVIL-REGISTRY`. These IDs are local-demo assumptions only. These are illustrative local IDs, not real registrations.
 5. Register each Security Server against the local Central Server and import the local test CA certificates as instructed by NIIS.
 6. Add the NADRA demo subsystem `TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY` as a service provider on SS1.
 7. In SS1, add a REST service using **OpenAPI 3 Description** URL `http://pakgov-synthetic-nadra:8000/xroad/openapi.json` and service code `SyntheticNADRA`. The OpenAPI `servers.url` points to `http://pakgov-synthetic-nadra:8000`. Enable the imported service and confirm that `POST /api/v1/identity/verify` appears as an endpoint. The API container is attached to `pakgov-xroad-network`; the database is deliberately not.
@@ -90,7 +91,37 @@ Suggested local subsystem: `TEST/GOV/PK-DEMO-BALOCHISTAN/CIVIL-REGISTRY`, under 
 
 The jurisdiction directory currently seeds one clearly labelled synthetic example for each proposed category (Municipal Corporation, Municipal Committee, Town Committee and District Council); these are software fixtures, not an authoritative statement of the current legal local-government structure or a complete list of offices. Registration submission accepts the `local_government_code` from this directory, rejects unknown codes, and derives the stored office name, district and town fields from the matching directory entry. The ORM model also declares a foreign-key relationship to the office table. This is data-integrity validation, not a substitute for authenticated role- and jurisdiction-based authorisation. The civil-registration API has its own `balochistan-civil-data` volume. No official local-government master data has been loaded. All applications and generated certificate numbers are synthetic. The registration, record, history and workflow routes require `Authorization: Bearer <token>`. Configure `BALOCHISTAN_CIVIL_DEMO_USERS` as a JSON object mapping each secret token to claims with `subject`, `role`, and the applicable `district_code` or `office_code`. Supported roles: `PROVINCIAL_ADMIN`, `DISTRICT_ADMIN`, `LOCAL_GOV_ADMIN`, `REGISTRAR`, `AUDITOR`. District and office scopes are checked for list, detail, history, and workflow access. Auditors are read-only. Provincial administrators can perform all demo actions; district and local-government administrators can approve/reject; registrars can start review and issue demo certificates. The audit actor is taken from the authenticated subject, not from the request. This simple environment-token mechanism is for isolated synthetic testing only; it is not production identity management and lacks managed token issuance, expiry, revocation, MFA and identity-provider integration. Generated certificate numbers are not legal certificates. Do not expose this service or enter real personal data. Before live use, confirm the applicable Balochistan local-government law/rules, current legally recognised authority types and boundaries, registration authority, required evidence, late-registration and correction procedures, authorised signatories, retention rules, privacy/security requirements and certificate format with the competent authorities. The demonstrator enforces bearer authentication and jurisdiction-scoped access for provincial administrators, district administrators, local-government administrators, registrars and auditors; auditors are read-only. This environment-token mechanism is not production identity management. Production still requires an approved identity provider, managed token lifecycle, MFA, stronger segregation of duties, immutable audit controls, encryption, key management and operational approval.
 
-The service is network-attached but is **not registered with the Central Server** and has no X-Road authentication certificates or consumer access rights configured. Do not import it into a live trust domain until its legal and security controls have been designed and approved.
+### Dedicated Balochistan provider Security Server (SS5)
+
+The Compose stack now provisions a separate SS5 for the Balochistan civil-registration subsystem. This is an integration-ready local topology, not a completed trust registration. SS5 administration UI is exposed only on loopback at `https://localhost:5000`; its client-proxy port is `http://localhost:5080` and service-proxy TLS port is `https://localhost:5443`. Inside the Docker network, the client proxy is `http://pakgov-xroad-ss5:8080`.
+
+Assumed identifiers for this isolated TEST instance:
+
+| Purpose | Identifier |
+|---|---|
+| X-Road instance | `TEST` |
+| Balochistan member | `TEST/GOV/PK-DEMO-BALOCHISTAN` |
+| Provider subsystem | `TEST/GOV/PK-DEMO-BALOCHISTAN/CIVIL-REGISTRY` |
+| Provider Security Server | `TEST/SS/PK-DEMO-BALOCHISTAN/SS5` |
+| Service code | `BalochistanCivilRegistry` |
+
+These identifiers are proposed local test values, not official Government of Balochistan identities.
+
+After starting the stack:
+
+1. Start the civil API and SS5: `docker compose up -d --build balochistan-civil-api ss5`. Confirm the API is healthy with `docker compose ps`.
+2. Open `https://localhost:5000` and complete the SS5 initialisation using the local TEST instance configuration anchor downloaded from the Central Server. Do not use the sample PIN or test CA outside this isolated environment.
+3. In the Central Server, create/register the illustrative Balochistan member and the `CIVIL-REGISTRY` subsystem. In SS5, add the member as the Security Server owner, configure its member signing certificate, and add the subsystem as an SS client.
+4. Register SS5 with the Central Server using server identifier `TEST/SS/PK-DEMO-BALOCHISTAN/SS5`. Submit the client-registration request for `TEST/GOV/PK-DEMO-BALOCHISTAN/CIVIL-REGISTRY` and have the Central Server registration officer approve both requests. Wait until the subsystem shows **Registered** in SS5; the Security Server's client status must be registered before it can exchange messages.
+5. Configure the SS5 authentication certificate using a CA approved in the TEST instance global configuration. Complete the relevant registration request and Central Server approval. A subsystem uses its member's signing certificate; the subsystem itself does not receive a separate signing certificate.
+6. In SS5, select the registered `CIVIL-REGISTRY` client, add a REST service using **OpenAPI 3 Description** URL `http://pakgov-balochistan-civil:8000/xroad/openapi.json`, and service code `BalochistanCivilRegistry`. The descriptor maps to `http://pakgov-balochistan-civil:8000`. Enable the service only after confirming the target address and endpoint list.
+7. Grant access rights only to specifically approved consumer subsystems and only to the required endpoints. For an initial integration smoke test, use a separate synthetic consumer subsystem and a synthetic bearer token. Do not grant broad access to every endpoint or use a real citizen identity.
+8. From a registered consumer Security Server, call `/r1/TEST/GOV/PK-DEMO-BALOCHISTAN/CIVIL-REGISTRY/BalochistanCivilRegistry/api/v1/balochistan/local-government-offices` and set `X-Road-Client` to the consumer's registered member/subsystem identifier. The service proxy maps the request to the internal API URL. For protected civil-registration operations, pass the configured synthetic `Authorization: Bearer <token>` header and verify that the API returns the expected authentication and jurisdiction result.
+9. Confirm the request in both consumer and provider message logs, including X-Road request identifiers and the exact endpoint. A successful HTTP response alone is not proof that Central Server registration, access-right approval, or certificate trust is complete.
+
+Important security boundary: the API's current environment-mapped opaque bearer tokens are a demo mechanism, not an identity provider. X-Road transports and audits inter-system messages; it does not replace user authentication or legal authorisation inside the civil registry. Before production, replace these demo tokens with a supported identity and authorisation design, establish authenticated user context and purpose limitation, and confirm how user identity is conveyed and audited. Never rely on a caller-supplied `X-Road-UserId` as proof of identity.
+
+The service is now wired into the local Compose network through SS5, but it is **not automatically registered with the Central Server**. Member approval, Security Server registration, certificates, service import/enablement, and consumer ACL approval are administrative actions that must be completed in the running trust domain.
 
 ## Federal consumer integration
 
