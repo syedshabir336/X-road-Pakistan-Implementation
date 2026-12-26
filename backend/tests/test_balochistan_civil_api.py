@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -5,7 +7,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import balochistan_civil_main as civil
-from app.balochistan_civil_auth import issue_access_token
+from app.balochistan_civil_auth import hash_password
 from app.balochistan_civil_models import BalochistanCivilBase
 
 
@@ -27,16 +29,21 @@ def api(monkeypatch):
     monkeypatch.setattr(civil, "engine", engine)
     monkeypatch.setattr(civil, "SessionLocal", sessionmaker(bind=engine, autoflush=False, autocommit=False))
     monkeypatch.setenv("BALOCHISTAN_CIVIL_AUTH_SECRET", "test-suite-secret-with-at-least-32-bytes")
-    BalochistanCivilBase.metadata.create_all(bind=engine)
-    claims = {
-        "prov": {"subject": "Test Provincial Admin", "role": "PROVINCIAL_ADMIN"},
-        "reg": {"subject": "Demo Registrar", "role": "REGISTRAR", "office_code": "LG-DEMO-QTA"},
-        "audit": {"subject": "Demo Auditor", "role": "AUDITOR", "office_code": "LG-DEMO-QTA"},
-        "district": {"subject": "District Admin", "role": "DISTRICT_ADMIN", "district_code": "BA-SYN-GWD"},
+    users = {
+        "prov": {"subject": "Test Provincial Admin", "roles": ["PROVINCIAL_ADMIN"], **hash_password("provincial-test-password")},
+        "reg": {"subject": "Demo Registrar", "roles": ["REGISTRAR"], "office_code": "LG-DEMO-QTA", **hash_password("registrar-test-password")},
+        "audit": {"subject": "Demo Auditor", "roles": ["AUDITOR"], "office_code": "LG-DEMO-QTA", **hash_password("auditor-test-password")},
+        "district": {"subject": "District Admin", "roles": ["DISTRICT_ADMIN"], "district_code": "BA-SYN-GWD", **hash_password("district-test-password")},
     }
-    headers = {name: {"Authorization": "Bearer " + issue_access_token(user)} for name, user in claims.items()}
+    monkeypatch.setenv("BALOCHISTAN_CIVIL_BOOTSTRAP_USERS", json.dumps(users))
+    BalochistanCivilBase.metadata.create_all(bind=engine)
     try:
         with TestClient(civil.app) as client:
+            headers = {}
+            for name, password in [("prov", "provincial-test-password"), ("reg", "registrar-test-password"), ("audit", "auditor-test-password"), ("district", "district-test-password")]:
+                token_response = client.post("/auth/token", json={"username": name, "password": password})
+                assert token_response.status_code == 200
+                headers[name] = {"Authorization": "Bearer " + token_response.json()["access_token"]}
             yield client, headers
     finally:
         engine.dispose()
