@@ -6,9 +6,11 @@ This repository provisions a **test-only X-Road 7 topology**. Starting container
 
 - Central Server: `cs`
 - Test CA (OCSP/TSA): `ca`
-- `ss1`: management services and future synthetic NADRA provider
+- `ss1`: management services and synthetic NADRA provider
 - `ss2`: federal/agency consumer
 - `ss3`: provincial service provider placeholder
+- Synthetic NADRA API: `nadra-api:8000`, attached to both the app network and X-Road network
+- PostgreSQL: app network only; not attached to the X-Road network
 
 ## Initial configuration sequence
 
@@ -18,9 +20,13 @@ This repository provisions a **test-only X-Road 7 topology**. Starting container
 4. Register member organizations/subsystems using clearly marked demo identifiers, for example `GOV/PK-DEMO-NADRA`, `GOV/PK-DEMO-FEDERAL`, and `GOV/PK-DEMO-SINDH`. These are illustrative local IDs, not real registrations.
 5. Register each Security Server against the local Central Server and import the local test CA certificates as instructed by NIIS.
 6. Add the NADRA demo subsystem as a service provider on SS1 and define the service description.
-7. Configure the provider service endpoint to reach the API container from the X-Road network. The API currently runs on the default Compose network, so before publishing it through SS1, attach it to `pakgov-xroad-network` or add a dedicated adapter service to that network. Do not expose the database to the X-Road network.
+7. Configure the provider service endpoint to `http://pakgov-synthetic-nadra:8000` (or the appropriate API route) from the SS1 container. The API container is attached to `pakgov-xroad-network`; the database is deliberately not.
 8. Add the consumer subsystem on SS2 and grant only the minimum required access to the published demo service.
 9. Test through the consumer Security Server, not by calling the provider API directly, and inspect the X-Road message log/audit data.
+
+## Service adapter note
+
+The FastAPI service exposes JSON REST endpoints and OpenAPI at `/openapi.json`. Publish the required REST service in the X-Road Security Server using the service description and REST configuration supported by the deployed X-Road version. The current scaffold does not automatically register members, publish service descriptions, issue certificates, or configure ACLs. Those are explicit trust-domain administration steps.
 
 ## Important
 
