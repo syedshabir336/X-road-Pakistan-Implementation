@@ -287,3 +287,36 @@ def test_xroad_identity_is_required_by_default(monkeypatch):
         ).status_code == 403
     finally:
         close_client(client, engine)
+
+
+
+def test_bootstrap_users_validate_and_normalize_jurisdiction(monkeypatch):
+    client, engine = make_test_client(monkeypatch)
+    try:
+        response = client.get("/api/v1/admin/users", headers=auth(login(
+            client, "provincial-admin", "provincial-demo-password"
+        )))
+        assert response.status_code == 200
+        registrar = next(item for item in response.json() if item["username"] == "registrar-quetta")
+        assert registrar["district_code"] == "BA-SYN-QTA"
+        assert registrar["office_code"] == "LG-DEMO-QTA"
+    finally:
+        close_client(client, engine)
+
+
+def test_bootstrap_rejects_invalid_office_assignment(monkeypatch):
+    monkeypatch.setenv("BALOCHISTAN_CIVIL_AUTH_SECRET", "test-only-secret-at-least-32-bytes-long")
+    monkeypatch.setenv("BALOCHISTAN_CIVIL_BOOTSTRAP_USERS", json.dumps({
+        "bad-registrar": {
+            "subject": "bad-registrar", "roles": ["REGISTRAR"],
+            "office_code": "NOT-AN-OFFICE", **hash_password("bad-registrar-demo-password"),
+        }
+    }))
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    monkeypatch.setattr(civil, "engine", engine)
+    monkeypatch.setattr(civil, "SessionLocal", sessionmaker(bind=engine, autoflush=False, autocommit=False))
+    BalochistanCivilBase.metadata.create_all(bind=engine)
+    with pytest.raises(RuntimeError, match="invalid jurisdiction"):
+        with TestClient(civil.app):
+            pass
+    engine.dispose()
