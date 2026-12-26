@@ -87,7 +87,7 @@ def test_browser_citizen_consent_and_supervisor_review(tmp_path):
             page = browser.new_page()
             try:
                 page.goto(base_url, wait_until="networkidle")
-                expect(page.get_by_text("SYNTHETIC DEMO")).to_be_visible()
+                expect(page.get_by_text("SYNTHETIC DEMO", exact=True)).to_be_visible()
 
                 page.locator("summary").get_by_text("Activate a demo account").click()
                 page.locator("#activate-form input[name='citizen_id']").fill(citizens[0]["id"])
