@@ -1,13 +1,14 @@
 """National Business Registry API; synthetic implementation, not a statutory registrar."""
 import os,re
+from datetime import datetime,timezone
 from contextlib import asynccontextmanager
 from uuid import uuid4
 from fastapi import Depends,FastAPI,Header,HTTPException,Query,status
 from sqlalchemy import create_engine,select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session,sessionmaker
-from .business_registry_models import Business,BusinessOwner,BusinessRegistryBase,BusinessRegistryEvent
-from .business_registry_schemas import BusinessCreate,BusinessOut,BusinessWorkflowAction,PublicBusinessOut
+from .business_registry_models import Business,BusinessOwner,BusinessRegistryBase,BusinessRegistryEvent,BusinessStatutoryFiling
+from .business_registry_schemas import BusinessCreate,BusinessOut,BusinessWorkflowAction,PublicBusinessOut,StatutoryFilingCreate,StatutoryFilingDecision,StatutoryFilingOut
 DATABASE_URL=os.getenv("BUSINESS_REGISTRY_DATABASE_URL","sqlite:///./business_registry_synthetic.db")
 CONNECT_ARGS={"check_same_thread":False} if DATABASE_URL.startswith("sqlite") else {}
 engine=create_engine(DATABASE_URL,connect_args=CONNECT_ARGS,pool_pre_ping=True)
@@ -87,3 +88,29 @@ from .business_registry_xroad_openapi import BUSINESS_REGISTRY_XROAD_OPENAPI
 @app.get("/xroad/openapi.json", include_in_schema=False)
 def xroad_openapi():
     return BUSINESS_REGISTRY_XROAD_OPENAPI
+
+@app.post("/api/v1/business-registry/businesses/{business_id}/filings",response_model=StatutoryFilingOut,status_code=status.HTTP_201_CREATED)
+def submit_statutory_filing(business_id:str,payload:StatutoryFilingCreate,db:Session=Depends(get_db)):
+    business=db.get(Business,business_id)
+    if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
+    if business.status!="ACTIVE": raise HTTPException(status_code=409,detail="Statutory filings are accepted only for active registrations.")
+    filing=BusinessStatutoryFiling(filing_id=str(uuid4()),business_id=business_id,filing_type=payload.filing_type,reporting_period=payload.reporting_period,details=payload.details,status="SUBMITTED",submitted_by=payload.submitted_by)
+    db.add(filing)
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="STATUTORY_FILING_SUBMITTED",previous_status=None,new_status="SUBMITTED",actor=payload.submitted_by,note=payload.filing_type))
+    db.commit(); db.refresh(filing); return filing
+
+@app.get("/api/v1/business-registry/businesses/{business_id}/filings",response_model=list[StatutoryFilingOut])
+def list_statutory_filings(business_id:str,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
+    if db.get(Business,business_id) is None: raise HTTPException(status_code=404,detail="Business application not found.")
+    return db.scalars(select(BusinessStatutoryFiling).where(BusinessStatutoryFiling.business_id==business_id).order_by(BusinessStatutoryFiling.created_at.desc())).all()
+
+@app.post("/api/v1/business-registry/filings/{filing_id}/decision",response_model=StatutoryFilingOut)
+def decide_statutory_filing(filing_id:str,payload:StatutoryFilingDecision,actor:str=Depends(require_registrar_key),db:Session=Depends(get_db)):
+    filing=db.get(BusinessStatutoryFiling,filing_id)
+    if filing is None: raise HTTPException(status_code=404,detail="Statutory filing not found.")
+    if filing.status!="SUBMITTED": raise HTTPException(status_code=409,detail="Only submitted filings can receive a registrar decision.")
+    filing.status=payload.decision
+    filing.registrar_note=payload.registrar_note
+    filing.decided_at=datetime.now(timezone.utc)
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=filing.business_id,event_type=f"STATUTORY_FILING_{payload.decision}",previous_status="SUBMITTED",new_status=payload.decision,actor=actor,note=payload.registrar_note or filing.filing_type))
+    db.commit(); db.refresh(filing); return filing
