@@ -95,8 +95,9 @@ app = FastAPI(
     description=(
         "Birth, death and marriage registration workflow demonstrator. "
         "Synthetic data only; not an official government service. No real certificates "
-        "are issued. Workflow endpoints are unauthenticated demo controls and must not "
-        "be exposed to the public internet or used with real personal data."
+        "are issued. Registration, record, history and workflow routes require the "
+        "configured demo bearer authentication and jurisdiction-scoped roles. "
+        "Do not expose this service publicly or use real personal data."
     ),
     lifespan=lifespan,
 )
