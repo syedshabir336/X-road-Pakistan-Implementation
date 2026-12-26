@@ -209,6 +209,26 @@ def _run_screen(db: Session, staff_id: str) -> dict:
                 emit(citizen.citizen_id, "LARGE_FAMILY_REFERENCE_CLUSTER", "MEDIUM", 40,
                      "A family reference is associated with an unusually large number of synthetic records.",
                      {"member_count": len(members), "screening_threshold": 9})
+        districts = { _normal(member.district) for member in members if member.district }
+        if len(districts) >= 3:
+            for citizen in members:
+                emit(citizen.citizen_id, "FAMILY_REFERENCE_SPANS_DISTRICTS", "LOW", 25,
+                     "A family reference spans several districts; verify whether the shared reference is intentional.",
+                     {"distinct_district_count": len(districts), "interpretation": "May reflect normal family mobility."})
+
+    address_groups: dict[str, list[Citizen]] = defaultdict(list)
+    for citizen in citizens:
+        address = _normal(citizen.present_address)
+        if address:
+            address_groups[address].append(citizen)
+    for members in address_groups.values():
+        family_refs = {member.family_id for member in members if member.family_id}
+        if len(members) >= 5 and len(family_refs) >= 3:
+            for citizen in members:
+                emit(citizen.citizen_id, "SHARED_ADDRESS_MULTI_FAMILY_CLUSTER", "MEDIUM", 35,
+                     "A present address is shared by several citizens from different family references.",
+                     {"record_count": len(members), "distinct_family_references": len(family_refs),
+                      "address_value_withheld": True})
 
     # Historical death annotations are not legal proof. Flag only a status
     # mismatch so an authorized officer can reconcile the demonstration data.
