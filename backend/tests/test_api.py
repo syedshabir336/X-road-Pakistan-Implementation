@@ -18,6 +18,32 @@ def test_health_is_marked_synthetic(client):
     assert response.json()["data_classification"] == "SYNTHETIC"
 
 
+def test_readiness_checks_database(client):
+    response = client.get("/health/ready")
+    assert response.status_code == 200
+    assert response.json()["database"] == "reachable"
+
+
+def test_xroad_status_does_not_expose_configuration(client, monkeypatch):
+    monkeypatch.setenv("XROAD_CLIENT_ID", "TEST/GOV/DEMO/CONSUMER")
+    monkeypatch.setenv("XROAD_NADRA_VERIFY_URL", "http://security-server.invalid/r1/demo")
+    response = client.get("/api/v1/federal/xroad/status")
+    assert response.status_code == 200
+    assert response.json()["configured"] is True
+    assert "security-server.invalid" not in response.text
+    assert "TEST/GOV/DEMO/CONSUMER" not in response.text
+
+
+def test_federal_route_fails_closed_when_xroad_is_not_configured(client, monkeypatch):
+    monkeypatch.delenv("XROAD_CLIENT_ID", raising=False)
+    monkeypatch.delenv("XROAD_NADRA_VERIFY_URL", raising=False)
+    response = client.post(
+        "/api/v1/federal/identity/verify",
+        json={"cnic": "00000-0000000-0"},
+    )
+    assert response.status_code == 503
+
+
 def test_seeded_citizen_lookup(client):
     response = client.get("/api/v1/citizens/PK-SYN-000001")
     assert response.status_code == 200
