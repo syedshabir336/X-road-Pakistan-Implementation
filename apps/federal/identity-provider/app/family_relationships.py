@@ -140,9 +140,10 @@ def list_my_relationship_requests(
     citizen_id: str = Depends(require_citizen),
     db: Session = Depends(get_db),
 ):
-    rows = db.scalars(select(FamilyRelationshipRequest).where(
+    rows = db.scalars(select(FamilyRelationshipRequest).where(or_(
         FamilyRelationshipRequest.requester_citizen_id == citizen_id,
-    ).order_by(FamilyRelationshipRequest.created_at.desc()).limit(100)).all()
+        FamilyRelationshipRequest.related_citizen_id == citizen_id,
+    )).order_by(FamilyRelationshipRequest.created_at.desc()).limit(100)).all()
     return [_request_out(row) for row in rows]
 
 
