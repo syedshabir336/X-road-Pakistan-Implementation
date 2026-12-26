@@ -163,6 +163,41 @@ def revoke_registrar_credential(credential_id:str,provisioner:str=Depends(requir
         "authority":credential.authority,"province":credential.province,"roles":credential.roles,
         "created_at":credential.created_at,"expires_at":credential.expires_at,"revoked_at":credential.revoked_at,"revoked_by":credential.revoked_by,"created_by":credential.created_by}
 
+@app.post("/api/v1/business-registry/registrars/credentials/{credential_id}/rotate",response_model=RegistrarCredentialIssued,status_code=status.HTTP_201_CREATED)
+def rotate_registrar_credential(credential_id:str,provisioner:str=Depends(require_provisioning_key),db:Session=Depends(get_db)):
+    pepper=os.getenv("BUSINESS_REGISTRY_CREDENTIAL_PEPPER")
+    if not pepper:
+        raise HTTPException(status_code=503,detail="BUSINESS_REGISTRY_CREDENTIAL_PEPPER must be configured.")
+    current=db.get(BusinessRegistryRegistrarCredential,credential_id)
+    if current is None:
+        raise HTTPException(status_code=404,detail="Registrar credential not found.")
+    if current.revoked_at is not None:
+        raise HTTPException(status_code=409,detail="A revoked credential cannot be rotated.")
+    now=datetime.now(timezone.utc)
+    expiry=current.expires_at
+    if expiry is not None:
+        expiry=expiry.replace(tzinfo=timezone.utc) if expiry.tzinfo is None else expiry.astimezone(timezone.utc)
+        if expiry<=now:
+            raise HTTPException(status_code=409,detail="An expired credential cannot be rotated.")
+    raw_key=secrets.token_urlsafe(36)
+    digest=hmac.new(pepper.encode(),raw_key.encode(),hashlib.sha256).hexdigest()
+    replacement=BusinessRegistryRegistrarCredential(
+        credential_id=str(uuid4()),registrar_id=current.registrar_id,authority=current.authority,
+        province=current.province,roles=current.roles,key_hash=digest,expires_at=current.expires_at,
+        created_by=provisioner)
+    current.revoked_at=now
+    current.revoked_by=provisioner
+    db.add(replacement)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    db.refresh(replacement)
+    return {"credential_id":replacement.credential_id,"registrar_id":replacement.registrar_id,
+        "authority":replacement.authority,"province":replacement.province,"roles":replacement.roles,
+        "api_key":raw_key,"expires_at":replacement.expires_at}
+
 @app.get("/health/ready")
 def readiness(): return {"status":"ready","service":"national-business-registry","data_classification":"SYNTHETIC"}
 @app.get("/api/v1/business-registry/entity-types")
