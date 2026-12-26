@@ -9,10 +9,10 @@ from .centre_security import require_centre_staff, require_role
 from .citizen_notifications import notify
 from .citizen_security import require_citizen
 from .database import get_db
-from .family_schemas import (FamilyRelationshipConsent, FamilyRelationshipCreate, FamilyRelationshipDecision,\n    FamilyRelationshipCorrectionCreate, FamilyRelationshipCorrectionConsent, FamilyRelationshipCorrectionDecision)
+from .family_schemas import (FamilyRelationshipConsent, FamilyRelationshipCreate, FamilyRelationshipDecision,\n    FamilyRelationshipCorrectionCreate, FamilyRelationshipCorrectionConsent, FamilyRelationshipCorrectionDecision, FamilyMemberHistoryCreate)
 from .models import (
     Citizen, EnrolmentApplication, FamilyRelationship,
-    FamilyRelationshipAuditEvent, FamilyRelationshipRequest,\n    FamilyRelationshipCorrectionRequest, FamilyRelationshipCorrectionAuditEvent,
+    FamilyRelationshipAuditEvent, FamilyRelationshipRequest,\n    FamilyRelationshipCorrectionRequest, FamilyRelationshipCorrectionAuditEvent,\n    FamilyMemberHistoryEvent,
 )
 
 router = APIRouter(tags=["family-relationships"])
@@ -499,3 +499,52 @@ def family_correction_audit(
         "actor_id": event.actor_id, "details": event.details,
         "occurred_at": event.occurred_at,
     } for event in events]
+
+
+@router.get("/api/v1/citizens/{citizen_id}/family-history-events")
+def list_family_history_events(
+    citizen_id: str,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    citizen = db.get(Citizen, citizen_id)
+    if not citizen or citizen.data_classification != "SYNTHETIC":
+        raise HTTPException(status_code=404, detail="Synthetic citizen record not found")
+    rows = db.scalars(select(FamilyMemberHistoryEvent).where(
+        FamilyMemberHistoryEvent.citizen_id == citizen_id,
+    ).order_by(FamilyMemberHistoryEvent.effective_date.desc())).all()
+    return [{
+        "event_id": row.event_id, "citizen_id": row.citizen_id,
+        "event_type": row.event_type, "effective_date": row.effective_date,
+        "note": row.note, "recorded_by": row.recorded_by,
+        "data_classification": row.data_classification, "created_at": row.created_at,
+    } for row in rows]
+
+
+@router.post("/api/v1/citizens/{citizen_id}/family-history-events", status_code=201)
+def record_family_history_event(
+    citizen_id: str,
+    payload: FamilyMemberHistoryCreate,
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    require_role(staff, "NADRA_ADMIN")
+    citizen = db.get(Citizen, citizen_id)
+    if not citizen or citizen.data_classification != "SYNTHETIC":
+        raise HTTPException(status_code=404, detail="Synthetic citizen record not found")
+    row = FamilyMemberHistoryEvent(
+        event_id=str(uuid.uuid4()), citizen_id=citizen_id,
+        event_type=payload.event_type, effective_date=payload.effective_date,
+        note=payload.note.strip(), recorded_by=staff["staff_id"],
+        data_classification="SYNTHETIC",
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {
+        "event_id": row.event_id, "citizen_id": row.citizen_id,
+        "event_type": row.event_type, "effective_date": row.effective_date,
+        "note": row.note, "recorded_by": row.recorded_by,
+        "data_classification": row.data_classification, "created_at": row.created_at,
+    }
