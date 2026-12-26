@@ -1,0 +1,29 @@
+name: provincial-sindh
+
+on:
+  push:
+    paths:
+      - "apps/provincial/sindh/**"
+      - ".github/workflows/provincial-sindh.yml"
+  pull_request:
+    paths:
+      - "apps/provincial/sindh/**"
+      - ".github/workflows/provincial-sindh.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/provincial/sindh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/provincial/sindh/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Build standalone image
+        run: docker build -t sindh-directory:test .
