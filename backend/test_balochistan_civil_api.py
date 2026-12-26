@@ -46,7 +46,7 @@ def setup_auth(monkeypatch):
     monkeypatch.setenv("BALOCHISTAN_CIVIL_BOOTSTRAP_USERS", json.dumps(configured_users()))
 
 
-def test_client(monkeypatch):
+def make_test_client(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     monkeypatch.setattr(civil, "engine", engine)
     monkeypatch.setattr(civil, "SessionLocal", sessionmaker(bind=engine, autoflush=False, autocommit=False))
@@ -63,7 +63,7 @@ def close_client(client, engine):
 
 
 def test_civil_registration_api_contract_and_workflow(monkeypatch):
-    client, engine = test_client(monkeypatch)
+    client, engine = make_test_client(monkeypatch)
     try:
         registrar = login(client, "registrar-quetta", "registrar-demo-password")
         provincial = login(client, "provincial-admin", "provincial-demo-password")
@@ -109,7 +109,7 @@ def test_civil_registration_api_contract_and_workflow(monkeypatch):
 
 
 def test_database_backed_roles_and_immediate_account_deactivation(monkeypatch):
-    client, engine = test_client(monkeypatch)
+    client, engine = make_test_client(monkeypatch)
     try:
         admin = login(client, "provincial-admin", "provincial-demo-password")
         token = login(client, "registrar-quetta", "registrar-demo-password")
@@ -135,7 +135,7 @@ def test_database_backed_roles_and_immediate_account_deactivation(monkeypatch):
 
 
 def test_role_scoped_api_key_is_one_time_and_revocable(monkeypatch):
-    client, engine = test_client(monkeypatch)
+    client, engine = make_test_client(monkeypatch)
     try:
         admin = login(client, "provincial-admin", "provincial-demo-password")
         created = client.post("/api/v1/admin/api-keys", headers=auth(admin),
@@ -157,7 +157,7 @@ def test_role_scoped_api_key_is_one_time_and_revocable(monkeypatch):
 
 
 def test_api_key_management_is_denied_to_non_admin(monkeypatch):
-    client, engine = test_client(monkeypatch)
+    client, engine = make_test_client(monkeypatch)
     try:
         registrar = login(client, "registrar-quetta", "registrar-demo-password")
         response = client.post("/api/v1/admin/api-keys", headers=auth(registrar),
@@ -168,7 +168,7 @@ def test_api_key_management_is_denied_to_non_admin(monkeypatch):
 
 
 def test_login_rejects_bad_password_and_tampered_tokens(monkeypatch):
-    client, engine = test_client(monkeypatch)
+    client, engine = make_test_client(monkeypatch)
     try:
         bad = client.post("/auth/token", json={"username": "registrar-quetta", "password": "incorrect-password"})
         assert bad.status_code == 401
