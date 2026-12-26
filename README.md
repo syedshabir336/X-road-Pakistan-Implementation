@@ -2,7 +2,7 @@
 
 A local, synthetic-data implementation of a federated Pakistani digital-government interoperability ecosystem using the Nordic Institute's X-Road.
 
-> **Development/demo only.** All citizen records are fictional. This project is not affiliated with NADRA or any government institution. It does not connect to official records. Never use the included test credentials, test CA, or Docker demo topology in production.
+> **Independent citizen-led proof of concept — not an official government project.** This software is an independent proof of concept created by a citizen for learning, experimentation, and demonstration. It is not sponsored, funded, endorsed, operated, or owned by the Federal Government of Pakistan, any provincial government, ministry, department, agency, public authority, or NADRA. No federal or provincial entity has commissioned or authorized this project. The software does not connect to, access, retrieve, process, or consume records or systems belonging to any government department or ministry. No sensitive, confidential, classified, privileged, or secret government data is used or consumed. All included records and identifiers are fictional synthetic test data created solely for this project. This disclaimer does not imply any government affiliation, approval, partnership, or endorsement. **Development/demo only:** never use the included test credentials, test CA, or Docker demo topology in production.
 
 ## Initial scope
 
@@ -123,6 +123,7 @@ See [`docs/xroad-bootstrap.md`](docs/xroad-bootstrap.md) for the member identifi
 
 - Seed data is generated from fictional names and locations; no external data source is used.
 - No biometric templates, photographs, real CNICs, or real identity lookups are implemented.
+- No government, ministry, department, or agency database or information system is connected to or queried by this project.
 - The API is a demo provider service. X-Road provides transport-level trust, message signing, encryption, and auditability; it does not itself decide whether a user is legally entitled to access a dataset.
 - Before any production use: threat model, legal authority, privacy impact assessment, data minimisation, consent/other lawful basis, role-based access, purpose limitation, key management/HSM, monitoring, backups, disaster recovery, independent security review, and formal X-Road trust-domain governance are required.
 - Never put real citizen data in test environments or commit secrets to Git.
