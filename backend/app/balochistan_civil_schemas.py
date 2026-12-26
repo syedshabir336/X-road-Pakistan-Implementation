@@ -157,3 +157,10 @@ class CivilApiKeyOut(BaseModel):
     created_at: datetime
     revoked_at: datetime | None
     last_used_at: datetime | None
+
+
+class CivilApiKeyRolesUpdate(BaseModel):
+    roles: list[Literal[
+        "REGISTRATION_OFFICER", "SYSTEM_ADMINISTRATOR", "SECURITY_OFFICER",
+        "SERVICE_ADMINISTRATOR", "OBSERVER",
+    ]] = Field(min_length=1)
