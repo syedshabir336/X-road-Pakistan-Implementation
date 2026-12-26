@@ -145,10 +145,11 @@ def _run_screen(db: Session, staff_id: str) -> dict:
         if b in by_id:
             degree[b] += 1
         # The stored relationship is from requester to related citizen.
-        if link.relationship_type == "PARENT":
-            graph[a].append(b)
-        elif link.relationship_type == "CHILD":
-            graph[b].append(a)
+        if a in by_id and b in by_id:
+            if link.relationship_type == "PARENT":
+                graph[a].append(b)
+            elif link.relationship_type == "CHILD":
+                graph[b].append(a)
         if link.relationship_type in {"PARENT", "CHILD"} and a in by_id and b in by_id:
             parent_id, child_id = (a, b) if link.relationship_type == "PARENT" else (b, a)
             parent_age = _age(by_id[parent_id].date_of_birth, today)
@@ -225,7 +226,7 @@ def _run_screen(db: Session, staff_id: str) -> dict:
                 if neighbor not in seen_network:
                     seen_network.add(neighbor)
                     stack.append(neighbor)
-        refs = {by_id[cid].family_id for cid in component if by_id[cid].family_id}
+        refs = {_normal(by_id[cid].family_id) for cid in component if _normal(by_id[cid].family_id)}
         cross_reference_edges = sum(
             1 for cid in component for neighbor in network[cid]
             if cid < neighbor and by_id[cid].family_id and by_id[neighbor].family_id
