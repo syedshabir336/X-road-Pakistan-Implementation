@@ -29,6 +29,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    networks:
+      - default
+      - xroad-network
     restart: unless-stopped
 
   # X-Road 7 local development/test trust domain.
@@ -58,7 +61,7 @@ services:
     depends_on: [ca]
     restart: unless-stopped
 
-  # SS1: management services + NADRA-style provider security server.
+  # SS1: management services + synthetic NADRA provider.
   ss1:
     image: niis/xroad-security-server-sidecar:7.8.3
     container_name: pakgov-xroad-ss1
@@ -70,8 +73,9 @@ services:
       - "127.0.0.1:1080:8080"
       - "127.0.0.1:1443:8443"
     volumes:
-      - ss1-db-data:/var/lib/xroad
+      - ss1-db-data:/var/lib/postgresql/16/main
       - ss1-conf-data:/etc/xroad
+      - ss1-archive-data:/var/lib/xroad
     networks: [xroad-network]
     depends_on: [cs, ca, nadra-api]
     restart: unless-stopped
@@ -88,13 +92,14 @@ services:
       - "127.0.0.1:2080:8080"
       - "127.0.0.1:2443:8443"
     volumes:
-      - ss2-db-data:/var/lib/xroad
+      - ss2-db-data:/var/lib/postgresql/16/main
       - ss2-conf-data:/etc/xroad
+      - ss2-archive-data:/var/lib/xroad
     networks: [xroad-network]
     depends_on: [cs, ca]
     restart: unless-stopped
 
-  # SS3: provincial agency/provider security server placeholder.
+  # SS3: provincial agency/provider placeholder.
   ss3:
     image: niis/xroad-security-server-sidecar:7.8.3
     container_name: pakgov-xroad-ss3
@@ -106,8 +111,9 @@ services:
       - "127.0.0.1:3080:8080"
       - "127.0.0.1:3443:8443"
     volumes:
-      - ss3-db-data:/var/lib/xroad
+      - ss3-db-data:/var/lib/postgresql/16/main
       - ss3-conf-data:/etc/xroad
+      - ss3-archive-data:/var/lib/xroad
     networks: [xroad-network]
     depends_on: [cs, ca]
     restart: unless-stopped
@@ -119,12 +125,18 @@ volumes:
   cs-conf-data:
   ss1-db-data:
   ss1-conf-data:
+  ss1-archive-data:
   ss2-db-data:
   ss2-conf-data:
+  ss2-archive-data:
   ss3-db-data:
   ss3-conf-data:
+  ss3-archive-data:
 
 networks:
+  default:
+    name: pakgov-app-network
+    driver: bridge
   xroad-network:
     name: pakgov-xroad-network
     driver: bridge
