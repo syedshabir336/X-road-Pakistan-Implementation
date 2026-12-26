@@ -10,10 +10,6 @@ EventType = Literal["BIRTH", "DEATH", "MARRIAGE"]
 class CivilRegistrationCreate(BaseModel):
     event_type: EventType
     local_government_code: str = Field(min_length=2, max_length=40)
-    local_government_name: str = Field(min_length=2, max_length=160)
-    district_code: str = Field(min_length=2, max_length=24)
-    district_name: str = Field(min_length=2, max_length=100)
-    tehsil_or_town: str = Field(min_length=2, max_length=100)
     event_date: date
     event_place: str = Field(min_length=2, max_length=200)
     subject_name: str = Field(min_length=2, max_length=160)
