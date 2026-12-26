@@ -51,7 +51,7 @@ def test_xroad_client_reports_upstream_http_failure(monkeypatch):
     def handler(request):
         return httpx.Response(502)
 
-    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: httpx.Client(transport=httpx.MockTransport(handler)).post(*args, **kwargs))
+    install_mock_transport(monkeypatch, handler)
     with pytest.raises(XRoadUpstreamError):
         verify_identity_via_xroad(IdentityVerifyRequest(cnic="00000-0000000-0"))
 
