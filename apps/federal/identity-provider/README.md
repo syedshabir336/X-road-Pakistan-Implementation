@@ -72,7 +72,7 @@ Authenticated citizens receive privacy-minimal in-app notifications when they su
 - `POST /api/v1/citizens/me/notifications/{notification_id}/read` — mark one of the caller's notices as read.
 - `POST /api/v1/citizens/me/notifications/read-all` — mark all of the caller's notices as read.
 
-The inbox is authenticated and strictly scoped to the current citizen. These are in-app records only; no SMS, email, push provider, or external delivery service is contacted.
+The inbox is authenticated and strictly scoped to the current citizen. These are in-app records only; no SMS, email, push provider, or external delivery service is contacted. The notification table is registered with the identity provider's existing SQLAlchemy metadata and is created by its startup schema initialization.
 
 ## API
 
