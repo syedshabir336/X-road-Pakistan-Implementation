@@ -80,3 +80,76 @@ def test_citizen_directory_is_not_public_and_note_alone_is_not_a_change(monkeypa
         assert client.get("/api/v1/citizens").status_code == 503
         assert client.get("/api/v1/citizens/PK-SYN-NOT-REAL").status_code == 503
         assert client.get("/api/v1/families/FAM-NOT-REAL").status_code == 503
+
+
+def test_family_relationship_requires_supervisor_review_and_centre_scope(monkeypatch):
+    officer_key = "family-officer-" + uuid.uuid4().hex
+    supervisor_key = "family-supervisor-" + uuid.uuid4().hex
+    other_supervisor_key = "other-supervisor-" + uuid.uuid4().hex
+    monkeypatch.setenv("NADRA_CENTRE_API_KEYS", json.dumps({
+        officer_key: {"staff_id": "FAMILY-OFFICER", "centre_id": "FAMILY-CENTRE", "roles": ["ENROLMENT_OFFICER"]},
+        supervisor_key: {"staff_id": "FAMILY-SUPERVISOR", "centre_id": "FAMILY-CENTRE", "roles": ["CENTRE_SUPERVISOR"]},
+        other_supervisor_key: {"staff_id": "OTHER-SUPERVISOR", "centre_id": "OTHER-CENTRE", "roles": ["CENTRE_SUPERVISOR"]},
+    }))
+    with TestClient(app) as client:
+        officer_headers = {"Authorization": "Bearer " + officer_key}
+        supervisor_headers = {"Authorization": "Bearer " + supervisor_key}
+        other_headers = {"Authorization": "Bearer " + other_supervisor_key}
+        citizen_ids = []
+        application_ids = []
+        for name in ("Synthetic Family Applicant One", "Synthetic Family Applicant Two"):
+            enrolled = client.post("/api/v1/centres/enrolments", headers=officer_headers, json={
+                "cnic": f"00000-{uuid.uuid4().int % 10000000:07d}-6",
+                "full_name": name, "date_of_birth": "1990-01-02", "gender": "OTHER",
+                "province": "Sindh", "district": "Karachi", "tehsil": "Karachi",
+                "present_address": "1 Demo Street", "permanent_address": "2 Demo Street",
+            })
+            assert enrolled.status_code == 201
+            app_id = enrolled.json()["application_id"]
+            application_ids.append(app_id)
+            approved = client.post(f"/api/v1/centres/enrolments/{app_id}/decision",
+                headers=supervisor_headers,
+                json={"decision": "APPROVE", "reason": "Synthetic family test approval"})
+            assert approved.status_code == 200
+            citizen_ids.append(approved.json()["citizen_id"])
+
+        activation = client.post(
+            f"/api/v1/centres/enrolments/{application_ids[0]}/activation-code",
+            headers=supervisor_headers,
+        )
+        assert activation.status_code == 200
+        activated = client.post("/api/v1/citizen-accounts/activate", json={
+            "citizen_id": citizen_ids[0],
+            "activation_code": activation.json()["activation_code"],
+            "password": "Synthetic-Family-Password-72!",
+        })
+        assert activated.status_code == 200
+        citizen_headers = {"Authorization": "Bearer " + activated.json()["access_token"]}
+
+        submitted = client.post("/api/v1/citizens/me/family-relationship-requests",
+            headers=citizen_headers, json={
+                "related_citizen_id": citizen_ids[1],
+                "relationship_type": "SIBLING",
+                "note": "Synthetic test relationship",
+            })
+        assert submitted.status_code == 201
+        request_id = submitted.json()["request_id"]
+        assert submitted.json()["status"] == "PENDING"
+        assert client.get("/api/v1/citizens/me/family-relationships", headers=citizen_headers).json() == []
+
+        denied = client.post(f"/api/v1/centres/family-relationship-requests/{request_id}/decision",
+            headers=other_headers, json={"decision": "APPROVE", "reason": "Wrong centre"})
+        assert denied.status_code == 404
+        approved = client.post(f"/api/v1/centres/family-relationship-requests/{request_id}/decision",
+            headers=supervisor_headers, json={"decision": "APPROVE", "reason": "Synthetic documents reviewed"})
+        assert approved.status_code == 200
+        assert approved.json()["status"] == "APPROVED"
+        links = client.get("/api/v1/citizens/me/family-relationships", headers=citizen_headers)
+        assert links.status_code == 200
+        assert links.json()[0]["related_citizen_id"] == citizen_ids[1]
+        audit = client.get(f"/api/v1/centres/family-relationship-requests/{request_id}/audit",
+            headers=supervisor_headers)
+        assert [event["event_type"] for event in audit.json()] == ["SUBMITTED", "APPROVED"]
+        notices = client.get("/api/v1/citizens/me/notifications", headers=citizen_headers).json()
+        assert "FAMILY_RELATIONSHIP_SUBMITTED" in {item["event_type"] for item in notices}
+        assert "FAMILY_RELATIONSHIP_APPROVED" in {item["event_type"] for item in notices}
