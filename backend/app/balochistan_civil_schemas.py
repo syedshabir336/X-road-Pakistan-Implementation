@@ -58,7 +58,7 @@ class CivilRegistrationOut(BaseModel):
 
 class CivilWorkflowAction(BaseModel):
     action: Literal["START_REVIEW", "APPROVE", "REJECT", "ISSUE_CERTIFICATE"]
-    actor: str = Field(min_length=2, max_length=120)
+    actor: str | None = Field(default=None, max_length=120)
     note: str | None = Field(default=None, max_length=2000)
 
 
