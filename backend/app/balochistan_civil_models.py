@@ -47,3 +47,17 @@ class CivilRegistrationAudit(BalochistanCivilBase):
     actor: Mapped[str] = mapped_column(String(120))
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class LocalGovernmentOffice(BalochistanCivilBase):
+    __tablename__ = "balochistan_local_government_offices"
+
+    office_code: Mapped[str] = mapped_column(String(40), primary_key=True)
+    office_name: Mapped[str] = mapped_column(String(160), index=True)
+    office_type: Mapped[str] = mapped_column(String(32), index=True)
+    district_code: Mapped[str] = mapped_column(String(24), index=True)
+    district_name: Mapped[str] = mapped_column(String(100))
+    tehsil_or_town: Mapped[str] = mapped_column(String(100))
+    parent_office_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    is_demo: Mapped[bool] = mapped_column(default=True)
+    data_classification: Mapped[str] = mapped_column(String(20), default="SYNTHETIC")
