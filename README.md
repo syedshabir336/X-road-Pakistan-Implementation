@@ -56,6 +56,7 @@ apps/
     punjab/
     khyber-pakhtunkhwa/
     balochistan/
+      civil-registration/
 ```
 
 Independent source extractions now include `apps/federal/identity-provider/`, `apps/federal/business-registry/`, `apps/federal/interoperability-consumer/`, the Sindh, Punjab, and Khyber Pakhtunkhwa provincial directory apps, and separate Balochistan directory and civil-registration apps. All extracted applications have passed their standalone test and Docker-build workflows. The root Compose topology now builds the federal identity provider, federal consumer gateway, all four provincial directory providers, Balochistan civil-registration, and federal business registry from their own application directories. Civil-registration and business-registry Alembic histories are packaged with their respective services and run before startup. The Compose configuration validation workflow and compatibility backend regression tests have passed for the initial cutover. The legacy `backend/` tree remains temporarily for compatibility regression tests and migration reference only; root Compose no longer builds services from it. It is not the active source for the extracted applications.
