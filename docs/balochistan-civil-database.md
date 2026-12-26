@@ -70,7 +70,7 @@ System Administrator only:
 - `PUT /api/v1/admin/users/{user_id}/roles`
 - `PATCH /api/v1/admin/users/{user_id}/status`
 
-The system administrator cannot deactivate their own account.
+The system administrator cannot deactivate their own account. Account creation and role changes also validate jurisdiction: district administrators require a district code; local-government administrators, registrars and auditors require an existing office; and an explicitly supplied district must match that office. When an office is supplied without a district, the API derives the office's district automatically.
 
 ## Role-scoped API keys
 
