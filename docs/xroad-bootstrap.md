@@ -167,6 +167,8 @@ The backend includes a separate consumer-facing route:
 - Federal consumer verification: `POST http://localhost:8100/api/v1/federal/identity/verify`
 
 The federal route calls the configured X-Road REST endpoint using the standard `X-Road-Client` header. It is disabled until both environment variables are set:
+The federal consumer transport applies additional client-side safeguards: only absolute HTTP(S) service URLs are accepted; URL user-info and fragments are rejected; redirects and environment-configured proxies are disabled; TLS certificate verification remains enabled; and a private CA trust bundle can be supplied with `XROAD_CA_BUNDLE=/path/to/ca-bundle.pem`. The `X-Road-Client` header is always set from `XROAD_CLIENT_ID` and cannot be overridden by per-request headers. Install the appropriate CA trust bundle in the federal API container before setting this variable. Do not disable TLS verification or point the consumer directly at a provider API.
+
 
 - `XROAD_CLIENT_ID`: registered consumer member/subsystem identifier, e.g. `TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL`.
 - `XROAD_NADRA_VERIFY_URL`: complete SS2 client-proxy URL. With the demo identifiers and service code in this guide, it is `http://pakgov-xroad-ss2:8080/r1/TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY/SyntheticNADRA/api/v1/identity/verify`. If you choose different identifiers, update every URL/header segment accordingly.
