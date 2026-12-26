@@ -9,7 +9,8 @@ A local, synthetic-data implementation of a federated Pakistani digital-governme
 - Synthetic NADRA-style identity service (FastAPI) with search, lookup, and identity verification.
 - PostgreSQL persistence with deterministic synthetic seed data.
 - X-Road 7 local test topology: Central Server, test CA, management/provider Security Server, consumer Security Server, and a separate provincial/provider Security Server.
-- Explicit service identifiers and a starter X-Road REST service adapter.
+- A dedicated OpenAPI 3 description for publishing the synthetic identity-verification endpoint through X-Road.
+- A federal consumer FastAPI route that invokes the provider through SS2's client-proxy interface.
 - Docker Compose orchestration for local development.
 
 ## Architecture
@@ -109,10 +110,14 @@ The local X-Road environment is based on NIIS's published Docker Compose test-en
 | GET | `/health` | Liveness |
 | GET | `/api/v1/citizens` | Search synthetic records |
 | GET | `/api/v1/citizens/{citizen_id}` | Retrieve synthetic record |
-| POST | `/api/v1/identity/verify` | Verify synthetic identity identifier |
+| POST | `/api/v1/identity/verify` | Provider-side synthetic identity verification |
+| POST | `/api/v1/federal/identity/verify` | Federal consumer route; sends request through X-Road when configured |
+| GET | `/xroad/openapi.json` | Minimal OpenAPI 3 description to import on SS1 |
 | GET | `/api/v1/families/{family_id}` | Retrieve synthetic family group |
 
 Search supports `name`, `district`, `province`, and `limit`. Do not add real CNICs or personal information to this demo.
+
+See [`docs/xroad-bootstrap.md`](docs/xroad-bootstrap.md) for the member identifiers, SS1 OpenAPI import URL, SS2 client-proxy URL, and manual registration/access-right sequence. The federal consumer container listens on `http://localhost:8100`; it must be configured with the real local SS2 client-proxy URL only after the X-Road trust domain and provider access right are active.
 
 ## Data and security boundaries
 
