@@ -39,7 +39,7 @@ services:
     build: ./backend
     container_name: pakgov-federal-consumer
     environment:
-      XROAD_CLIENT_ID: ${XROAD_CLIENT_ID:-GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL}
+      XROAD_CLIENT_ID: ${XROAD_CLIENT_ID:-TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL}
       XROAD_NADRA_VERIFY_URL: ${XROAD_NADRA_VERIFY_URL:-}
     ports:
       - "127.0.0.1:8100:8000"
