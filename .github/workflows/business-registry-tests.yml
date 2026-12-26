@@ -24,4 +24,5 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements.txt
+      - run: BUSINESS_REGISTRY_DATABASE_URL=sqlite:////tmp/business-registry-ci.db alembic -c business_registry_alembic.ini upgrade head
       - run: python -m pytest -q tests/test_business_registry_api.py
