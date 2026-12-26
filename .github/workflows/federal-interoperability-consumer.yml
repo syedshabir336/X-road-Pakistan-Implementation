@@ -1,0 +1,36 @@
+name: federal-interoperability-consumer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/federal/interoperability-consumer/**'
+      - '.github/workflows/federal-interoperability-consumer.yml'
+  pull_request:
+    paths:
+      - 'apps/federal/interoperability-consumer/**'
+      - '.github/workflows/federal-interoperability-consumer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/federal/interoperability-consumer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: apps/federal/interoperability-consumer/requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run X-Road consumer tests
+        run: python -m pytest -q
+      - name: Build consumer container
+        run: docker build -t federal-xroad-consumer:ci .
