@@ -8,4 +8,4 @@ Federal services are maintained and released independently of provincial service
 - `interoperability-consumer/`: independent federal X-Road consumer gateway, outbound client configuration, provider-call tests, Dockerfile, and its own CI workflow. It owns no provider database.
 - `business-registry/`: synthetic national business-registry workflow, isolated `BUSINESS_REGISTRY_DATABASE_URL`, registrar credential management and audit model, X-Road service description, requirements, Dockerfile, tests, and its own GitHub Actions workflow.
 
-The compatibility `backend/` still contains the original combined routes until Compose and deployment cutover is completed. The extracted applications are separate source packages; their standalone CI checks do not by themselves mean the root Compose topology has switched to them.
+Root Compose builds the federal identity provider, interoperability consumer, and business registry from these standalone directories. The legacy `backend/` copy remains only for compatibility regression tests and migration reference. CI and local Compose builds do not constitute production deployment.
