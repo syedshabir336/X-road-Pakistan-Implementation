@@ -54,3 +54,16 @@ def test_xroad_openapi_description_exposes_only_identity_verification(client):
     assert spec["openapi"].startswith("3.")
     assert spec["servers"][0]["url"] == "http://pakgov-synthetic-nadra:8000"
     assert "/api/v1/identity/verify" in spec["paths"]
+
+
+def test_portal_serves_citizen_and_staff_workspace_assets(client):
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "Pakistan Digital Services" in home.text
+    assert "SYNTHETIC DEMO" in home.text
+    stylesheet = client.get("/portal/styles.css")
+    script = client.get("/portal/app.js")
+    assert stylesheet.status_code == 200
+    assert "auth-layout" in stylesheet.text
+    assert script.status_code == 200
+    assert "/api/v1/centres/family-relationship-requests" in script.text
