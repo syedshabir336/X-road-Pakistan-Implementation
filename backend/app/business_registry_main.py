@@ -100,7 +100,7 @@ def list_registrar_credentials(provisioner:str=Depends(require_provisioning_key)
     records=db.scalars(select(BusinessRegistryRegistrarCredential).order_by(BusinessRegistryRegistrarCredential.created_at.desc())).all()
     return [{"credential_id":r.credential_id,"registrar_id":r.registrar_id,"authority":r.authority,
         "province":r.province,"roles":r.roles,"created_at":r.created_at,"expires_at":r.expires_at,
-        "revoked_at":r.revoked_at} for r in records]
+        "revoked_at":r.revoked_at,"revoked_by":r.revoked_by,"created_by":r.created_by} for r in records]
 
 @app.post("/api/v1/business-registry/registrars/credentials/{credential_id}/revoke",response_model=RegistrarCredentialOut)
 def revoke_registrar_credential(credential_id:str,provisioner:str=Depends(require_provisioning_key),db:Session=Depends(get_db)):
@@ -114,7 +114,7 @@ def revoke_registrar_credential(credential_id:str,provisioner:str=Depends(requir
     db.commit(); db.refresh(credential)
     return {"credential_id":credential.credential_id,"registrar_id":credential.registrar_id,
         "authority":credential.authority,"province":credential.province,"roles":credential.roles,
-        "created_at":credential.created_at,"expires_at":credential.expires_at,"revoked_at":credential.revoked_at}
+        "created_at":credential.created_at,"expires_at":credential.expires_at,"revoked_at":credential.revoked_at,"revoked_by":credential.revoked_by,"created_by":credential.created_by}
 
 @app.get("/health/ready")
 def readiness(): return {"status":"ready","service":"national-business-registry","data_classification":"SYNTHETIC"}
