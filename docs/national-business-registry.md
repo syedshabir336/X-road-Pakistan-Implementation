@@ -33,7 +33,13 @@ Endpoints:
 - POST /api/v1/business-registry/businesses/{business_id}/workflow (registrar-only)
 - GET /api/v1/business-registry/businesses/{business_id}
 - GET /api/v1/business-registry/verify/{registration_number}
-- GET /api/v1/business-registry/search?q=...\n- POST /api/v1/business-registry/businesses/{business_id}/filings (active businesses only)\n- GET /api/v1/business-registry/businesses/{business_id}/filings (registrar-only)\n- POST /api/v1/business-registry/filings/{filing_id}/decision (registrar-only)
+- GET /api/v1/business-registry/search?q=...
+- POST /api/v1/business-registry/businesses/{business_id}/filings (active businesses only)
+- GET /api/v1/business-registry/businesses/{business_id}/filings (registrar-only)
+- POST /api/v1/business-registry/filings/{filing_id}/decision (registrar-only)
+- POST /api/v1/business-registry/businesses/{business_id}/ownership-changes
+- GET /api/v1/business-registry/businesses/{business_id}/ownership-changes (registrar-only)
+- POST /api/v1/business-registry/ownership-changes/{change_id}/decision (registrar-only)
 
 Set BUSINESS_REGISTRY_DATABASE_URL to a dedicated PostgreSQL URL. The isolated prototype defaults to SQLite. Apply its independent migration chain from backend with: alembic -c business_registry_alembic.ini upgrade head. Compose starts the service on localhost port 8700 and applies this migration before Uvicorn. Set BUSINESS_REGISTRY_ADMIN_KEY to a long random secret before enabling registrar workflow; without it the workflow fails closed with HTTP 503. This shared-key gate is a temporary development scaffold, not production authentication. Replace it with individual authority-scoped registrar accounts, MFA, audit sessions and X-Road Security Server-enforced consumer identity before deployment.
 
@@ -62,3 +68,9 @@ Synthetic records and identity references only. Do not enter real CNICs, persona
 The next increment records filing metadata independently from incorporation status. Supported filing categories are annual returns, director changes, registered-office changes, share allotments, charge registrations, beneficial-ownership updates, accounts filings and dissolution notices. Applicants may submit metadata only for an active registration. Registrar decisions are limited to ACCEPTED or REJECTED, are single-use, and record a decision timestamp and corresponding business-registry audit event. Filing listings and decisions require the configured registrar key.
 
 The filing payload is structured metadata, not a document-upload facility or a legal filing gateway. Do not submit real personal, financial, commercially confidential or identity data. Reporting obligations, statutory deadlines, validation rules and document evidence must be configured separately for each competent federal or provincial authority before any real-world use.
+
+## Ownership and share-capital changes (synthetic)
+
+Active businesses can submit proposed shareholder, director, partner or beneficial-owner records through an ownership-change request. Shareholder percentages must total 100 percent when shareholders are supplied; entity-specific principal rules continue to apply. Optional authorized and paid-up share capital values are recorded in PKR, and paid-up capital cannot exceed authorized capital. A pending request blocks another ownership-change request for the same business until a registrar decides it.
+
+Only an authenticated registrar can accept or reject a request. Acceptance replaces the current principal list and applies supplied capital values; the full proposal, submitter, decision, timestamp and registrar note remain in the ownership-change history and business event audit. Registrar access is still protected by a temporary shared development key, not individual authority accounts. This workflow is not a statutory share transfer, SECP filing, or legally authoritative beneficial-ownership register.
