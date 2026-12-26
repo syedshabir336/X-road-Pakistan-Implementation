@@ -43,7 +43,7 @@ The compose topology is a **local X-Road test environment**, not a configured na
 
 - Docker Engine and Docker Compose plugin
 - 4+ vCPU, 16 GB RAM recommended for the complete X-Road test topology
-- Ports available: 4000, 1000, 2000, 3000, 8888, 8000, 5432
+- Ports available: 4000, 1000, 2000, 3000, 8888, 8000, 8100, 8200, 5432
 
 ## Start
 
