@@ -119,7 +119,7 @@ The local X-Road environment is based on NIIS's published Docker Compose test-en
 | GET | `/xroad/openapi.json` | Minimal OpenAPI 3 description to import on SS1 |
 | GET | `/api/v1/families/{family_id}` | Retrieve synthetic family group |
 
-The independent Sindh provider is available at `http://localhost:8200/docs`; Punjab at `http://localhost:8300/docs`; KP at `http://localhost:8400/docs`; and Balochistan at `http://localhost:8500/docs`. The Balochistan civil-registration demonstrator is at `http://localhost:8600/docs` (birth, death and marriage submissions, review workflow and history). It uses a separate persistent SQLite volume and synthetic data only; it does not issue legally valid certificates. Its workflow routes are unauthenticated demo controls and must not be exposed or used with real data. Their list and lookup routes are respectively `/api/v1/sindh/districts`, `/api/v1/punjab/districts`, `/api/v1/kp/districts`, and `/api/v1/balochistan/districts`, each with a `/{district_code}` lookup route. Each provider has its own persistent SQLite volume and fictional directory entries.
+The independent Sindh provider is available at `http://localhost:8200/docs`; Punjab at `http://localhost:8300/docs`; KP at `http://localhost:8400/docs`; and Balochistan at `http://localhost:8500/docs`. The Balochistan civil-registration demonstrator is at `http://localhost:8600/docs` (birth, death and marriage submissions, review workflow and history, plus a synthetic local-government office directory at `/api/v1/balochistan/local-government-offices`). It uses a separate persistent SQLite volume and synthetic data only; it does not issue legally valid certificates. Its workflow routes are unauthenticated demo controls and must not be exposed or used with real data. Their list and lookup routes are respectively `/api/v1/sindh/districts`, `/api/v1/punjab/districts`, `/api/v1/kp/districts`, and `/api/v1/balochistan/districts`, each with a `/{district_code}` lookup route. Each provider has its own persistent SQLite volume and fictional directory entries.
 
 Search supports `name`, `district`, `province`, and `limit`. Do not add real CNICs or personal information to this demo.
 
@@ -155,7 +155,7 @@ python -m pytest
 2. Complete X-Road local trust-domain bootstrap and publish the identity service.
 3. Add further synthetic federal service providers using independent subsystems.
 4. Add the Balochistan directory provider using a separate database and service description. (Implemented as a synthetic local provider.)
-5. Build the Balochistan local-government birth, death and marriage registration workflows. (Synthetic workflow demonstrator implemented; legal rules, authentication and production controls remain outstanding.)
+5. Build the Balochistan local-government birth, death and marriage registration workflows. (Synthetic workflow and illustrative local-government office categories implemented; official jurisdiction mapping, legal rules, authentication and production controls remain outstanding.)
 5. Citizen portal, consent/authority workflows, and auditable service discovery.
 
 ## License
