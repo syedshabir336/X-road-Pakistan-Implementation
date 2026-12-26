@@ -149,6 +149,13 @@ def test_role_scoped_api_key_is_one_time_and_revocable(monkeypatch):
         assert listed.status_code == 200
         assert listed.json()[0]["api_key_id"] == key_data["api_key_id"]
         assert "key" not in listed.json()[0]
+        changed = client.put(f"/api/v1/admin/api-keys/{key_data['api_key_id']}/roles",
+            headers=auth(admin), json={"roles": ["OBSERVER"]})
+        assert changed.status_code == 200 and changed.json()["roles"] == ["OBSERVER"]
+        assert client.get("/api/v1/admin/me", headers=key_header).json()["roles"] == ["OBSERVER"]
+        audit = client.get("/api/v1/admin/security-audit", headers=auth(admin))
+        assert audit.status_code == 200
+        assert any(event["event_type"] == "API_KEY_ROLES_CHANGED" for event in audit.json())
         revoked = client.delete(f"/api/v1/admin/api-keys/{key_data['api_key_id']}", headers=auth(admin))
         assert revoked.status_code == 200
         assert client.get("/api/v1/admin/me", headers=key_header).status_code == 401
