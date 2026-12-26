@@ -8,9 +8,11 @@ from app.main import app
 def test_centre_enrolment_requires_separation_of_duties_and_creates_synthetic_identity(monkeypatch):
     officer_key = "test-officer-" + uuid.uuid4().hex
     supervisor_key = "test-supervisor-" + uuid.uuid4().hex
+    admin_key = "test-admin-" + uuid.uuid4().hex
     monkeypatch.setenv("NADRA_CENTRE_API_KEYS", __import__("json").dumps({
         officer_key: {"staff_id": "OFFICER-TEST", "centre_id": "CENTRE-TEST", "roles": ["ENROLMENT_OFFICER"]},
         supervisor_key: {"staff_id": "SUPERVISOR-TEST", "centre_id": "CENTRE-TEST", "roles": ["CENTRE_SUPERVISOR"]},
+        admin_key: {"staff_id": "ADMIN-TEST", "centre_id": "CENTRE-ADMIN", "roles": ["NADRA_ADMIN"]},
     }))
     with TestClient(app) as client:
         cnic = f"00000-{uuid.uuid4().int % 10000000:07d}-8"
@@ -50,7 +52,7 @@ def test_centre_enrolment_requires_separation_of_duties_and_creates_synthetic_id
         assert approved.json()["status"] == "APPROVED"
         assert citizen_id.startswith("PK-SYN-")
 
-        citizen = client.get(f"/api/v1/citizens/{citizen_id}")
+        citizen = client.get(f"/api/v1/citizens/{citizen_id}", headers={"Authorization": f"Bearer {admin_key}"})
         assert citizen.status_code == 200
         assert citizen.json()["cnic"] == cnic
         assert citizen.json()["data_classification"] == "SYNTHETIC"
