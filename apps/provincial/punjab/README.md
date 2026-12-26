@@ -16,7 +16,7 @@ Open `http://localhost:8000/docs`. The service exposes `/health`, `/health/ready
 ## Test
 
 ```bash
-pytest -q
+python -m pytest -q
 ```
 
 ## Database and container
