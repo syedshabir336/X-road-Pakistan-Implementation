@@ -192,7 +192,7 @@ services:
     container_name: pakgov-synthetic-education-registry
     environment:
       EDUCATION_DATABASE_URL: sqlite:////data/education_synthetic.db
-      EDUCATION_API_KEYS: ${EDUCATION_API_KEYS:-{}}
+      EDUCATION_API_KEYS: ${EDUCATION_API_KEYS:?Set EDUCATION_API_KEYS in .env}
     ports:
       - "127.0.0.1:8800:8000"
     volumes:
