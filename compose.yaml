@@ -164,6 +164,27 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Independent synthetic national business registry; isolated persistent database.
+  business-registry-api:
+    build: ./backend
+    container_name: pakgov-business-registry
+    command: ["sh", "-c", "alembic -c business_registry_alembic.ini upgrade head && uvicorn app.business_registry_main:app --host 0.0.0.0 --port 8000"]
+    environment:
+      BUSINESS_REGISTRY_DATABASE_URL: sqlite:////data/business_registry_synthetic.db
+      BUSINESS_REGISTRY_ADMIN_KEY: ${BUSINESS_REGISTRY_ADMIN_KEY:-}
+    volumes:
+      - business-registry-data:/data
+    ports:
+      - "127.0.0.1:8700:8000"
+    networks: [xroad-network]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
   # X-Road 7 local development/test trust domain.
   # Test CA and default UI credentials are NEVER production-safe.
   ca:
