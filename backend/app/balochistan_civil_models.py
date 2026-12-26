@@ -14,7 +14,7 @@ class CivilRegistration(BalochistanCivilBase):
     registration_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     registration_number: Mapped[str] = mapped_column(String(48), unique=True, index=True)
     event_type: Mapped[str] = mapped_column(String(16), index=True)
-    local_government_code: Mapped[str] = mapped_column(String(40), index=True)
+    local_government_code: Mapped[str] = mapped_column(String(40), ForeignKey("balochistan_local_government_offices.office_code"), index=True)
     local_government_name: Mapped[str] = mapped_column(String(160))
     district_code: Mapped[str] = mapped_column(String(24), index=True)
     district_name: Mapped[str] = mapped_column(String(100))
