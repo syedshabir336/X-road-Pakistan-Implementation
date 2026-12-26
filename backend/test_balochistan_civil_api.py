@@ -58,6 +58,7 @@ def test_civil_registration_api_contract_and_workflow(monkeypatch):
         }),
     )
     try:
+        civil.BalochistanCivilBase.metadata.create_all(bind=engine)
         with TestClient(civil.app) as client:
             offices = client.get("/api/v1/balochistan/local-government-offices")
             assert offices.status_code == 200
