@@ -1,0 +1,84 @@
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .database import Base, engine, get_db
+from .models import Citizen
+from .schemas import CitizenOut, IdentityVerifyRequest, IdentityVerifyResponse
+from .seed import seed_database
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    with Session(engine) as db:
+        seed_database(db)
+    yield
+
+
+app = FastAPI(
+    title="Pakistan Digital Government — Synthetic NADRA Service",
+    version="0.1.0",
+    description=(
+        "Fictional identity data for local X-Road integration development. "
+        "Not connected to NADRA or official government records."
+    ),
+    lifespan=lifespan,
+)
+
+
+@app.get("/health", tags=["operations"])
+def health():
+    return {"status": "ok", "service": "synthetic-nadra", "data_classification": "SYNTHETIC"}
+
+
+@app.get("/api/v1/citizens", response_model=list[CitizenOut], tags=["citizens"])
+def search_citizens(
+    name: str | None = None,
+    province: str | None = None,
+    district: str | None = None,
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    stmt = select(Citizen)
+    if name:
+        stmt = stmt.where(Citizen.full_name.ilike(f"%{name}%"))
+    if province:
+        stmt = stmt.where(Citizen.province.ilike(province))
+    if district:
+        stmt = stmt.where(Citizen.district.ilike(f"%{district}%"))
+    return list(db.scalars(stmt.order_by(Citizen.citizen_id).limit(limit)).all())
+
+
+@app.get("/api/v1/citizens/{citizen_id}", response_model=CitizenOut, tags=["citizens"])
+def get_citizen(citizen_id: str, db: Session = Depends(get_db)):
+    citizen = db.get(Citizen, citizen_id)
+    if not citizen:
+        raise HTTPException(status_code=404, detail="Synthetic citizen record not found")
+    return citizen
+
+
+@app.post("/api/v1/identity/verify", response_model=IdentityVerifyResponse, tags=["identity"])
+def verify_identity(payload: IdentityVerifyRequest, db: Session = Depends(get_db)):
+    # This endpoint verifies only identifiers in this local synthetic dataset.
+    citizen = db.scalar(select(Citizen).where(Citizen.cnic == payload.cnic))
+    if not citizen:
+        return IdentityVerifyResponse(
+            verified=False, identity_status="NOT_FOUND",
+            message="Identifier not found in synthetic demonstration records.",
+        )
+    return IdentityVerifyResponse(
+        verified=citizen.identity_status == "ACTIVE",
+        citizen_id=citizen.citizen_id,
+        identity_status=citizen.identity_status,
+        message="Matched synthetic demonstration record.",
+    )
+
+
+@app.get("/api/v1/families/{family_id}", response_model=list[CitizenOut], tags=["families"])
+def get_family(family_id: str, db: Session = Depends(get_db)):
+    return list(db.scalars(
+        select(Citizen).where(Citizen.family_id == family_id).order_by(Citizen.citizen_id)
+    ).all())
