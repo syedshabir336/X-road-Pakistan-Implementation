@@ -36,7 +36,7 @@ The federal route calls the configured X-Road REST endpoint using the standard `
 - `XROAD_CLIENT_ID`: registered consumer member/subsystem identifier, e.g. `TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL`.
 - `XROAD_NADRA_VERIFY_URL`: complete SS2 client-proxy URL. With the demo identifiers and service code in this guide, it is `http://pakgov-xroad-ss2:8080/r1/TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY/SyntheticNADRA/api/v1/identity/verify`. If you choose different identifiers, update every URL/header segment accordingly.
 
-Set values in `.env`, then run `docker compose up -d --build federal-api`. The route returns HTTP 503 before configuration and HTTP 502 on an upstream/security-server failure. It never falls back to direct database access.
+Set values in `.env`, then run `docker compose up -d --build federal-api`. The route returns HTTP 503 before configuration and HTTP 502 on an upstream/security-server failure. It never falls back to direct database access. Check `GET http://localhost:8100/api/v1/federal/xroad/status` to see whether both settings are present; this endpoint does not expose the configured URL or client identifier and does not claim that the Security Server is reachable. Both API containers also expose `GET /health/ready`, which checks database connectivity. Compose uses this readiness endpoint as the API container healthcheck.
 
 Example request body:
 
