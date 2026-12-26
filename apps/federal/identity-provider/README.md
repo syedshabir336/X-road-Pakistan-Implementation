@@ -55,7 +55,13 @@ After supervisor approval, a supervisor may issue a single-use activation code u
 
 The citizen activates with their synthetic citizen ID, activation code, and a password of at least 12 characters at `POST /api/v1/citizen-accounts/activate`. Passwords use salted PBKDF2-HMAC-SHA256; opaque bearer sessions are stored as hashes, expire after 30 minutes, and rotate at login. Use the returned bearer token with `GET /api/v1/citizens/me` and `POST /api/v1/citizen-accounts/logout`. The self-profile response omits CNIC.
 
-This remains a synthetic local demonstration, not proof of real identity or production authentication. MFA, recovery, rate limiting, device management, and production revocation are not implemented. Activation-code delivery is not production safe. Profile edits and card requests are not implemented yet.
+This remains a synthetic local demonstration, not proof of real identity or production authentication. MFA, recovery, rate limiting, device management, and production revocation are not implemented. Activation-code delivery is not production safe. Profile changes are submitted as pending requests and only update the authoritative synthetic record after supervisor approval. Synthetic card requests follow a separate approval and issuance step; issuance creates a reference only, not a physical or legally valid card.
+
+## Citizen service requests
+
+Authenticated citizens may submit profile changes at `POST /api/v1/citizens/me/profile-change-requests`. Only name and address/administrative-location fields are accepted; CNIC, date of birth, gender, and identity status cannot be changed through this endpoint. Proposed values remain pending until a supervisor approves them. Rejection leaves the authoritative record unchanged.
+
+Citizens may request a synthetic new, replacement, or renewal card at `POST /api/v1/citizens/me/card-requests`, and track both request types at `GET /api/v1/citizens/me/service-requests`. Supervisors review requests using `GET /api/v1/centres/service-requests` and `POST /api/v1/centres/service-requests/{request_id}/decision`. An approved card request is completed using `POST /api/v1/centres/service-requests/{request_id}/issue-card`, which generates a synthetic reference only. It does not generate a printable card, chip, QR credential, or legally valid identity document. Requests are centre-scoped through the original synthetic enrolment centre; administrators can review across centres.
 
 ## API
 
@@ -67,6 +73,9 @@ This remains a synthetic local demonstration, not proof of real identity or prod
 - `POST /api/v1/centres/enrolments/{application_id}/activation-code` — issue one-time activation code.
 - `POST /api/v1/citizen-accounts/activate` and `POST /api/v1/citizen-accounts/login` — activate/login.
 - `GET /api/v1/citizens/me` and `POST /api/v1/citizen-accounts/logout` — authenticated self-service profile/logout.
+- `POST /api/v1/citizens/me/profile-change-requests` — submit a reviewed profile change.
+- `POST /api/v1/citizens/me/card-requests` and `GET /api/v1/citizens/me/service-requests` — request and track synthetic card services.
+- `GET /api/v1/centres/service-requests`, `POST /api/v1/centres/service-requests/{request_id}/decision`, and `POST /api/v1/centres/service-requests/{request_id}/issue-card` — supervisor queue, review, and synthetic card issuance.
 - `POST /api/v1/identity/verify` — existing synthetic identity verification contract published through X-Road.
 
 ## Run locally
