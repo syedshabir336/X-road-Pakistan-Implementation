@@ -232,3 +232,17 @@ def test_xroad_openapi_declares_consumer_identity_and_bearer_security(monkeypatc
         assert document["components"]["securitySchemes"]["BearerAuth"]["scheme"] == "bearer"
     finally:
         close_client(client, engine)
+
+
+def test_xroad_identity_is_required_by_default(monkeypatch):
+    client, engine = make_test_client(monkeypatch)
+    try:
+        monkeypatch.delenv("BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT", raising=False)
+        monkeypatch.delenv("BALOCHISTAN_CIVIL_XROAD_ALLOWED_CLIENTS", raising=False)
+        assert client.get("/api/v1/balochistan/local-government-offices").status_code == 403
+        assert client.get(
+            "/api/v1/balochistan/local-government-offices",
+            headers={"X-Road-Client": "TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL"},
+        ).status_code == 403
+    finally:
+        close_client(client, engine)
