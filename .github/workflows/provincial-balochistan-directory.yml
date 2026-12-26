@@ -1,0 +1,39 @@
+name: provincial-balochistan-directory
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/provincial/balochistan/app/**'
+      - 'apps/provincial/balochistan/tests/**'
+      - 'apps/provincial/balochistan/requirements.txt'
+      - 'apps/provincial/balochistan/Dockerfile'
+      - '.github/workflows/provincial-balochistan-directory.yml'
+  pull_request:
+    paths:
+      - 'apps/provincial/balochistan/**'
+      - '.github/workflows/provincial-balochistan-directory.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/provincial/balochistan
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: apps/provincial/balochistan/requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run Balochistan directory tests
+        run: python -m pytest -q
+      - name: Build Balochistan directory container
+        run: docker build -t balochistan-directory:ci .
