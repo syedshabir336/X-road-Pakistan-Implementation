@@ -129,11 +129,17 @@ def require_record_scope(record, user):
     roles = set(user.get("roles", []))
     if "PROVINCIAL_ADMIN" in roles:
         return
-    if "DISTRICT_ADMIN" in roles and user.get("district_code") == record.district_code:
-        return
-    if roles & {"LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR"} and user.get("office_code") == record.local_government_code:
-        return
-    raise HTTPException(status_code=403, detail="Your assigned jurisdiction does not cover this record.")
+    scoped = False
+    if "DISTRICT_ADMIN" in roles:
+        scoped = True
+        if user.get("district_code") != record.district_code:
+            raise HTTPException(status_code=403, detail="Record is outside your assigned district.")
+    if roles & {"LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR"}:
+        scoped = True
+        if user.get("office_code") != record.local_government_code:
+            raise HTTPException(status_code=403, detail="Record is outside your assigned office.")
+    if not scoped:
+        raise HTTPException(status_code=403, detail="Your role does not grant access to civil records.")
 
 TRANSITIONS = {
     ("SUBMITTED", "START_REVIEW"): "UNDER_REVIEW",
