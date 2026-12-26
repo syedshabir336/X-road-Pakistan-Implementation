@@ -33,15 +33,16 @@
           <label>Password<input name="password" type="password" minlength="12" autocomplete="current-password" required></label>
           <button class="button button-primary full">Sign in</button>
           <p class="hint">Need an account? Activate with a one-time code issued by your demo centre supervisor.</p>
-          <details><summary>Activate a demo account</summary>
-            <form id="activate-form" class="nested-form">
-              <label>Citizen ID<input name="citizen_id" required></label>
-              <label>One-time activation code<input name="activation_code" required></label>
-              <label>Create password (12+ characters)<input name="password" type="password" minlength="12" required></label>
-              <button class="button button-secondary">Activate account</button>
-            </form>
-          </details>
         </form>
+        <details class="activation-details"><summary>Activate a demo account</summary>
+          <p class="hint">Enter a one-time activation code issued by your demo centre supervisor.</p>
+          <form id="activate-form" class="nested-form">
+            <label>Citizen ID<input name="citizen_id" required></label>
+            <label>One-time activation code<input name="activation_code" required></label>
+            <label>Create password (12+ characters)<input name="password" type="password" minlength="12" required></label>
+            <button class="button button-secondary">Activate account</button>
+          </form>
+        </details>
         <form id="staff-login" class="auth-form hidden">
           <h2>Centre workspace</h2><p class="muted">Use a provisioned demo staff API key.</p>
           <label>Staff bearer key<input name="api_key" type="password" autocomplete="off" required></label>
