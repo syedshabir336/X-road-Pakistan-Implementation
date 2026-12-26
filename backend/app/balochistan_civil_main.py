@@ -1,9 +1,11 @@
 import os
+import json
+import hmac
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -24,6 +26,37 @@ DATABASE_URL = os.getenv(
 CONNECT_ARGS = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, connect_args=CONNECT_ARGS, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+VALID_ROLES = {"PROVINCIAL_ADMIN", "DISTRICT_ADMIN", "LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR"}
+
+def current_user(authorization: str | None = Header(default=None)):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Bearer authentication required.")
+    supplied = authorization.removeprefix("Bearer ").strip()
+    try:
+        users = json.loads(os.getenv("BALOCHISTAN_CIVIL_DEMO_USERS", "{}"))
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=503, detail="Authentication configuration is invalid.") from exc
+    if not isinstance(users, dict) or not users:
+        raise HTTPException(status_code=503, detail="No demo users configured; protected API is disabled.")
+    claims = None
+    for token, value in users.items():
+        if isinstance(token, str) and hmac.compare_digest(supplied, token):
+            claims = value
+            break
+    if not isinstance(claims, dict) or claims.get("role") not in VALID_ROLES or not claims.get("subject"):
+        raise HTTPException(status_code=401, detail="Invalid bearer token.")
+    return claims
+
+def require_record_scope(record, user):
+    role = user["role"]
+    if role == "PROVINCIAL_ADMIN":
+        return
+    if role == "DISTRICT_ADMIN" and user.get("district_code") == record.district_code:
+        return
+    if role in {"LOCAL_GOV_ADMIN", "REGISTRAR", "AUDITOR"} and user.get("office_code") == record.local_government_code:
+        return
+    raise HTTPException(status_code=403, detail="Your assigned jurisdiction does not cover this record.")
 
 TRANSITIONS = {
     ("SUBMITTED", "START_REVIEW"): "UNDER_REVIEW",
@@ -112,12 +145,18 @@ def list_local_government_offices(
     status_code=201,
     tags=["civil-registration"],
 )
-def create_registration(payload: CivilRegistrationCreate, db: Session = Depends(get_db)):
+def create_registration(payload: CivilRegistrationCreate, user: dict = Depends(current_user), db: Session = Depends(get_db)):
     office = db.get(LocalGovernmentOffice, payload.local_government_code)
     if office is None:
         raise HTTPException(status_code=422, detail="Unknown local-government office code.")
     if not office.is_demo or office.data_classification != "SYNTHETIC":
         raise HTTPException(status_code=409, detail="This demonstrator accepts synthetic office records only.")
+    if user["role"] == "AUDITOR":
+        raise HTTPException(status_code=403, detail="Auditors have read-only access.")
+    if user["role"] == "DISTRICT_ADMIN" and user.get("district_code") != office.district_code:
+        raise HTTPException(status_code=403, detail="Office is outside your assigned district.")
+    if user["role"] in {"LOCAL_GOV_ADMIN", "REGISTRAR"} and user.get("office_code") != office.office_code:
+        raise HTTPException(status_code=403, detail="Office is outside your assigned jurisdiction.")
     registration_id = str(uuid4())
     prefix = {"BIRTH": "BR", "DEATH": "DR", "MARRIAGE": "MR"}[payload.event_type]
     registration_data = payload.model_dump()
@@ -155,6 +194,7 @@ def list_registrations(
     status: str | None = None,
     local_government_code: str | None = None,
     limit: int = Query(default=20, ge=1, le=100),
+    user: dict = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     stmt = select(CivilRegistration).order_by(CivilRegistration.created_at.desc())
@@ -164,6 +204,10 @@ def list_registrations(
         stmt = stmt.where(CivilRegistration.status == status)
     if local_government_code:
         stmt = stmt.where(CivilRegistration.local_government_code == local_government_code)
+    if user["role"] == "DISTRICT_ADMIN":
+        stmt = stmt.where(CivilRegistration.district_code == user.get("district_code"))
+    elif user["role"] != "PROVINCIAL_ADMIN":
+        stmt = stmt.where(CivilRegistration.local_government_code == user.get("office_code"))
     return list(db.scalars(stmt.limit(limit)).all())
 
 
@@ -172,10 +216,11 @@ def list_registrations(
     response_model=CivilRegistrationOut,
     tags=["civil-registration"],
 )
-def get_registration(registration_id: str, db: Session = Depends(get_db)):
+def get_registration(registration_id: str, user: dict = Depends(current_user), db: Session = Depends(get_db)):
     record = db.get(CivilRegistration, registration_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Civil registration record not found")
+    require_record_scope(record, user)
     return record
 
 
@@ -187,11 +232,16 @@ def get_registration(registration_id: str, db: Session = Depends(get_db)):
 def progress_registration(
     registration_id: str,
     payload: CivilWorkflowAction,
+    user: dict = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     record = db.get(CivilRegistration, registration_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Civil registration record not found")
+    require_record_scope(record, user)
+    permissions = {"PROVINCIAL_ADMIN": {"START_REVIEW", "APPROVE", "REJECT", "ISSUE_CERTIFICATE"}, "DISTRICT_ADMIN": {"APPROVE", "REJECT"}, "LOCAL_GOV_ADMIN": {"APPROVE", "REJECT"}, "REGISTRAR": {"START_REVIEW", "ISSUE_CERTIFICATE"}, "AUDITOR": set()}
+    if payload.action not in permissions[user["role"]]:
+        raise HTTPException(status_code=403, detail="Your role cannot perform this workflow action.")
     next_status = TRANSITIONS.get((record.status, payload.action))
     if next_status is None:
         raise HTTPException(
@@ -206,7 +256,7 @@ def progress_registration(
     db.add(CivilRegistrationAudit(
         audit_id=str(uuid4()), registration_id=registration_id,
         previous_status=previous_status, new_status=next_status,
-        actor=payload.actor, note=payload.note,
+        actor=user["subject"], note=payload.note,
     ))
     db.commit()
     db.refresh(record)
@@ -218,9 +268,11 @@ def progress_registration(
     response_model=list[CivilRegistrationAuditOut],
     tags=["civil-registration-workflow"],
 )
-def registration_history(registration_id: str, db: Session = Depends(get_db)):
-    if db.get(CivilRegistration, registration_id) is None:
+def registration_history(registration_id: str, user: dict = Depends(current_user), db: Session = Depends(get_db)):
+    record = db.get(CivilRegistration, registration_id)
+    if record is None:
         raise HTTPException(status_code=404, detail="Civil registration record not found")
+    require_record_scope(record, user)
     stmt = select(CivilRegistrationAudit).where(
         CivilRegistrationAudit.registration_id == registration_id
     ).order_by(CivilRegistrationAudit.occurred_at)
