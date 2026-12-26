@@ -1,13 +1,22 @@
-import base64, hashlib, hmac, json, os, secrets, time
+import base64
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import time
 
 PASSWORD_ITERATIONS = 310_000
 TOKEN_ISSUER = "balochistan-civil-demo"
 
+
 def _enc(value: bytes) -> str:
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
 
+
 def _dec(value: str) -> bytes:
     return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
 
 def hash_password(password: str) -> dict[str, str]:
     if len(password) < 12:
@@ -15,6 +24,7 @@ def hash_password(password: str) -> dict[str, str]:
     salt = secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PASSWORD_ITERATIONS)
     return {"password_salt": salt.hex(), "password_hash": digest.hex()}
+
 
 def verify_password(password: str, user: dict) -> bool:
     try:
@@ -24,20 +34,42 @@ def verify_password(password: str, user: dict) -> bool:
         return False
     return hmac.compare_digest(actual, expected)
 
+
+def hash_api_key(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def generate_api_key() -> str:
+    return "bcl_" + secrets.token_urlsafe(36)
+
+
 def _key() -> bytes:
     secret = os.getenv("BALOCHISTAN_CIVIL_AUTH_SECRET", "")
     if len(secret.encode()) < 32:
         raise RuntimeError("BALOCHISTAN_CIVIL_AUTH_SECRET must contain at least 32 bytes.")
     return secret.encode()
 
+
 def issue_access_token(user: dict, ttl_seconds: int = 900, now: int | None = None) -> str:
     issued = int(time.time()) if now is None else int(now)
-    claims = {"iss": TOKEN_ISSUER, "sub": user["subject"], "role": user["role"],
-              "district_code": user.get("district_code"), "office_code": user.get("office_code"),
-              "iat": issued, "exp": issued + ttl_seconds, "jti": secrets.token_urlsafe(12)}
+    roles = user.get("roles")
+    if not roles and user.get("role"):
+        roles = [user["role"]]
+    claims = {
+        "iss": TOKEN_ISSUER,
+        "sub": user.get("user_id") or user["subject"],
+        "subject": user["subject"],
+        "roles": sorted(set(roles or [])),
+        "district_code": user.get("district_code"),
+        "office_code": user.get("office_code"),
+        "iat": issued,
+        "exp": issued + ttl_seconds,
+        "jti": secrets.token_urlsafe(12),
+    }
     body = _enc(json.dumps(claims, separators=(",", ":"), sort_keys=True).encode())
     signature = hmac.new(_key(), body.encode("ascii"), hashlib.sha256).digest()
     return body + "." + _enc(signature)
+
 
 def verify_access_token(token: str, now: int | None = None) -> dict | None:
     try:
@@ -47,14 +79,26 @@ def verify_access_token(token: str, now: int | None = None) -> dict | None:
             return None
         claims = json.loads(_dec(body))
         current = int(time.time()) if now is None else int(now)
-        if (not isinstance(claims, dict) or claims.get("iss") != TOKEN_ISSUER
+        roles = claims.get("roles", [])
+        if not roles and claims.get("role"):
+            roles = [claims["role"]]
+        if (
+            not isinstance(claims, dict)
+            or claims.get("iss") != TOKEN_ISSUER
             or not isinstance(claims.get("sub"), str) or not claims["sub"]
-            or not isinstance(claims.get("role"), str)
+            or not isinstance(claims.get("subject"), str) or not claims["subject"]
+            or not isinstance(roles, list) or not all(isinstance(role, str) for role in roles)
             or not isinstance(claims.get("iat"), int) or not isinstance(claims.get("exp"), int)
             or claims["iat"] > current + 30 or claims["exp"] <= current
-            or claims["exp"] <= claims["iat"]):
+            or claims["exp"] <= claims["iat"]
+        ):
             return None
-        return {"subject": claims["sub"], "role": claims["role"],
-                "district_code": claims.get("district_code"), "office_code": claims.get("office_code")}
+        return {
+            "user_id": claims["sub"],
+            "subject": claims["subject"],
+            "roles": roles,
+            "district_code": claims.get("district_code"),
+            "office_code": claims.get("office_code"),
+        }
     except (ValueError, TypeError, KeyError, json.JSONDecodeError, RuntimeError):
         return None
