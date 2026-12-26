@@ -305,6 +305,51 @@ def list_fraud_findings(
     return [_finding_out(row) for row in rows]
 
 
+@router.get("/api/v1/centres/fraud-risk-summary")
+def fraud_risk_summary(
+    limit: int = Query(default=25, ge=1, le=100),
+    staff: dict = Depends(require_centre_staff),
+    db: Session = Depends(get_db),
+):
+    """Return explainable, person-level triage summaries; this is not a probability."""
+    require_role(staff, "NADRA_ADMIN")
+    rows = db.scalars(select(FraudFinding).where(
+        FraudFinding.status != "CLEARED",
+    )).all()
+    grouped: dict[str, list[FraudFinding]] = defaultdict(list)
+    for row in rows:
+        grouped[row.citizen_id].append(row)
+
+    severity_rank = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+    summaries = []
+    for citizen_id, findings in grouped.items():
+        rules = sorted({row.rule_code for row in findings})
+        # The highest single rule score anchors the summary; each additional
+        # independent rule contributes a small capped increment. This is an
+        # operational prioritisation index, not a statistical fraud likelihood.
+        base = max((row.risk_score for row in findings), default=0)
+        score = min(100, base + max(0, len(rules) - 1) * 5)
+        summaries.append({
+            "citizen_id": citizen_id,
+            "risk_index": score,
+            "index_label": "triage index; not a probability",
+            "finding_count": len(findings),
+            "distinct_rule_count": len(rules),
+            "rule_codes": rules,
+            "highest_severity": max(
+                (row.severity for row in findings),
+                key=lambda value: severity_rank.get(value, 0),
+                default="LOW",
+            ),
+            "open_count": sum(row.status == "OPEN" for row in findings),
+            "investigating_count": sum(row.status == "INVESTIGATING" for row in findings),
+            "confirmed_anomaly_count": sum(row.status == "CONFIRMED_ANOMALY" for row in findings),
+            "last_observed_at": max(row.last_seen_at for row in findings),
+        })
+    summaries.sort(key=lambda item: (item["risk_index"], item["finding_count"]), reverse=True)
+    return summaries[:limit]
+
+
 @router.get("/api/v1/centres/fraud-scans")
 def list_fraud_scans(
     limit: int = Query(default=20, ge=1, le=100),
