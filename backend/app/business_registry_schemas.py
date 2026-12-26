@@ -82,7 +82,8 @@ class OwnershipChangeOut(BaseModel):
     model_config=ConfigDict(from_attributes=True)
     change_id:str
     business_id:str
-    previous_owners:list[dict[str,object]]\n    proposed_owners:list[dict[str,object]]
+    previous_owners:list[dict[str,object]]
+    proposed_owners:list[dict[str,object]]
     authorized_share_capital:int|None
     paid_up_share_capital:int|None
     currency:str
