@@ -1,18 +1,19 @@
 import os
 import json
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from .balochistan_civil_auth import generate_api_key, hash_api_key, hash_password, issue_access_token, verify_access_token, verify_password
 from .balochistan_civil_models import (
     CivilApiKey, CivilApiKeyRole, CivilRegistration, CivilRegistrationAudit, CivilSecurityAudit,
-    CivilUser, CivilUserRole, LocalGovernmentOffice,
+    CivilLoginThrottle, CivilUser, CivilUserRole, LocalGovernmentOffice,
 )
 from .balochistan_civil_schemas import (
     CivilApiKeyCreate, CivilApiKeyCreated, CivilApiKeyOut, CivilAuthLogin, CivilAuthTokenOut,
@@ -112,6 +113,67 @@ def bootstrap_users(db: Session):
         db.add_all([CivilUserRole(user_id=user.user_id, role=role) for role in sorted(set(roles))])
         security_event(db, "bootstrap", "USER_BOOTSTRAPPED", username, ",".join(sorted(set(roles))))
     db.commit()
+
+
+
+
+def login_throttle_settings():
+    try:
+        maximum = int(os.getenv("BALOCHISTAN_CIVIL_LOGIN_MAX_FAILURES", "5"))
+        window = int(os.getenv("BALOCHISTAN_CIVIL_LOGIN_WINDOW_SECONDS", "300"))
+        lockout = int(os.getenv("BALOCHISTAN_CIVIL_LOGIN_LOCKOUT_SECONDS", "300"))
+        if not (1 <= maximum <= 20 and 30 <= window <= 3600 and 30 <= lockout <= 86400):
+            raise ValueError
+        return maximum, window, lockout
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail="Login throttling configuration is invalid.") from exc
+
+
+def utc_datetime(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+def check_login_lockout(db: Session, username_key: str, now: datetime):
+    attempt = db.get(CivilLoginThrottle, username_key)
+    if attempt is not None and attempt.locked_until is not None:
+        remaining = int((utc_datetime(attempt.locked_until) - now).total_seconds() + 0.999)
+        if remaining > 0:
+            raise HTTPException(status_code=429, detail="Too many failed login attempts. Try again later.",
+                                headers={"Retry-After": str(remaining)})
+
+
+def record_login_failure(db: Session, username_key: str, now: datetime, maximum: int, window_seconds: int, lockout_seconds: int):
+    attempt = db.scalar(select(CivilLoginThrottle).where(
+        CivilLoginThrottle.username_key == username_key).with_for_update())
+    if attempt is None:
+        attempt = CivilLoginThrottle(username_key=username_key, failure_count=1,
+                                     window_started_at=now, updated_at=now)
+        db.add(attempt)
+    else:
+        if (now - utc_datetime(attempt.window_started_at)).total_seconds() >= window_seconds:
+            attempt.failure_count, attempt.window_started_at, attempt.locked_until = 1, now, None
+        else:
+            attempt.failure_count += 1
+        attempt.updated_at = now
+    if attempt.failure_count >= maximum:
+        attempt.locked_until = now + timedelta(seconds=lockout_seconds)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        attempt = db.scalar(select(CivilLoginThrottle).where(
+            CivilLoginThrottle.username_key == username_key).with_for_update())
+        if attempt is None:
+            raise
+        if (now - utc_datetime(attempt.window_started_at)).total_seconds() >= window_seconds:
+            attempt.failure_count, attempt.window_started_at, attempt.locked_until = 1, now, None
+        else:
+            attempt.failure_count += 1
+        attempt.updated_at = now
+        if attempt.failure_count >= maximum:
+            attempt.locked_until = now + timedelta(seconds=lockout_seconds)
+        db.commit()
+    return db.get(CivilLoginThrottle, username_key)
 
 
 def check_xroad_client(client: str | None):
@@ -230,10 +292,24 @@ def xroad_openapi_description():
 
 @app.post("/auth/token", response_model=CivilAuthTokenOut, tags=["authentication"])
 def login(payload: CivilAuthLogin, db: Session = Depends(get_db)):
+    maximum, window_seconds, lockout_seconds = login_throttle_settings()
+    now = datetime.now(timezone.utc)
+    username_key = payload.username.strip().casefold()
+    check_login_lockout(db, username_key, now)
     user = db.scalar(select(CivilUser).where(CivilUser.username == payload.username))
-    credentials = {"password_salt": user.password_salt, "password_hash": user.password_hash} if user else {}
-    if user is None or not user.is_active or not verify_password(payload.password, credentials):
+    credentials = ({"password_salt": user.password_salt, "password_hash": user.password_hash}
+                   if user is not None and user.is_active
+                   else {"password_salt": "00" * 16, "password_hash": "00" * 32})
+    password_valid = verify_password(payload.password, credentials)
+    if user is None or not user.is_active or not password_valid:
+        attempt = record_login_failure(db, username_key, now, maximum, window_seconds, lockout_seconds)
+        if attempt.locked_until is not None and utc_datetime(attempt.locked_until) > now:
+            remaining = max(1, int((utc_datetime(attempt.locked_until) - now).total_seconds() + 0.999))
+            raise HTTPException(status_code=429, detail="Too many failed login attempts. Try again later.",
+                                headers={"Retry-After": str(remaining)})
         raise HTTPException(status_code=401, detail="Invalid username or password.")
+    db.query(CivilLoginThrottle).filter_by(username_key=username_key).delete()
+    db.commit()
     roles = list(db.scalars(select(CivilUserRole.role).where(CivilUserRole.user_id == user.user_id)))
     if not roles:
         raise HTTPException(status_code=403, detail="User has no assigned roles.")
