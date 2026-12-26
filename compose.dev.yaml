@@ -1,0 +1,8 @@
+# Explicit developer-only override for direct local API exploration.
+# The default compose.yaml intentionally publishes no host port for this service.
+services:
+  balochistan-civil-api:
+    ports:
+      - "127.0.0.1:8600:8000"
+    environment:
+      BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT: "false"
