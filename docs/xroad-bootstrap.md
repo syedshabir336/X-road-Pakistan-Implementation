@@ -15,6 +15,7 @@ This repository provisions a **test-only X-Road 7 topology**. Starting container
 - Punjab directory API: `punjab-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
 - KP directory API: `kp-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
 - Balochistan directory API: `balochistan-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
+- Balochistan civil registration API: `balochistan-civil-api:8000`, attached to the X-Road network and backed by a separate persistent SQLite volume
 
 ## Initial configuration sequence
 
@@ -72,6 +73,23 @@ The independent Balochistan directory API is exposed locally at `http://localhos
 - Provider OpenAPI: `GET /xroad/openapi.json`
 
 Suggested local member/subsystem: `TEST/GOV/PK-DEMO-BALOCHISTAN/PROVINCIAL-SERVICES`, service code `BalochistanDirectory`. The provider is attached to the X-Road network but is not registered with the Central Server. The current compose topology does not provision a dedicated Balochistan Security Server; allocate a separate Security Server (for example, a future SS5) and complete member registration, certificate setup, service import, and consumer access rights manually before attempting X-Road calls. Its database is isolated in the `balochistan-data` volume.
+
+## Balochistan local-government civil registration
+
+The synthetic civil-registration demonstrator is exposed at `http://localhost:8600` (Swagger UI: `/docs`). It supports the three event types `BIRTH`, `DEATH`, and `MARRIAGE`. Applications start as `SUBMITTED`, can move through `UNDER_REVIEW`, `APPROVED` or `REJECTED`, and can receive a demo-only `CERTIFICATE_ISSUED` status after approval. Each status change is recorded in a workflow history.
+
+- Submit an application: `POST /api/v1/balochistan/civil-registrations`
+- List/filter applications: `GET /api/v1/balochistan/civil-registrations?event_type=BIRTH&local_government_code=LG-DEMO-QTA`
+- Retrieve an application: `GET /api/v1/balochistan/civil-registrations/{registration_id}`
+- Progress workflow: `POST /api/v1/balochistan/civil-registrations/{registration_id}/workflow`
+- Read status history: `GET /api/v1/balochistan/civil-registrations/{registration_id}/history`
+- OpenAPI descriptor for later X-Road import: `GET /xroad/openapi.json`
+
+Suggested local subsystem: `TEST/GOV/PK-DEMO-BALOCHISTAN/CIVIL-REGISTRY`, under the illustrative Balochistan demo member `TEST/GOV/PK-DEMO-BALOCHISTAN`. Suggested service code: `BalochistanCivilRegistry`. It can be hosted on the same future Balochistan provider Security Server (suggested SS5) as the directory subsystem, once that server and subsystem have been registered. Import the OpenAPI descriptor from `http://pakgov-balochistan-civil:8000/xroad/openapi.json`; its server URL is `http://pakgov-balochistan-civil:8000`.
+
+The civil-registration API has its own `balochistan-civil-data` volume. Its local-government names and codes are entered as demo values; no official local-government master data has been loaded. All applications and generated certificate numbers are synthetic. The demo workflow endpoints do not authenticate or authorise officials, and generated certificate numbers are not legal certificates. Do not expose this service or enter real personal data. Before live use, confirm the applicable Balochistan local-government law/rules, registration authority, required evidence, late-registration and correction procedures, authorised signatories, retention rules, privacy/security requirements and certificate format with the competent authorities. Production requires authentication, role/office-level authorisation, immutable audit controls, encryption, key management and operational approval.
+
+The service is network-attached but is **not registered with the Central Server** and has no X-Road authentication certificates or consumer access rights configured. Do not import it into a live trust domain until its legal and security controls have been designed and approved.
 
 ## Federal consumer integration
 
