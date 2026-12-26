@@ -184,3 +184,20 @@ Current rules flag cross-table duplicate identity identifiers, exact duplicate p
 **Important safeguards:** these are indicators for human investigation, not findings of fraud, proof that a person is fictitious, or legal determinations. A record without family links may be entirely legitimate. The scanner never suspends a record, changes identity status, denies a service, or edits source identity data. Scan and review endpoints are restricted to the `NADRA_ADMIN` demo role. The implementation is limited to synthetic demonstration data and is not connected to NADRA or any live government registry.
 
 The new scan, finding, and audit tables are created by the application's existing SQLAlchemy metadata initialization. Deployments with externally managed schemas must apply equivalent migrations before rollout.
+
+
+### Fraud investigation case management
+
+NADRA demo administrators can group one or more screening findings into a separately tracked investigation case. The staff portal supports case creation from selected findings, assignment to a staff identifier, status updates, evidence notes, attached-finding review, and a complete case audit history.
+
+- POST /api/v1/centres/fraud-cases — create a case from 1–50 existing synthetic findings (title, optional summary, priority, and finding_ids).
+- GET /api/v1/centres/fraud-cases?status=ALL&limit=100 — list cases; status filters are OPEN, IN_REVIEW, RESOLVED, CLOSED, and ALL.
+- GET /api/v1/centres/fraud-cases/{case_id} — retrieve case details, attached findings, evidence notes, and audit history.
+- POST /api/v1/centres/fraud-cases/{case_id}/assignment — assign a staff identifier or clear the assignment with assigned_to set to null.
+- POST /api/v1/centres/fraud-cases/{case_id}/status — change case status with a reason; supported statuses are OPEN, IN_REVIEW, RESOLVED, and CLOSED.
+- POST /api/v1/centres/fraud-cases/{case_id}/findings — attach an additional finding.
+- POST /api/v1/centres/fraud-cases/{case_id}/evidence — append an officer evidence note, optionally linked to a finding already attached to the case. Notes are append-only in the case record.
+
+Every case creation, finding attachment, assignment, status change, and evidence entry creates a case audit event. Evidence is a text note and optional source reference, not a file-upload or evidence-verification system. Do not enter real personal data, credentials, or unredacted identity documents. Case assignment records the supplied staff identifier; it is not a workforce directory lookup or a substitute for managed IAM. All case endpoints enforce the NADRA_ADMIN demo role and validate that attached findings are anchored to synthetic citizens. Case status and evidence do not automatically change a finding's review status, citizen identity status, enrolment outcome, or service eligibility.
+
+The case, finding-link, evidence, and audit tables are registered with the existing SQLAlchemy metadata initialization. Deployments with externally managed schemas must apply equivalent migrations before rollout.
