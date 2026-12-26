@@ -9,7 +9,7 @@ from .centre_security import require_centre_staff, require_role
 from .citizen_notifications import notify
 from .citizen_security import require_citizen
 from .database import get_db
-from .family_schemas import FamilyRelationshipCreate, FamilyRelationshipDecision
+from .family_schemas import FamilyRelationshipConsent, FamilyRelationshipCreate, FamilyRelationshipDecision
 from .models import (
     Citizen, EnrolmentApplication, FamilyRelationship,
     FamilyRelationshipAuditEvent, FamilyRelationshipRequest,
@@ -35,6 +35,7 @@ def _request_out(row: FamilyRelationshipRequest) -> dict:
         "related_citizen_id": row.related_citizen_id,
         "relationship_type": row.relationship_type,
         "status": row.status,
+        "related_party_status": row.related_party_status,
         "note": row.note,
         "decision_reason": row.decision_reason,
         "created_at": row.created_at,
@@ -84,10 +85,46 @@ def submit_relationship_request(
         request_id=row.request_id, event_type="SUBMITTED",
         actor_id=citizen_id, details="Citizen submitted a synthetic family relationship request",
     ))
-    notify(db, citizen_id, "FAMILY_RELATIONSHIP_SUBMITTED")
+    notify(db, citizen_id, "FAMILY_RELATIONSHIP_SUBMITTED", row.request_id)
+    notify(db, target.citizen_id, "FAMILY_RELATIONSHIP_CONSENT_REQUIRED", row.request_id)
     db.commit()
     db.refresh(row)
     return _request_out(row)
+
+
+
+@router.post("/api/v1/citizens/me/family-relationship-requests/{request_id}/consent")
+def respond_to_relationship_request(
+    request_id: str,
+    payload: FamilyRelationshipConsent,
+    citizen_id: str = Depends(require_citizen),
+    db: Session = Depends(get_db),
+):
+    row = db.get(FamilyRelationshipRequest, request_id)
+    if not row or row.related_citizen_id != citizen_id:
+        raise HTTPException(status_code=404, detail="Family relationship request not found")
+    if row.status != "PENDING" or row.related_party_status != "PENDING":
+        raise HTTPException(status_code=409, detail="This relationship request can no longer receive a response")
+    now = datetime.now(timezone.utc)
+    row.related_party_status = "ACCEPTED" if payload.decision == "ACCEPT" else "DECLINED"
+    row.related_party_responded_at = now
+    if payload.decision == "DECLINE":
+        row.status = "REJECTED"
+        row.decision_reason = payload.reason.strip() or "Related citizen declined the request"
+        row.updated_at = now
+    db.add(FamilyRelationshipAuditEvent(
+        request_id=row.request_id,
+        event_type="RELATED_PARTY_" + payload.decision,
+        actor_id=citizen_id,
+        details=payload.reason.strip(),
+    ))
+    if payload.decision == "DECLINE":
+        notify(db, row.requester_citizen_id, "FAMILY_RELATIONSHIP_REJECTED", row.request_id)
+    db.commit()
+    db.refresh(row)
+    return _request_out(row)
+
+
 
 
 @router.get("/api/v1/citizens/me/family-relationship-requests")
@@ -153,6 +190,8 @@ def decide_relationship_request(
     row.decision_reason = payload.reason.strip()
     row.updated_at = now
     if payload.decision == "APPROVE":
+        if row.related_party_status != "ACCEPTED":
+            raise HTTPException(status_code=409, detail="The related citizen must consent before supervisor approval")
         duplicate = db.scalar(select(FamilyRelationship).where(or_(
             (FamilyRelationship.requester_citizen_id == row.requester_citizen_id) & (FamilyRelationship.related_citizen_id == row.related_citizen_id),
             (FamilyRelationship.requester_citizen_id == row.related_citizen_id) & (FamilyRelationship.related_citizen_id == row.requester_citizen_id),
@@ -178,7 +217,7 @@ def decide_relationship_request(
         request_id=row.request_id, event_type=event_type,
         actor_id=staff["staff_id"], details=payload.reason.strip(),
     ))
-    notify(db, row.requester_citizen_id, notice_type)
+    notify(db, row.requester_citizen_id, notice_type, row.request_id)
     db.commit()
     db.refresh(row)
     return _request_out(row)
