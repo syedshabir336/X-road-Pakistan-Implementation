@@ -7,6 +7,7 @@ from collections import defaultdict
 from datetime import date, datetime, timezone
 import hashlib
 import json
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -73,7 +74,14 @@ def _finding_out(row: FraudFinding) -> dict:
 
 def _run_screen(db: Session, staff_id: str) -> dict:
     citizens = db.scalars(select(Citizen).where(Citizen.data_classification == "SYNTHETIC")).all()
-    applications = db.scalars(select(EnrolmentApplication).order_by(EnrolmentApplication.created_at)).all()
+    # Enrolment applications in this demonstrator must use the reserved
+    # fictional identifier namespace. Do not inspect arbitrary/live-looking rows.
+    applications = [
+        app for app in db.scalars(
+            select(EnrolmentApplication).order_by(EnrolmentApplication.created_at)
+        ).all()
+        if re.fullmatch(r"00000-\d{7}-\d", _normal(app.cnic))
+    ]
     links = db.scalars(select(FamilyRelationship)).all()
     history = db.scalars(select(FamilyMemberHistoryEvent)).all()
     today = date.today()
@@ -116,12 +124,73 @@ def _run_screen(db: Session, staff_id: str) -> dict:
                      {"matching_record_count": len(entries), "record_types": [x[0] for x in entries]})
     for key, entries in profile_keys.items():
         citizen_ids = [entry[1] for entry in entries if entry[0] == "CITIZEN"]
+        application_ids = [entry[1] for entry in entries if entry[0] == "APPLICATION"]
         if len(entries) > 1 and citizen_ids and key[0] and key[1]:
             for citizen_id in citizen_ids:
                 other = next((x[1] for x in entries if x[0] == "CITIZEN" and x[1] != citizen_id), None)
                 emit(citizen_id, "DUPLICATE_PROFILE_ATTRIBUTES", "HIGH", 65,
                      "Another record has the same normalized name, date of birth, and gender.",
-                     {"matching_record_count": len(entries), "name_and_birthdate_match": True}, other)
+                     {"matching_record_count": len(entries), "name_and_birthdate_match": True,
+                      "application_record_count": len(application_ids),
+                      "application_ids": application_ids[:25]}, other)
+
+        # Repeated application profiles are independently visible when at
+        # least one application can be safely anchored to a synthetic citizen.
+        if len(application_ids) >= 2 and key[0] and key[1]:
+            app_by_id = {app.application_id: app for app in applications}
+            anchors = set()
+            for application_id in application_ids:
+                app = app_by_id[application_id]
+                if app.citizen_id in by_id:
+                    anchors.add(app.citizen_id)
+                for citizen in citizens:
+                    if _normal(citizen.cnic) == _normal(app.cnic):
+                        anchors.add(citizen.citizen_id)
+            for citizen_id in anchors:
+                emit(citizen_id, "REPEATED_ENROLMENT_PROFILE", "MEDIUM", 55,
+                     "Multiple enrolment applications share the same normalized name, date of birth, and gender.",
+                     {"application_count": len(application_ids),
+                      "application_ids": application_ids[:25],
+                      "distinct_centre_count": len({app_by_id[x].centre_id for x in application_ids}),
+                      "application_statuses": sorted({app_by_id[x].status for x in application_ids}),
+                      "exact_profile_values_withheld": True})
+
+    # Coordinated submission bursts are grouped by centre and submitting
+    # account. A burst is only emitted for a linked synthetic citizen and
+    # includes aggregate evidence rather than profile values.
+    submission_groups: dict[tuple[str, str], list[EnrolmentApplication]] = defaultdict(list)
+    for app in applications:
+        if app.created_at and app.centre_id and app.submitted_by:
+            submission_groups[(app.centre_id, app.submitted_by)].append(app)
+    for (centre_id, submitter), group in submission_groups.items():
+        ordered = sorted(group, key=lambda app: app.created_at)
+        left = 0
+        for right, current in enumerate(ordered):
+            while left <= right and (current.created_at - ordered[left].created_at).total_seconds() > 1800:
+                left += 1
+            window = ordered[left:right + 1]
+            profile_count = len({
+                (_normal(app.full_name), _normal(app.date_of_birth), _normal(app.gender))
+                for app in window
+            })
+            if len(window) < 5 or profile_count < 4:
+                continue
+            anchors = set()
+            for app in window:
+                if app.citizen_id in by_id:
+                    anchors.add(app.citizen_id)
+                for citizen in citizens:
+                    if _normal(citizen.cnic) == _normal(app.cnic):
+                        anchors.add(citizen.citizen_id)
+            for citizen_id in anchors:
+                emit(citizen_id, "COORDINATED_ENROLMENT_BURST", "MEDIUM", 50,
+                     "Several distinct synthetic enrolment profiles were submitted by one account at one centre within a short window.",
+                     {"application_count_in_30_minutes": len(window),
+                      "distinct_profile_count": profile_count,
+                      "centre_id": centre_id, "submitting_staff_id": submitter,
+                      "application_ids": [app.application_id for app in window[:25]],
+                      "window_minutes": 30,
+                      "interpretation": "Batch processing may be legitimate; verify staffing and source records."})
 
     # Family link structural checks.
     pair_groups: dict[tuple[str, str], list[FamilyRelationship]] = defaultdict(list)
