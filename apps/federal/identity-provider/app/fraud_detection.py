@@ -126,6 +126,7 @@ def _run_screen(db: Session, staff_id: str) -> dict:
     # Family link structural checks.
     pair_groups: dict[tuple[str, str], list[FamilyRelationship]] = defaultdict(list)
     graph: dict[str, list[str]] = defaultdict(list)
+    network: dict[str, set[str]] = defaultdict(set)
     degree: dict[str, int] = defaultdict(int)
     for link in links:
         a, b = link.requester_citizen_id, link.related_citizen_id
@@ -136,6 +137,9 @@ def _run_screen(db: Session, staff_id: str) -> dict:
                      {"relationship_id": link.relationship_id})
             continue
         pair_groups[tuple(sorted((a, b)))].append(link)
+        if a in by_id and b in by_id:
+            network[a].add(b)
+            network[b].add(a)
         if a in by_id:
             degree[a] += 1
         if b in by_id:
@@ -169,29 +173,73 @@ def _run_screen(db: Session, staff_id: str) -> dict:
                          "More than one approved relationship connects the same two citizens.",
                          {"relationship_ids": [x.relationship_id for x in group]}, related)
 
-    # Directed parent-to-child cycles are structurally inconsistent.
-    visiting: set[str] = set()
-    visited: set[str] = set()
+    # Directed parent-to-child cycle detection uses an iterative DFS so a
+    # large synthetic family graph cannot exhaust Python's recursion limit.
+    colors: dict[str, int] = {}  # 0/unset=white, 1=gray, 2=black
+    parents: dict[str, str | None] = {}
     cycle_nodes: set[str] = set()
-    def walk(node: str, trail: list[str]) -> None:
-        if node in visiting:
-            cycle_nodes.update(trail[trail.index(node):] if node in trail else [node])
-            return
-        if node in visited:
-            return
-        visiting.add(node)
-        trail.append(node)
-        for nxt in graph.get(node, []):
-            walk(nxt, trail)
-        trail.pop()
-        visiting.remove(node)
-        visited.add(node)
-    for citizen_id in list(graph):
-        walk(citizen_id, [])
+    for root in graph:
+        if colors.get(root, 0):
+            continue
+        colors[root] = 1
+        parents[root] = None
+        frames = [(root, iter(graph.get(root, [])))]
+        while frames:
+            node, children = frames[-1]
+            try:
+                nxt = next(children)
+            except StopIteration:
+                colors[node] = 2
+                frames.pop()
+                continue
+            color = colors.get(nxt, 0)
+            if color == 0:
+                parents[nxt] = node
+                colors[nxt] = 1
+                frames.append((nxt, iter(graph.get(nxt, []))))
+            elif color == 1:
+                cycle_nodes.add(nxt)
+                cursor = node
+                while cursor != nxt and cursor is not None:
+                    cycle_nodes.add(cursor)
+                    cursor = parents.get(cursor)
     for citizen_id in cycle_nodes:
         emit(citizen_id, "FAMILY_LINEAGE_CYCLE", "HIGH", 75,
              "Parent/child edges form a directed cycle in the family graph.",
              {"cycle_detected": True})
+
+    # Connected components can expose family networks spanning multiple
+    # declared family references. These are weak leads: blended families,
+    # adoption, migration, and administrative corrections can be legitimate.
+    seen_network: set[str] = set()
+    for root in network:
+        if root in seen_network:
+            continue
+        component: set[str] = set()
+        stack = [root]
+        seen_network.add(root)
+        while stack:
+            current = stack.pop()
+            component.add(current)
+            for neighbor in network[current]:
+                if neighbor not in seen_network:
+                    seen_network.add(neighbor)
+                    stack.append(neighbor)
+        refs = {by_id[cid].family_id for cid in component if by_id[cid].family_id}
+        cross_reference_edges = sum(
+            1 for cid in component for neighbor in network[cid]
+            if cid < neighbor and by_id[cid].family_id and by_id[neighbor].family_id
+            and _normal(by_id[cid].family_id) != _normal(by_id[neighbor].family_id)
+        )
+        if len(component) >= 8 and len(refs) >= 3 and cross_reference_edges >= 2:
+            for citizen_id in component:
+                emit(citizen_id, "CROSS_FAMILY_CONNECTED_NETWORK", "MEDIUM", 40,
+                     "This citizen belongs to a connected family network spanning several declared family references.",
+                     {"connected_member_count": len(component),
+                      "distinct_family_reference_count": len(refs),
+                      "cross_reference_relationship_count": cross_reference_edges,
+                      "family_reference_values_withheld": True,
+                      "interpretation": "May reflect legitimate blended or extended families; human review required."})
 
     # Orphan records and unusually large family-reference clusters are weak
     # signals only; they are never treated as proof of a fictitious record.
