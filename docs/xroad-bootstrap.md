@@ -13,6 +13,7 @@ This repository provisions a **test-only X-Road 7 topology**. Starting container
 - PostgreSQL: app network only; not attached to the X-Road network
 - Sindh directory API: `sindh-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
 - Punjab directory API: `punjab-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
+- KP directory API: `kp-api:8000`, attached to the X-Road network and backed by its own persistent SQLite volume
 
 ## Initial configuration sequence
 
@@ -24,9 +25,43 @@ This repository provisions a **test-only X-Road 7 topology**. Starting container
 6. Add the NADRA demo subsystem `TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY` as a service provider on SS1.
 7. In SS1, add a REST service using **OpenAPI 3 Description** URL `http://pakgov-synthetic-nadra:8000/xroad/openapi.json` and service code `SyntheticNADRA`. The OpenAPI `servers.url` points to `http://pakgov-synthetic-nadra:8000`. Enable the imported service and confirm that `POST /api/v1/identity/verify` appears as an endpoint. The API container is attached to `pakgov-xroad-network`; the database is deliberately not.
 8. Add/register the consumer subsystem `TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL` on SS2. On SS1, grant this consumer access to the `POST /api/v1/identity/verify` endpoint only, then enable/approve the access right as required by the Central Server configuration.
-9. On SS3, add the Sindh demo subsystem `TEST/GOV/PK-DEMO-SINDH/PROVINCIAL-SERVICES` as a provider. Import the REST service using OpenAPI 3 Description URL `http://pakgov-synthetic-sindh:8000/xroad/openapi.json` and service code `SindhDirectory`. The OpenAPI server points to `http://pakgov-synthetic-sindh:8000`. Enable the imported district-directory operations. This provider has its own database volume and does not share the NADRA database.\n10. From the federal consumer container, invoke the SS2 client-proxy URL. For the demo IDs and service code above, the URL is `http://pakgov-xroad-ss2:8080/r1/TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY/SyntheticNADRA/api/v1/identity/verify`. The `X-Road-Client` header must be `TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL`. Test through SS2, not by calling the provider API directly, and inspect the X-Road message log/audit data.
+9. On SS3, add the Sindh demo subsystem `TEST/GOV/PK-DEMO-SINDH/PROVINCIAL-SERVICES` as a provider. Import the REST service using OpenAPI 3 Description URL `http://pakgov-synthetic-sindh:8000/xroad/openapi.json` and service code `SindhDirectory`. The OpenAPI server points to `http://pakgov-synthetic-sindh:8000`. Enable the imported district-directory operations. This provider has its own database volume and does not share the NADRA database.
+10. From the federal consumer container, invoke the SS2 client-proxy URL. For the demo IDs and service code above, the URL is `http://pakgov-xroad-ss2:8080/r1/TEST/GOV/PK-DEMO-NADRA/NADRA-REGISTRY/SyntheticNADRA/api/v1/identity/verify`. The `X-Road-Client` header must be `TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL`. Test through SS2, not by calling the provider API directly, and inspect the X-Road message log/audit data.
 
-## Sindh provincial provider\n\nThe independent Sindh directory API is exposed locally at `http://localhost:8200` (Swagger UI: `/docs`). It contains fictional directory entries only and does not represent an official government directory.\n\n- List entries: `GET /api/v1/sindh/districts`\n- Filter by division: `GET /api/v1/sindh/districts?division=Karachi`\n- Retrieve one entry: `GET /api/v1/sindh/districts/SD-SYN-KHI-CENTRAL`\n- Provider OpenAPI for SS3: `GET /xroad/openapi.json`\n\nIts database is persisted separately in the `sindh-data` Docker volume. The container joins the X-Road network, but it is not yet registered with the Central Server and no X-Road trust or access rights are created automatically.\n\n## Punjab provincial provider\n\nThe independent Punjab directory API is exposed locally at `http://localhost:8300` (Swagger UI: `/docs`). It contains fictional directory entries only.\n\n- List entries: `GET /api/v1/punjab/districts`\n- Filter by division: `GET /api/v1/punjab/districts?division=Lahore`\n- Retrieve one entry: `GET /api/v1/punjab/districts/PB-SYN-LHR`\n- Provider OpenAPI for a future X-Road provider Security Server: `GET /xroad/openapi.json`\n\nSuggested local member/subsystem: `TEST/GOV/PK-DEMO-PUNJAB/PROVINCIAL-SERVICES`, service code `PunjabDirectory`. The provider is network-attached but is not automatically registered with the Central Server; create the member, register the Security Server, import the OpenAPI descriptor and grant consumer access manually. Its database is isolated in the `punjab-data` volume.\n\n## Federal consumer integration
+## Sindh provincial provider
+
+The independent Sindh directory API is exposed locally at `http://localhost:8200` (Swagger UI: `/docs`). It contains fictional directory entries only and does not represent an official government directory.
+
+- List entries: `GET /api/v1/sindh/districts`
+- Filter by division: `GET /api/v1/sindh/districts?division=Karachi`
+- Retrieve one entry: `GET /api/v1/sindh/districts/SD-SYN-KHI-CENTRAL`
+- Provider OpenAPI for SS3: `GET /xroad/openapi.json`
+
+Its database is persisted separately in the `sindh-data` Docker volume. The container joins the X-Road network, but it is not yet registered with the Central Server and no X-Road trust or access rights are created automatically.
+
+## Punjab provincial provider
+
+The independent Punjab directory API is exposed locally at `http://localhost:8300` (Swagger UI: `/docs`). It contains fictional directory entries only.
+
+- List entries: `GET /api/v1/punjab/districts`
+- Filter by division: `GET /api/v1/punjab/districts?division=Lahore`
+- Retrieve one entry: `GET /api/v1/punjab/districts/PB-SYN-LHR`
+- Provider OpenAPI for a future X-Road provider Security Server: `GET /xroad/openapi.json`
+
+Suggested local member/subsystem: `TEST/GOV/PK-DEMO-PUNJAB/PROVINCIAL-SERVICES`, service code `PunjabDirectory`. The provider is network-attached but is not automatically registered with the Central Server; create the member, register the Security Server, import the OpenAPI descriptor and grant consumer access manually. Its database is isolated in the `punjab-data` volume.
+
+## KP provincial provider
+
+The independent KP directory API is exposed locally at `http://localhost:8400` (Swagger UI: `/docs`). It contains fictional directory entries only and does not represent an official government directory.
+
+- List entries: `GET /api/v1/kp/districts`
+- Filter by division: `GET /api/v1/kp/districts?division=Peshawar`
+- Retrieve one entry: `GET /api/v1/kp/districts/KP-SYN-PES`
+- Provider OpenAPI for a future X-Road provider Security Server: `GET /xroad/openapi.json`
+
+Suggested local member/subsystem: `TEST/GOV/PK-DEMO-KP/PROVINCIAL-SERVICES`, service code `KPDirectory`. The provider is attached to the X-Road network but is not registered with the Central Server. The current compose topology does not provision a dedicated KP Security Server; allocate a separate Security Server (for example, a future SS4) and complete member registration, service import, certificate setup, and consumer access rights before attempting X-Road calls. Its database is isolated in the `kp-data` volume.
+
+## Federal consumer integration
 
 The backend includes a separate consumer-facing route:
 
