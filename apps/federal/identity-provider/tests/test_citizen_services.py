@@ -37,6 +37,10 @@ def test_profile_change_requires_review_and_card_request_requires_issue_step(mon
         change = client.post("/api/v1/citizens/me/profile-change-requests", headers=citizen_headers,
             json={"present_address": "99 Proposed Synthetic Avenue"})
         assert change.status_code == 201
+        notices = client.get("/api/v1/citizens/me/notifications", headers=citizen_headers)
+        assert notices.status_code == 200
+        assert notices.json()[0]["event_type"] == "PROFILE_CHANGE_SUBMITTED"
+        assert notices.json()[0]["request_id"] == change.json()["request_id"]
         assert client.get("/api/v1/citizens/me", headers=citizen_headers).json()["present_address"] == before.json()["present_address"]
         decision = client.post(f"/api/v1/centres/service-requests/{change.json()['request_id']}/decision",
             headers=staff_headers, json={"decision": "APPROVE", "reason": "Synthetic address review passed"})
@@ -58,6 +62,17 @@ def test_profile_change_requires_review_and_card_request_requires_issue_step(mon
         mine = client.get("/api/v1/citizens/me/service-requests", headers=citizen_headers)
         assert mine.status_code == 200
         assert len(mine.json()) == 2
+
+        production = client.post(f"/api/v1/centres/card-production/{card.json()['request_id']}/start", headers=staff_headers)
+        assert production.status_code == 200
+        notices = client.get("/api/v1/citizens/me/notifications", headers=citizen_headers)
+        assert "REQUEST_APPROVED" in {n["event_type"] for n in notices.json()}
+        assert "CARD_ISSUED" in {n["event_type"] for n in notices.json()}
+        assert "CARD_PRODUCTION_STARTED" in {n["event_type"] for n in notices.json()}
+        marked = client.post("/api/v1/citizens/me/notifications/read-all", headers=citizen_headers)
+        assert marked.status_code == 200
+        assert marked.json()["marked_read"] >= 4
+        assert client.get("/api/v1/citizens/me/notifications?unread_only=true", headers=citizen_headers).json() == []
 
 
 def test_citizen_directory_is_not_public_and_note_alone_is_not_a_change(monkeypatch):
