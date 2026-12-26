@@ -78,6 +78,8 @@ def verify_access_token(token: str, now: int | None = None) -> dict | None:
         if not hmac.compare_digest(expected, _dec(signature)):
             return None
         claims = json.loads(_dec(body))
+        if not isinstance(claims, dict):
+            return None
         current = int(time.time()) if now is None else int(now)
         roles = claims.get("roles", [])
         if not roles and claims.get("role"):
