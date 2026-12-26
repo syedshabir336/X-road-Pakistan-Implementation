@@ -59,3 +59,36 @@ class StatutoryFilingOut(BaseModel):
     registrar_note:str|None
     created_at:datetime
     decided_at:datetime|None
+
+class OwnershipChangeCreate(BaseModel):
+    owners:list[BusinessOwnerCreate]=Field(min_length=1,max_length=100)
+    authorized_share_capital:int|None=Field(default=None,ge=0)
+    paid_up_share_capital:int|None=Field(default=None,ge=0)
+    currency:Literal["PKR"]="PKR"
+    reason:str=Field(min_length=5,max_length=1000)
+    submitted_by:str=Field(min_length=3,max_length=120)
+    @model_validator(mode="after")
+    def validate_capital_and_shares(self):
+        if self.authorized_share_capital is not None and self.paid_up_share_capital is not None and self.paid_up_share_capital>self.authorized_share_capital:
+            raise ValueError("Paid-up share capital cannot exceed authorized share capital.")
+        shareholders=[o for o in self.owners if o.role=="SHAREHOLDER"]
+        if shareholders and sum(o.ownership_percent for o in shareholders)!=100:
+            raise ValueError("Shareholder ownership percentages must total exactly 100.")
+        return self
+class OwnershipChangeDecision(BaseModel):
+    decision:Literal["ACCEPTED","REJECTED"]
+    registrar_note:str|None=Field(default=None,max_length=2000)
+class OwnershipChangeOut(BaseModel):
+    model_config=ConfigDict(from_attributes=True)
+    change_id:str
+    business_id:str
+    proposed_owners:list[dict[str,object]]
+    authorized_share_capital:int|None
+    paid_up_share_capital:int|None
+    currency:str
+    reason:str
+    status:Literal["SUBMITTED","ACCEPTED","REJECTED"]
+    submitted_by:str
+    registrar_note:str|None
+    created_at:datetime
+    decided_at:datetime|None
