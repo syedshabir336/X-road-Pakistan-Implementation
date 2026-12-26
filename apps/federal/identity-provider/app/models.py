@@ -55,3 +55,24 @@ class EnrolmentAuditEvent(Base):
     actor_id: Mapped[str] = mapped_column(String(80))
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     details: Mapped[str] = mapped_column(Text, default="")
+
+
+class CitizenActivation(Base):
+    __tablename__ = "citizen_activations"
+    activation_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.citizen_id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    issued_by: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class CitizenAccount(Base):
+    __tablename__ = "citizen_accounts"
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.citizen_id"), primary_key=True)
+    password_hash: Mapped[str] = mapped_column(String(256))
+    session_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True, index=True)
+    session_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
