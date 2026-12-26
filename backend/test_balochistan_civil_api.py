@@ -135,6 +135,47 @@ def test_database_backed_roles_and_immediate_account_deactivation(monkeypatch):
         close_client(client, engine)
 
 
+def test_user_creation_and_role_changes_require_consistent_jurisdiction(monkeypatch):
+    client, engine = make_test_client(monkeypatch)
+    try:
+        admin = login(client, "provincial-admin", "provincial-demo-password")
+        headers = auth(admin)
+        base = {
+            "username": "new-registrar",
+            "subject": "new-registrar",
+            "password": "new-registrar-strong-password",
+        }
+        missing_office = client.post("/api/v1/admin/users", headers=headers,
+            json={**base, "roles": ["REGISTRAR"]})
+        assert missing_office.status_code == 422
+
+        missing_district = client.post("/api/v1/admin/users", headers=headers,
+            json={**base, "username": "new-district-admin", "subject": "new-district-admin",
+                  "roles": ["DISTRICT_ADMIN"]})
+        assert missing_district.status_code == 422
+
+        unknown_office = client.post("/api/v1/admin/users", headers=headers,
+            json={**base, "office_code": "NOT-AN-OFFICE", "roles": ["REGISTRAR"]})
+        assert unknown_office.status_code == 422
+
+        conflicting_scope = client.post("/api/v1/admin/users", headers=headers,
+            json={**base, "district_code": "BA-SYN-GWD", "office_code": "LG-DEMO-QTA",
+                  "roles": ["REGISTRAR"]})
+        assert conflicting_scope.status_code == 422
+
+        created = client.post("/api/v1/admin/users", headers=headers,
+            json={**base, "office_code": "LG-DEMO-QTA", "roles": ["REGISTRAR"]})
+        assert created.status_code == 201
+        assert created.json()["district_code"] == "BA-SYN-QTA"
+        assert created.json()["office_code"] == "LG-DEMO-QTA"
+
+        changed = client.put(f"/api/v1/admin/users/{created.json()['user_id']}/roles",
+            headers=headers, json={"roles": ["DISTRICT_ADMIN"]})
+        assert changed.status_code == 422
+    finally:
+        close_client(client, engine)
+
+
 def test_role_scoped_api_key_is_one_time_and_revocable(monkeypatch):
     client, engine = make_test_client(monkeypatch)
     try:
