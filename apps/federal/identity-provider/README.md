@@ -120,7 +120,7 @@ Open `http://localhost:8000/` after starting the identity-provider service. Conf
 python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
-export NADRA_CENTRE_API_KEYS='{"demo-key":{"staff_id":"OFFICER-1","centre_id":"CENTRE-1","roles":["ENROLMENT_OFFICER"]},"demo-supervisor-key":{"staff_id":"SUPERVISOR-1","centre_id":"CENTRE-1","roles":["CENTRE_SUPERVISOR"]}}'
+export NADRA_CENTRE_API_KEYS='{"demo-key":{"staff_id":"OFFICER-1","centre_id":"CENTRE-1","roles":["ENROLMENT_OFFICER"]},"demo-supervisor-key":{"staff_id":"SUPERVISOR-1","centre_id":"CENTRE-1","roles":["CENTRE_SUPERVISOR"]},"demo-admin-key":{"staff_id":"ADMIN-1","centre_id":"CENTRE-1","roles":["NADRA_ADMIN"]}}'
 uvicorn app.main:app --reload --port 8000
 ```
 
