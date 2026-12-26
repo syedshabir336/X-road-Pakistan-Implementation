@@ -297,7 +297,7 @@ def issue_credential(payload: CredentialIn, actor: Actor = Depends(require("BOAR
     if len(payload.source_hash) != 64 or any(c not in "0123456789abcdefABCDEF" for c in payload.source_hash):
         raise HTTPException(status_code=422, detail="source_hash must be a SHA-256 hex digest")
     row = Credential(credential_id=str(uuid.uuid4()), student_ref=enrollment.student_ref, enrollment_id=enrollment.enrollment_id,
-                     issuer_institution_id=institution.institution_id, **payload.model_dump(), verification_status="PENDING",
+                     issuer_institution_id=institution.institution_id, **payload.model_dump(exclude={"enrollment_id"}), verification_status="PENDING",
                      data_classification="SYNTHETIC")
     db.add(row)
     audit(db, actor, "CREDENTIAL_ISSUED", "credential", row.credential_id, {"credential_type": row.credential_type})
