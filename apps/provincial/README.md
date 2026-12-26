@@ -11,4 +11,4 @@ Each provincial department owns its application directory and may release/deploy
 
 Every province must own its own API, data model, database, migrations, credentials, tests, deployment workflow, and service description. Provinces must not access one another's databases or import one another's application internals. Interoperability is through approved X-Road service contracts.
 
-The provincial directory providers are now built by root Compose from their independent application directories. The Balochistan civil-registration package has passed standalone CI but remains on the compatibility backend in Compose until its Alembic migration history and startup command are moved. The legacy `backend/app` source remains during this staged compatibility phase.
+The provincial directory providers and Balochistan civil-registration service are now built by root Compose from their independent application directories. Civil registration has its own Alembic history and Compose runs its migrations before startup. The legacy `backend/app` source remains during the staged compatibility phase.
