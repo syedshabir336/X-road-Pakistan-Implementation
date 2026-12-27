@@ -266,6 +266,37 @@ def get_application(reference: str, db: Session = Depends(get_db)):
     }
 
 
+@app.get("/api/v1/balochistan/stamp-services/applications/{reference}/audit")
+def get_application_audit(
+    reference: str,
+    limit: int = Query(default=50, ge=1, le=100),
+    x_officer_key: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+):
+    require_officer(x_officer_key)
+    record = db.scalar(select(Application).where(Application.reference == reference))
+    if record is None:
+        raise HTTPException(404, "Application not found")
+    events = db.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.application_ref == reference)
+        .order_by(AuditEvent.id.desc())
+        .limit(limit)
+    ).all()
+    return {
+        "reference": reference,
+        "events": [
+            {
+                "event": item.event,
+                "actor_ref": item.actor_ref,
+                "detail": json.loads(item.detail),
+                "created_at": item.created_at,
+            }
+            for item in reversed(events)
+        ],
+    }
+
+
 @app.post("/api/v1/balochistan/stamp-services/applications/{reference}/submit")
 def submit_application(reference: str, db: Session = Depends(get_db)):
     record = db.scalar(select(Application).where(Application.reference == reference))
