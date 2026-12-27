@@ -37,7 +37,16 @@ Visa cases begin in `PENDING`; only an immigration officer can record a reasoned
 
 The OIDC Compose overlay connects the provider API to the first-party OIDC provider on the private `foreign-registry-backend` network. The officer API validates RS256 signatures, issuer, audience, token expiry, active session and the signed `foreign_registry_role` claim. The OIDC provider's default MFA-required role list includes all four registry roles.
 
-Configure a confidential introspection client for this API and set `FOREIGN_REGISTRY_API_INTROSPECTION_CLIENT_ID` and `FOREIGN_REGISTRY_API_INTROSPECTION_CLIENT_SECRET`. Provision officer accounts in the first-party identity store with a matching role in both `roles` and `foreign_registry_role`; for example:
+Configure a confidential introspection client for this API and set `FOREIGN_REGISTRY_API_INTROSPECTION_CLIENT_ID` and `FOREIGN_REGISTRY_API_INTROSPECTION_CLIENT_SECRET`. Create the client once inside the OIDC provider; it prints the generated secret only once:
+
+```bash
+docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider \\
+  python -m app.admin create-client \\
+  --client-id foreign-registry-api-introspector \\
+  --roles API_INTROSPECTOR
+```
+
+Store the printed secret in the matching `.env` variable, then restart the registry API. Provision officer accounts in the first-party identity store with a matching role in both `roles` and `foreign_registry_role`; for example:
 
 ```bash
 docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider \
