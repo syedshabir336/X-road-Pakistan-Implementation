@@ -17,7 +17,6 @@ Import `xroad/contracts/foreign-national-registry.openapi.json` into the provide
 - `verifyPassport`
 - `verifyVisa`
 - `verifyProvincialRegistration`
-- `listBorderMovements`
 
 Provider backend: `foreign-national-registry-api:8000` on the isolated internal `foreign-registry-backend` network. It has no host port and cannot be reached directly from SS3. SS3 must reach the API only through the dedicated mTLS ingress at `https://foreign-national-xroad-ingress:8443`. Configure the provider Security Server information-system URL to this ingress and trust its server certificate.
 
