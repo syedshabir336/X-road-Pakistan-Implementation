@@ -16,7 +16,8 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, DateTime, Integer, String, Text, create_engine, select, or_
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session\nfrom sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
+from sqlalchemy.exc import IntegrityError
 
 DATABASE_URL = os.getenv("BALOCHISTAN_STAMP_DATABASE_URL", "sqlite:///./balochistan_stamp_sandbox.db")
 CONNECT_ARGS = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
