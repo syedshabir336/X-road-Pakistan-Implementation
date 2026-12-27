@@ -45,11 +45,26 @@ class Student(Base):
     data_classification: Mapped[str] = mapped_column(String(16), default="SYNTHETIC")
 
 
+class UniversityCampus(Base):
+    __tablename__ = "education_university_campuses"
+    campus_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("education_institutions.institution_id"), index=True)
+    campus_code: Mapped[str] = mapped_column(String(64), index=True)
+    campus_name: Mapped[str] = mapped_column(String(160))
+    city: Mapped[str] = mapped_column(String(80), default="")
+    status: Mapped[str] = mapped_column(String(24), default="PENDING", index=True)
+    submitted_by: Mapped[str] = mapped_column(String(80))
+    decided_by: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
 class Enrollment(Base):
     __tablename__ = "education_enrollments"
     enrollment_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     student_ref: Mapped[str] = mapped_column(ForeignKey("education_students.student_ref"), index=True)
     institution_id: Mapped[str] = mapped_column(ForeignKey("education_institutions.institution_id"), index=True)
+    campus_code: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     program: Mapped[str] = mapped_column(String(160))
     level: Mapped[str] = mapped_column(String(32), index=True)
     start_date: Mapped[str] = mapped_column(String(10))
@@ -233,6 +248,7 @@ class StudentIn(BaseModel):
 
 class EnrollmentIn(BaseModel):
     student_ref: str
+    campus_code: str | None = Field(default=None, min_length=2, max_length=64)
     program: str = Field(min_length=2, max_length=160)
     level: str
     start_date: str
@@ -271,6 +287,17 @@ class UniversitySemesterIn(BaseModel):
 class GraduationAssessmentIn(BaseModel):
     minimum_credits: float = Field(default=120, gt=0, le=300)
     minimum_gpa: float = Field(default=2.0, ge=0, le=4)
+
+
+class CampusIn(BaseModel):
+    campus_code: str = Field(min_length=2, max_length=64)
+    campus_name: str = Field(min_length=2, max_length=160)
+    city: str = Field(default="", max_length=80)
+
+
+class CampusDecisionIn(BaseModel):
+    decision: str
+    reason: str = Field(min_length=5, max_length=500)
 
 
 class ProgramRecognitionIn(BaseModel):
@@ -327,6 +354,55 @@ def register_institution(payload: InstitutionIn, actor: Actor = Depends(require(
     return {"institution_id": row.institution_id, "recognition_status": row.recognition_status, "data_classification": "SYNTHETIC"}
 
 
+@app.post("/api/v1/education/campuses", status_code=201)
+def submit_university_campus(payload: CampusIn, actor: Actor = Depends(require("UNIVERSITY_REGISTRAR")),
+                             db: Session = Depends(db_session)):
+    institution = owned_institution(db, actor, {"UNIVERSITY"})
+    existing = db.scalar(select(UniversityCampus).where(
+        UniversityCampus.institution_id == institution.institution_id,
+        UniversityCampus.campus_code == payload.campus_code))
+    if existing:
+        raise HTTPException(status_code=409, detail="Campus code already exists for this university")
+    row = UniversityCampus(campus_id=str(uuid.uuid4()), institution_id=institution.institution_id,
+                           **payload.model_dump(), status="PENDING", submitted_by=actor.actor_id)
+    db.add(row)
+    audit(db, actor, "UNIVERSITY_CAMPUS_SUBMITTED", "university_campus", row.campus_id,
+          {"campus_code": row.campus_code})
+    db.commit()
+    return {"campus_id": row.campus_id, "campus_code": row.campus_code, "status": row.status}
+
+
+@app.get("/api/v1/education/campuses")
+def list_university_campuses(actor: Actor = Depends(require("UNIVERSITY_REGISTRAR", "HEC_OFFICER")),
+                             db: Session = Depends(db_session)):
+    query = select(UniversityCampus)
+    if actor.role == "UNIVERSITY_REGISTRAR":
+        institution = owned_institution(db, actor, {"UNIVERSITY"})
+        query = query.where(UniversityCampus.institution_id == institution.institution_id)
+    rows = db.scalars(query.order_by(UniversityCampus.campus_code)).all()
+    return [{"campus_id": r.campus_id, "institution_id": r.institution_id, "campus_code": r.campus_code,
+             "campus_name": r.campus_name, "city": r.city, "status": r.status,
+             "decision_reason": r.decision_reason} for r in rows]
+
+
+@app.post("/api/v1/education/campuses/{campus_id}/decision")
+def decide_university_campus(campus_id: str, payload: CampusDecisionIn,
+                             actor: Actor = Depends(require("HEC_OFFICER")), db: Session = Depends(db_session)):
+    row = db.get(UniversityCampus, campus_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Campus submission not found")
+    if row.status != "PENDING":
+        raise HTTPException(status_code=409, detail="Only pending campus submissions can be decided")
+    if payload.decision not in {"APPROVED", "REJECTED"}:
+        raise HTTPException(status_code=422, detail="Decision must be APPROVED or REJECTED")
+    row.status, row.decided_by = payload.decision, actor.actor_id
+    row.decided_at, row.decision_reason = datetime.now(timezone.utc), payload.reason
+    audit(db, actor, "UNIVERSITY_CAMPUS_DECIDED", "university_campus", row.campus_id,
+          {"decision": payload.decision})
+    db.commit()
+    return {"campus_id": row.campus_id, "status": row.status, "decided_at": row.decided_at}
+
+
 @app.post("/api/v1/education/program-recognitions", status_code=201)
 def submit_program_recognition(payload: ProgramRecognitionIn,
                                actor: Actor = Depends(require("UNIVERSITY_REGISTRAR")),
@@ -334,6 +410,12 @@ def submit_program_recognition(payload: ProgramRecognitionIn,
     institution = owned_institution(db, actor, {"UNIVERSITY"})
     if payload.level not in {"UNDERGRADUATE", "POSTGRADUATE", "DOCTORAL"}:
         raise HTTPException(status_code=422, detail="Unsupported university program level")
+    campus = db.scalar(select(UniversityCampus).where(
+        UniversityCampus.institution_id == institution.institution_id,
+        UniversityCampus.campus_code == payload.campus_code,
+        UniversityCampus.status == "APPROVED"))
+    if not campus:
+        raise HTTPException(status_code=409, detail="Program recognition requires an HEC-approved campus")
     try:
         start = datetime.strptime(payload.valid_from, "%Y-%m-%d").date()
         end = datetime.strptime(payload.valid_until, "%Y-%m-%d").date() if payload.valid_until else None
@@ -415,12 +497,21 @@ def create_enrollment(payload: EnrollmentIn, actor: Actor = Depends(require("SCH
     if payload.level not in allowed_levels:
         raise HTTPException(status_code=422, detail="Education level is not valid for this institution type")
     if institution.institution_type == "UNIVERSITY":
+        if not payload.campus_code:
+            raise HTTPException(status_code=422, detail="University enrollments require a campus_code")
+        campus = db.scalar(select(UniversityCampus).where(
+            UniversityCampus.institution_id == institution.institution_id,
+            UniversityCampus.campus_code == payload.campus_code,
+            UniversityCampus.status == "APPROVED"))
+        if not campus:
+            raise HTTPException(status_code=409, detail="Enrollment campus is not HEC-approved")
         try:
             enrollment_start = datetime.strptime(payload.start_date, "%Y-%m-%d").date()
         except ValueError:
             raise HTTPException(status_code=422, detail="Enrollment start_date must use YYYY-MM-DD")
         approvals = db.scalars(select(RecognizedProgram).where(
             RecognizedProgram.institution_id == institution.institution_id,
+            RecognizedProgram.campus_code == payload.campus_code,
             RecognizedProgram.program_title == payload.program,
             RecognizedProgram.level == payload.level,
             RecognizedProgram.status == "APPROVED")).all()
@@ -434,11 +525,11 @@ def create_enrollment(payload: EnrollmentIn, actor: Actor = Depends(require("SCH
         if not valid_approval:
             raise HTTPException(status_code=409, detail="University program has no HEC-approved recognition covering the enrollment start date")
     row = Enrollment(enrollment_id=str(uuid.uuid4()), student_ref=payload.student_ref, institution_id=institution.institution_id,
-                     program=payload.program, level=payload.level, start_date=payload.start_date, end_date=payload.end_date)
+                     campus_code=payload.campus_code, program=payload.program, level=payload.level, start_date=payload.start_date, end_date=payload.end_date)
     db.add(row)
-    audit(db, actor, "ENROLLMENT_CREATED", "enrollment", row.enrollment_id, {"student_ref": row.student_ref})
+    audit(db, actor, "ENROLLMENT_CREATED", "enrollment", row.enrollment_id, {"student_ref": row.student_ref, "campus_code": row.campus_code})
     db.commit()
-    return {"enrollment_id": row.enrollment_id, "student_ref": row.student_ref, "institution_id": row.institution_id, "status": row.status}
+    return {"enrollment_id": row.enrollment_id, "student_ref": row.student_ref, "institution_id": row.institution_id, "campus_code": row.campus_code, "status": row.status}
 
 
 @app.post("/api/v1/education/enrollments/{enrollment_id}/events", status_code=201)
