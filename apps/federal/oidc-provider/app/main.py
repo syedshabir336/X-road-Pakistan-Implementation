@@ -167,7 +167,7 @@ def authorize(response_type:str,client_id:str,redirect_uri:str,scope:str,state:s
 
 @app.post("/login")
 async def login(request:Request):
-    d=parse_qs((await request.body()).decode()); get=lambda k:(d.get(k) or [""])[0]
+    d=await read_bounded_form(request); get=lambda k:(d.get(k) or [""])[0]
     t=get("ticket"); username=get("username"); password=get("password"); now=int(time.time())
     if not t or len(username)>120 or len(password)>1024: raise HTTPException(400,"Invalid login request")
     with connect() as c:
@@ -272,19 +272,25 @@ async def token(request:Request,response:Response):
         return {"access_token":access,"token_type":"Bearer","expires_in":TTL,"scope":scope}
     if client!=CLIENT_ID: raise HTTPException(400,"invalid_client")
     with connect() as c:
+        # Serialize one-time credential consumption so concurrent requests cannot
+        # both redeem the same authorization code or refresh token.
+        if grant in {"authorization_code","refresh_token"}:
+            c.execute("BEGIN IMMEDIATE")
         if grant=="authorization_code":
             code=get("code"); verifier=get("code_verifier")
             row=c.execute("SELECT * FROM codes WHERE code=?",(digest(code),)).fetchone()
             if not row or row["used"] or row["expires"]<now or row["client"]!=client or row["redirect"]!=get("redirect_uri"): raise HTTPException(400,"invalid_grant")
             if not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}",verifier) or not secrets.compare_digest(b64u(hashlib.sha256(verifier.encode()).digest()),row["challenge"]): raise HTTPException(400,"invalid_grant")
-            c.execute("UPDATE codes SET used=1 WHERE code=?",(digest(code),))
+            consumed=c.execute("UPDATE codes SET used=1 WHERE code=? AND used=0 AND expires>=?",(digest(code),now)).rowcount
+            if consumed!=1: raise HTTPException(400,"invalid_grant")
             user=c.execute("SELECT * FROM users WHERE sub=? AND active=1",(row["sub"],)).fetchone()
             if not user: raise HTTPException(400,"invalid_grant")
             scope=row["scope"]; nonce=row["nonce"]
         elif grant=="refresh_token":
             old=c.execute("SELECT * FROM refresh WHERE token=?",(digest(get("refresh_token")),)).fetchone()
             if not old or old["used"] or old["expires"]<now or old["client"]!=client: raise HTTPException(400,"invalid_grant")
-            c.execute("UPDATE refresh SET used=1 WHERE token=?",(digest(get("refresh_token")),))
+            consumed=c.execute("UPDATE refresh SET used=1 WHERE token=? AND used=0 AND expires>=? AND client=?",(digest(get("refresh_token")),now,client)).rowcount
+            if consumed!=1: raise HTTPException(400,"invalid_grant")
             user=c.execute("SELECT * FROM users WHERE sub=? AND active=1",(old["sub"],)).fetchone()
             if not user: raise HTTPException(400,"invalid_grant")
             scope=old["scope"]; nonce=None
@@ -297,6 +303,8 @@ async def token(request:Request,response:Response):
         if nonce: idc["nonce"]=nonce
         ident=sign(idc); refresh=random_token()
         c.execute("INSERT INTO refresh VALUES(?,?,?,?,?,0)",(digest(refresh),user["sub"],client,scope,now+28800))
+        if grant in {"authorization_code","refresh_token"}:
+            c.commit()
     return {"access_token":access,"token_type":"Bearer","expires_in":TTL,"id_token":ident,"refresh_token":refresh,"scope":scope}
 
 @app.get("/userinfo")
@@ -326,7 +334,7 @@ async def read_bounded_form(request:Request):
             raise HTTPException(413,"Request body exceeds the 64 KiB limit")
         body.extend(chunk)
     try:
-        return parse_qs(body.decode("utf-8"))
+        return parse_qs(body.decode("utf-8"),max_num_fields=64)
     except UnicodeDecodeError as exc:
         raise HTTPException(400,"Request body must be UTF-8 form data") from exc
 
