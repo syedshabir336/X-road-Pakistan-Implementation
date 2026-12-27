@@ -205,7 +205,7 @@ async def login(request:Request):
 
 @app.post("/login/mfa")
 async def login_mfa(request:Request):
-    d=parse_qs((await request.body()).decode()); get=lambda k:(d.get(k) or [""])[0]
+    d=await read_bounded_form(request); get=lambda k:(d.get(k) or [""])[0]
     pending=get("pending"); submitted=get("code").strip().replace("-","").replace(" ",""); now=int(time.time())
     if not pending or len(submitted)>32: raise HTTPException(400,"Invalid MFA request")
     with connect() as c:
@@ -251,7 +251,7 @@ async def login_mfa(request:Request):
 async def token(request:Request,response:Response):
     response.headers["Cache-Control"]="no-store"
     response.headers["Pragma"]="no-cache"
-    d=parse_qs((await request.body()).decode()); get=lambda k:(d.get(k) or [""])[0]
+    d=await read_bounded_form(request); get=lambda k:(d.get(k) or [""])[0]
     client=get("client_id"); grant=get("grant_type"); now=int(time.time())
     if grant=="client_credentials":
         auth=request.headers.get("authorization","")
