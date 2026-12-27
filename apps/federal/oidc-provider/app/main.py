@@ -307,6 +307,9 @@ def userinfo(request:Request):
         if key is None: raise jwt.InvalidTokenError("Unknown signing key")
         c=jwt.decode(raw,key,algorithms=["RS256"],issuer=ISSUER,audience=AUDIENCE)
     except jwt.PyJWTError: raise HTTPException(401,"Invalid access token")
+    with connect() as db:
+        session=db.execute("SELECT 1 FROM access_sessions WHERE jti=? AND sub=? AND expires>=? AND revoked=0",(c.get("jti"),c.get("sub"),int(time.time()))).fetchone()
+        if not session: raise HTTPException(401,"Inactive access token")
     return {"sub":c["sub"],"roles":c.get("roles",[]),"name":c.get("name"),"preferred_username":c.get("preferred_username")}
 
 
