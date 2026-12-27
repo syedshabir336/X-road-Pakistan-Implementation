@@ -102,6 +102,10 @@ A synthetic student API key is bound to a student_ref. The student can submit an
 | GET | /api/v1/education/ibcc/applications | STUDENT (own); IBCC_OFFICER (all) |
 | POST | /api/v1/education/ibcc/applications/{id}/decision | IBCC_OFFICER |
 
+## Student self-service portal
+
+The responsive student workspace is served at `http://localhost:8800/student/`. A provisioned `STUDENT` API key must be bound to a reserved synthetic `student_ref`. The portal calls `GET /api/v1/education/student/me`; the server derives the student reference from the authenticated actor and does not accept a student reference in the request. The response contains only that student’s synthetic enrolments, progress events, semester results, latest graduation assessment, issued credential statuses and IBCC applications. The browser stores the demo key in tab-scoped `sessionStorage`; sign out clears it. This API-key login is a development shim, not production student authentication.
+
 ## Data model
 
 Institution → Student → Enrollment → append-only academic events → issued credential → authority verification decision. The student identity subject reference is an opaque synthetic link, not a CNIC. The national education history is assembled from custodian-owned records; it is not a central authority to silently edit school or university source records.
