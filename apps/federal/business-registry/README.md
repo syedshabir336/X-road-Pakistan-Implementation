@@ -39,3 +39,15 @@ Set `BUSINESS_REGISTRY_CREDENTIAL_PEPPER` to the generated value and `BUSINESS_R
 Applicant write operations (name reservation, submission, statutory filings, and ownership changes) require an authenticated applicant when `OIDC_REQUIRED=true`. The applicant role must be `CITIZEN` or `BUSINESS_APPLICANT`; the server derives the applicant reference from the verified token subject and checks ownership on subsequent writes. Client-supplied `applicant_reference` and `submitted_by` values are not trusted in OIDC mode.
 
 When OIDC is disabled, applicant write operations fail closed by default. For isolated, loopback-only synthetic development and automated tests, an operator may explicitly set `BUSINESS_REGISTRY_ALLOW_UNAUTHENTICATED_DEMO=true`. This bypass has no identity or ownership assurance and must never be enabled in a shared, internet-facing, staging, or production environment. The demo intake is not a secure public filing channel. Real-world use still requires authority-approved identity proofing, rate limiting, evidence/document controls, retention/correction processes, statutory rules, and independent security review.
+
+
+## Applicant self-service API
+
+With `OIDC_REQUIRED=true`, an authenticated `CITIZEN` or `BUSINESS_APPLICANT` can use the applicant dashboard endpoints. The applicant reference is derived from the verified OIDC subject; clients do not need to send or choose an applicant reference.
+
+- `GET /api/v1/business-registry/my/businesses?limit=20&offset=0` — list only the caller's business applications and registrations.
+- `GET /api/v1/business-registry/my/businesses/{business_id}` — retrieve one owned business and its current status.
+- `GET /api/v1/business-registry/my/businesses/{business_id}/filings` — view statutory filing history and decisions.
+- `GET /api/v1/business-registry/my/businesses/{business_id}/ownership-changes` — view ownership-change requests and decisions.
+
+The dashboard endpoints deliberately reject anonymous demo mode. Requests for another applicant's business return the same 404 response as a missing record. Pagination is bounded to 100 records per request.
