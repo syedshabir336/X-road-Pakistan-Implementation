@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from app import foreign_registry_main as api
 @pytest.fixture()
 def client(tmp_path,monkeypatch):
- monkeypatch.setattr(api,"DB",str(tmp_path/"foreign.db")); monkeypatch.setattr(api,"SECRET","test-secret")
+ monkeypatch.setattr(api,"DB",str(tmp_path/"foreign.db")); monkeypatch.setattr(api,"DATABASE_URL",""); monkeypatch.setattr(api,"SECRET","test-secret")
  monkeypatch.setenv("FOREIGN_REGISTRY_INGRESS_TOKEN","ingress-test-token")
  with TestClient(api.app) as c: yield c
 H={"X-Road-Client":"TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY","X-Request-ID":"test-correlation","X-Trusted-Ingress-Token":"ingress-test-token"}
