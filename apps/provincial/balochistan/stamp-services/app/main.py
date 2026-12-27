@@ -350,14 +350,13 @@ def get_application_audit(
     record = db.scalar(select(Application).where(Application.reference == reference))
     if record is None:
         raise HTTPException(404, "Application not found")
-    events = db.scalars(
+    all_events = db.scalars(
         select(AuditEvent)
         .where(AuditEvent.application_ref == reference)
-        .order_by(AuditEvent.id.desc())
-        .limit(limit)
+        .order_by(AuditEvent.id.asc())
     ).all()
-    ordered_events = list(reversed(events))
-    integrity = verify_audit_chain(ordered_events)
+    integrity = verify_audit_chain(all_events)
+    ordered_events = all_events[-limit:]
     return {
         "reference": reference,
         "integrity": integrity,
