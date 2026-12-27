@@ -6,7 +6,6 @@
 
 - Passport identity assertions.
 - Visa category, expiry and validity assertions.
-- Fictional border entry/exit events.
 - Province-specific foreigner-registration assertions.
 - X-Road request audit events with caller, service, correlation ID, decision and timestamp.
 
@@ -21,7 +20,6 @@ See [foreign-national-registry.openapi.json](../../../xroad/contracts/foreign-na
 | verifyPassport | POST `/api/v1/passports/verify` |
 | verifyVisa | POST `/api/v1/visas/verify` |
 | verifyProvincialRegistration | POST `/api/v1/provincial-registrations/verify` |
-| listBorderMovements | GET `/api/v1/border-movements` |
 
 The proposed provider member is `TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS`, hosted by SS3. The NHI consumer is `TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY`, routed through SS2.
 
