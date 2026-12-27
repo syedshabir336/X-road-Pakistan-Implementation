@@ -117,6 +117,19 @@ The issuing board or university may revoke its own credential with a mandatory r
 | POST | `/api/v1/education/institutions/{id}/status` | HEC_OFFICER (`SUSPEND` / `REINSTATE`, universities only) |
 | POST | `/api/v1/education/credentials/{id}/revoke` | Issuing BOARD_OFFICER or UNIVERSITY_REGISTRAR |
 
+## HEC administration frontend
+
+The responsive HEC officer portal is served by the education-registry API at `http://localhost:8800/hec/` when the Compose service is running. It includes:
+
+- Officer sign-in using a provisioned `HEC_OFFICER` demo API key.
+- University recognition register with reasoned suspension and reinstatement.
+- Campus application queue with approval/rejection and ongoing status controls.
+- Campus-specific programme recognition decisions, expiry display, suspension and reinstatement.
+- University-issued degree credential oversight and HEC verification of pending credentials.
+- HEC governance audit trail.
+
+Portal assets are packaged in the same container as the API. The browser stores the demo key in tab-scoped `sessionStorage`; sign out clears it. HEC-only list endpoints return institution, credential and audit data with student references excluded. The HEC portal is an administrative browser application and is not published as an X-Road consumer service. X-Road continues to expose only the separate public credential-verification operation described below.
+
 ## X-Road provider integration
 
 The service joins the repository's X-Road network in Compose and exposes a narrow OpenAPI 3 description at `/xroad/openapi.json`. The descriptor publishes only `GET /api/v1/education/credentials/{credential_id}/public-verification`; private student, enrollment, credential issuance, HEC, IBCC, and audit operations are deliberately excluded.
