@@ -18,7 +18,7 @@ def client(tmp_path, monkeypatch):
 def add_record(c, rid="condition-1"):
     return c.post("/api/v1/providers/hospital-demo-001/patients/demo-patient-0001/records",
         headers={"X-Provider-Key":"hospital-secret"},
-        json={"resource":{"resourceType":"Condition","id":rid,"code":{"text":"Synthetic test condition"}}})
+        json={"resource":{"resourceType":"Condition","id":rid,"subject":{"reference":"Patient/demo-patient-0001"},"code":{"text":"Synthetic test condition"}}})
 
 def test_provider_upload_and_patient_retrieval_are_federated(client):
     response=add_record(client)
@@ -31,11 +31,11 @@ def test_provider_upload_and_patient_retrieval_are_federated(client):
 
 def test_provider_authentication_and_synthetic_identifier_are_required(client):
     url="/api/v1/providers/hospital-demo-001/patients/demo-patient-0001/records"
-    resource={"resource":{"resourceType":"Condition","id":"c1"}}
+    resource={"resource":{"resourceType":"Condition","id":"c1","subject":{"reference":"Patient/demo-patient-0001"}}}
     assert client.post(url,json=resource).status_code==401
     assert client.post(url,headers={"X-Provider-Key":"hospital-secret"},json=resource).status_code==201
     bad=client.post("/api/v1/providers/hospital-demo-001/patients/real-cnic-123/records",
-        headers={"X-Provider-Key":"hospital-secret"},json={"resource":{"resourceType":"Condition","id":"c2"}})
+        headers={"X-Provider-Key":"hospital-secret"},json={"resource":{"resourceType":"Condition","id":"c2","subject":{"reference":"Patient/another-demo-patient"}}})
     assert bad.status_code==422
 
 def test_patient_cannot_read_another_patient_record(client):
@@ -89,3 +89,11 @@ def test_access_history_is_visible_only_to_patient(client):
     assert client.get("/api/v1/patients/demo-patient-0001/access-history",headers=h).status_code==200
     assert client.get("/api/v1/patients/demo-patient-0001/access-history",
         headers={"Authorization":"Bearer other-secret"}).status_code==403
+
+
+def test_provider_cannot_attach_resource_to_a_different_patient(client):
+    response=client.post("/api/v1/providers/hospital-demo-001/patients/demo-patient-0001/records",
+        headers={"X-Provider-Key":"hospital-secret"},
+        json={"resource":{"resourceType":"Condition","id":"wrong-subject",
+              "subject":{"reference":"Patient/demo-patient-0002"}}})
+    assert response.status_code==422
