@@ -32,7 +32,15 @@ def oidc_session_is_active(raw: str) -> bool:
         body = urllib.parse.urlencode({"token": raw}).encode()
         request = urllib.request.Request(OIDC_INTROSPECTION_URL, data=body, headers={"Authorization": "Basic " + credentials, "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
         with urllib.request.urlopen(request, timeout=2) as response:
-            result = json.loads(response.read().decode())
+            content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            if content_type != "application/json":
+                return False
+            payload = response.read(65537)
+            if len(payload) > 65536:
+                return False
+            result = json.loads(payload.decode("utf-8"))
+        if not isinstance(result, dict):
+            return False
         return result.get("active") is True
     except Exception:
         return False
