@@ -21,6 +21,7 @@ on:
       - "apps/federal/health-information-exchange/**"
       - "apps/federal/business-registry/**"
       - "apps/federal/education-registry/**"
+      - "apps/federal/synthetic-foreign-national-registry/**"
       - "apps/federal/identity-provider/**"
       - "apps/provincial/balochistan/civil-registration/**"
       - "apps/federal/national-patient-portal/**"
