@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "backend/**"
+      - "apps/federal/synthetic-foreign-national-registry/**"
       - "compose.yaml"
       - "compose.dev.yaml"
       - "scripts/**"
@@ -74,8 +75,8 @@ jobs:
       - name: Install foreign registry dependencies
         working-directory: apps/federal/synthetic-foreign-national-registry
         run: pip install -r requirements.txt
-      - name: Exercise PostgreSQL adapter
+      - name: Run foreign registry tests against PostgreSQL
         working-directory: apps/federal/synthetic-foreign-national-registry
         env:
           FOREIGN_REGISTRY_POSTGRES_TEST_URL: postgresql://registry_test:registry_test_password@127.0.0.1:5432/foreign_registry_test
-        run: pytest -q tests/test_postgres_backend.py
+        run: pytest -q
