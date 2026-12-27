@@ -43,11 +43,14 @@ Start with `docker compose up --build education-registry-api`. OpenAPI documenta
 | Method | Endpoint | Access |
 |---|---|---|
 | POST | `/api/v1/education/institutions` | NATIONAL_ADMIN |
+| POST | `/api/v1/education/institutions/{id}/status` | HEC_OFFICER (university suspend/reinstate) |
 | POST/GET | `/api/v1/education/campuses` | UNIVERSITY_REGISTRAR (submit/list own); HEC_OFFICER (list all) |
-| POST | `/api/v1/education/campuses/{id}/decision` | HEC_OFFICER (initial approval/rejection) |\n| POST | `/api/v1/education/campuses/{id}/status` | HEC_OFFICER (suspend/reinstate) |
+| POST | `/api/v1/education/campuses/{id}/decision` | HEC_OFFICER (initial approval/rejection) |
+| POST | `/api/v1/education/campuses/{id}/status` | HEC_OFFICER (suspend/reinstate) |
 | POST | `/api/v1/education/program-recognitions` | UNIVERSITY_REGISTRAR (submit) |
 | GET | `/api/v1/education/program-recognitions` | Owning university; HEC (all) |
-| POST | `/api/v1/education/program-recognitions/{id}/decision` | HEC_OFFICER (initial approval/rejection) |\n| POST | `/api/v1/education/program-recognitions/{id}/status` | HEC_OFFICER (suspend/reinstate) |
+| POST | `/api/v1/education/program-recognitions/{id}/decision` | HEC_OFFICER (initial approval/rejection) |
+| POST | `/api/v1/education/program-recognitions/{id}/status` | HEC_OFFICER (suspend/reinstate) |
 | POST | `/api/v1/education/students` | SCHOOL_REGISTRAR, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/enrollments` | SCHOOL_REGISTRAR, BOARD_OFFICER, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/enrollments/{id}/events` | Owning school/university |
@@ -55,6 +58,7 @@ Start with `docker compose up --build education-registry-api`. OpenAPI documenta
 | POST | `/api/v1/education/enrollments/{id}/graduation-assessment` | Owning university |
 | POST | `/api/v1/education/credentials` | BOARD_OFFICER, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/credentials/{id}/verify` | IBCC_OFFICER or HEC_OFFICER, according to issuer |
+| POST | `/api/v1/education/credentials/{id}/revoke` | Issuing BOARD_OFFICER or UNIVERSITY_REGISTRAR |
 | GET | `/api/v1/education/students/{ref}/history` | NATIONAL_ADMIN (all); institution registrars (their own institution only) |
 | GET | `/api/v1/education/credentials/{id}/public-verification` | Public, minimal response |
 | GET | `/api/v1/education/audit` | NATIONAL_ADMIN |
@@ -69,7 +73,16 @@ A university registrar submits a synthetic recognition record for an HEC-approve
 | GET | /api/v1/education/program-recognitions | Owning UNIVERSITY_REGISTRAR; HEC_OFFICER (all) |
 | POST | /api/v1/education/program-recognitions/{id}/decision | HEC_OFFICER |
 
-### HEC suspension and renewal controls\n\n| Method | Endpoint | Access |\n|---|---|---|\n| POST | `/api/v1/education/campuses/{id}/status` | HEC_OFFICER (`SUSPEND` / `REINSTATE`) |\n| POST | `/api/v1/education/program-recognitions/{id}/status` | HEC_OFFICER (`SUSPEND` / `REINSTATE`) |\n\nStatus changes require a reason and are recorded as separate audit events. Repeated or invalid transitions are rejected. Expired approvals remain visible in history, and renewal creates a new pending record rather than overwriting the prior approval.\n\n## University semester and graduation workflow
+### HEC suspension and renewal controls
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/v1/education/campuses/{id}/status` | HEC_OFFICER (`SUSPEND` / `REINSTATE`) |
+| POST | `/api/v1/education/program-recognitions/{id}/status` | HEC_OFFICER (`SUSPEND` / `REINSTATE`) |
+
+Status changes require a reason and are recorded as separate audit events. Repeated or invalid transitions are rejected. Expired approvals remain visible in history, and renewal creates a new pending record rather than overwriting the prior approval.
+
+## University semester and graduation workflow
 
 University registrars can record one result per academic period with attempted/earned credits, GPA (0–4), and academic standing. A graduation assessment computes earned credits and credit-weighted cumulative GPA against institution-supplied thresholds (defaults: 120 credits and 2.0 CGPA). A degree credential cannot be issued until a current assessment is ELIGIBLE. Recording a later semester result supersedes previous graduation assessments; the university must reassess before degree issuance. These thresholds are configurable demo rules, not a claim about every HEC program or university policy.
 
@@ -92,6 +105,17 @@ A synthetic student API key is bound to a student_ref. The student can submit an
 ## Data model
 
 Institution → Student → Enrollment → append-only academic events → issued credential → authority verification decision. The student identity subject reference is an opaque synthetic link, not a CNIC. The national education history is assembled from custodian-owned records; it is not a central authority to silently edit school or university source records.
+
+## Institution recognition and credential revocation
+
+HEC officers can suspend or reinstate a university institution's recognition. A suspended university cannot use institution-bound registry operations until reinstated. The transition requires a reason, is audited, and is limited to university institutions; this demonstrator does not model legal enforcement powers over schools or boards.
+
+The issuing board or university may revoke its own credential with a mandatory reason. Revocation changes its verification status to `REVOKED`, preserves the credential record and source data, and records an audit event. Public verification displays the revoked status; subsequent verification decisions and IBCC equivalence applications are blocked. A revoked credential is not silently restored. If an award was issued incorrectly, the issuer must retain the original record and follow a separately governed re-issue/correction process; this demonstrator currently implements revocation, not a full credential replacement chain.
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/v1/education/institutions/{id}/status` | HEC_OFFICER (`SUSPEND` / `REINSTATE`, universities only) |
+| POST | `/api/v1/education/credentials/{id}/revoke` | Issuing BOARD_OFFICER or UNIVERSITY_REGISTRAR |
 
 ## Production gates — not implemented
 
