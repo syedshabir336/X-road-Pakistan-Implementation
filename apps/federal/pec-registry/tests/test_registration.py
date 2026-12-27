@@ -119,6 +119,12 @@ def test_review_notes_are_audited_without_approving_application(tmp_path, monkey
     assert client.get(f"/api/v1/applications/{app_id}", params={"email":"review@example.test"}).json()["status"] == "SUBMITTED"
     queue = client.get("/api/v1/staff/applications", params={"status":"SUBMITTED"}, headers=headers)
     assert queue.status_code == 200 and any(item["id"] == app_id for item in queue.json()["applications"])
+    assert queue.json()["total"] == 1
+    page = client.get("/api/v1/staff/applications", params={"status":"SUBMITTED","limit":1,"offset":0}, headers=headers)
+    assert page.status_code == 200 and page.json()["limit"] == 1 and page.json()["offset"] == 0
+    assert len(page.json()["applications"]) == 1
+    assert client.get("/api/v1/staff/applications", params={"limit":101}, headers=headers).status_code == 422
+    assert client.get("/api/v1/staff/applications", params={"offset":-1}, headers=headers).status_code == 422
     audit = client.get(f"/api/v1/staff/applications/{app_id}/audit", headers=headers)
     assert audit.status_code == 200
     assert any(event["action"] == "APPLICATION_REVIEW_NOTE" for event in audit.json()["events"])
