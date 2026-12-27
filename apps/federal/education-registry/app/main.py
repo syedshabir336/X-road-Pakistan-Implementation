@@ -88,6 +88,20 @@ class Credential(Base):
     data_classification: Mapped[str] = mapped_column(String(16), default="SYNTHETIC")
 
 
+class IBCCApplication(Base):
+    __tablename__ = "education_ibcc_applications"
+    application_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    student_ref: Mapped[str] = mapped_column(ForeignKey("education_students.student_ref"), index=True)
+    credential_id: Mapped[str] = mapped_column(ForeignKey("education_credentials.credential_id"), index=True)
+    requested_equivalence: Mapped[str] = mapped_column(String(80))
+    purpose: Mapped[str] = mapped_column(String(200), default="")
+    status: Mapped[str] = mapped_column(String(24), default="PENDING", index=True)
+    decision_by: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    decision_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 class AuditEvent(Base):
     __tablename__ = "education_audit_events"
     event_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -101,8 +115,8 @@ class AuditEvent(Base):
 
 
 class Actor:
-    def __init__(self, actor_id: str, role: str, institution_id: str | None):
-        self.actor_id, self.role, self.institution_id = actor_id, role, institution_id
+    def __init__(self, actor_id: str, role: str, institution_id: str | None, student_ref: str | None = None):
+        self.actor_id, self.role, self.institution_id, self.student_ref = actor_id, role, institution_id, student_ref
 
 
 def db_session():
@@ -122,10 +136,10 @@ def actor_from_header(authorization: str | None = Header(default=None)) -> Actor
     except json.JSONDecodeError:
         raise HTTPException(status_code=503, detail="EDUCATION_API_KEYS is invalid JSON")
     entry = configured.get(token)
-    roles = {"NATIONAL_ADMIN", "SCHOOL_REGISTRAR", "BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER"}
+    roles = {"NATIONAL_ADMIN", "SCHOOL_REGISTRAR", "BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT"}
     if not isinstance(entry, dict) or not entry.get("actor_id") or entry.get("role") not in roles:
         raise HTTPException(status_code=403, detail="Invalid or unauthorized API key")
-    return Actor(entry["actor_id"], entry["role"], entry.get("institution_id"))
+    return Actor(entry["actor_id"], entry["role"], entry.get("institution_id"), entry.get("student_ref"))
 
 
 def require(*roles: str):
@@ -198,6 +212,17 @@ class CredentialIn(BaseModel):
 
 
 class VerificationIn(BaseModel):
+    decision: str
+    reason: str = Field(min_length=5, max_length=500)
+
+
+class IBCCApplicationIn(BaseModel):
+    credential_id: str
+    requested_equivalence: str = Field(min_length=2, max_length=80)
+    purpose: str = Field(default="", max_length=200)
+
+
+class IBCCDecisionIn(BaseModel):
     decision: str
     reason: str = Field(min_length=5, max_length=500)
 
@@ -369,6 +394,62 @@ def public_verification(credential_id: str, db: Session = Depends(db_session)):
             "title": credential.title, "issuer": issuer.name if issuer else "Unknown",
             "award_date": credential.award_date, "verification_status": credential.verification_status,
             "data_classification": "SYNTHETIC"}
+
+
+@app.post("/api/v1/education/ibcc/applications", status_code=201)
+def submit_ibcc_application(payload: IBCCApplicationIn, actor: Actor = Depends(require("STUDENT")), db: Session = Depends(db_session)):
+    if not actor.student_ref or not actor.student_ref.startswith("SYN-STU-"):
+        raise HTTPException(status_code=403, detail="Student API key must be bound to a synthetic student reference")
+    credential = db.get(Credential, payload.credential_id)
+    if not credential or credential.student_ref != actor.student_ref:
+        raise HTTPException(status_code=404, detail="Credential not found for this student")
+    issuer = db.get(Institution, credential.issuer_institution_id)
+    if not issuer or issuer.institution_type != "BISE" or credential.credential_type not in {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"}:
+        raise HTTPException(status_code=422, detail="IBCC equivalence applications require a Matric or Intermediate board credential")
+    if credential.verification_status != "VERIFIED":
+        raise HTTPException(status_code=409, detail="Board credential must be verified before equivalence application")
+    existing = db.scalar(select(IBCCApplication).where(IBCCApplication.credential_id == payload.credential_id, IBCCApplication.status == "PENDING"))
+    if existing:
+        raise HTTPException(status_code=409, detail="A pending application already exists for this credential")
+    row = IBCCApplication(application_id=str(uuid.uuid4()), student_ref=actor.student_ref, credential_id=credential.credential_id,
+                          requested_equivalence=payload.requested_equivalence, purpose=payload.purpose, status="PENDING")
+    db.add(row)
+    audit(db, actor, "IBCC_EQUIVALENCE_APPLIED", "ibcc_application", row.application_id,
+          {"credential_id": credential.credential_id, "requested_equivalence": row.requested_equivalence})
+    db.commit()
+    return {"application_id": row.application_id, "status": row.status, "data_classification": "SYNTHETIC"}
+
+
+@app.get("/api/v1/education/ibcc/applications")
+def list_ibcc_applications(actor: Actor = Depends(require("STUDENT", "IBCC_OFFICER")), db: Session = Depends(db_session)):
+    query = select(IBCCApplication).order_by(IBCCApplication.created_at.desc())
+    if actor.role == "STUDENT":
+        if not actor.student_ref:
+            raise HTTPException(status_code=403, detail="Student API key must be bound to a student reference")
+        query = query.where(IBCCApplication.student_ref == actor.student_ref)
+    rows = db.scalars(query.limit(200)).all()
+    return [{"application_id": row.application_id, "credential_id": row.credential_id, "requested_equivalence": row.requested_equivalence,
+             "purpose": row.purpose, "status": row.status, "decision_reason": row.decision_reason,
+             "created_at": row.created_at, "decision_at": row.decision_at} for row in rows]
+
+
+@app.post("/api/v1/education/ibcc/applications/{application_id}/decision")
+def decide_ibcc_application(application_id: str, payload: IBCCDecisionIn,
+                             actor: Actor = Depends(require("IBCC_OFFICER")), db: Session = Depends(db_session)):
+    row = db.get(IBCCApplication, application_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="IBCC application not found")
+    if row.status != "PENDING":
+        raise HTTPException(status_code=409, detail="Application has already received a decision")
+    if payload.decision not in {"APPROVED", "REJECTED"}:
+        raise HTTPException(status_code=422, detail="Decision must be APPROVED or REJECTED")
+    row.status = payload.decision
+    row.decision_by = actor.actor_id
+    row.decision_at = datetime.now(timezone.utc)
+    row.decision_reason = payload.reason
+    audit(db, actor, "IBCC_EQUIVALENCE_DECIDED", "ibcc_application", row.application_id, {"decision": payload.decision})
+    db.commit()
+    return {"application_id": row.application_id, "status": row.status, "decision_at": row.decision_at}
 
 
 @app.get("/api/v1/education/audit")
