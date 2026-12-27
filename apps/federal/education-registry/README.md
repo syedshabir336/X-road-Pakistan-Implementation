@@ -131,7 +131,9 @@ All board affiliations and student references in this demonstrator are synthetic
 - [FBISE — Introduction and statutory role](https://www.fbise.edu.pk/introduction.php): federal autonomous board, affiliated institutions and SSC/HSSC examinations. FBISE affiliation is modeled explicitly rather than assumed for every school.
 - [IBCC — Requirements for attestation](https://ibcc.edu.pk/attestation/requirements-for-attestation/): includes SSC/HSSC credentials issued by BISEs/BTEs and Shahadat ul Sanwia Aama/Khasa issued by recognized Wafaqs/Tanzeem/Madaris; includes issuer verification requirements for Deeni sanads.
 - [IBCC — Equivalence FAQs](https://ibcc.edu.pk/faqs/equivalence-faqs/): lists recognized Deeni qualification-awarding bodies and describes Aama-to-SSC and Khasa-to-HSSC conditional-subject requirements.
-- [HEC — Deeni Asnad equivalence FAQs](https://www.hec.gov.pk/english/services/students/DES/Pages/FAQs/FAQs-Deeni.aspx): Shahadat ul Almiya and Alia follow a distinct HEC equivalence pathway after relevant IBCC prerequisites. That HEC Deeni equivalence workflow is not implemented in this pilot.
+- [HEC — Deeni Asnad equivalence procedure](https://www.hec.gov.pk/english/services/students/DES/Pages/Procedure/Deeni-Asnad.aspx): E-02, verified sanad/Kashful Darajat, year-wise study duration, IBCC prerequisite and courier-submission requirements.
+- [HEC — Deeni Asnad equivalence FAQs](https://www.hec.gov.pk/english/services/students/DES/Pages/FAQs/FAQs-Deeni.aspx): approved institutions, Alia/Almiya equivalence, Bachelor-level conditional subjects, minimum two-year duration per sanad, Rs. 2,000 fee and documentary checks.
+- [HEC — approved Deeni institutions and mode of study (2023 notification)](https://www.hec.gov.pk/english/services/students/DES/Documents/Mode-Education.pdf): Annex B's approved institution list and Annex C's mode-of-study and Almiya examination-gap requirements.
 
 The portal records declared subject evidence for the synthetic IBCC equivalence case; it does not replace IBCC document checks, original sanad inspection, sealed verification from the Wafaq, or final authority review.
 
@@ -249,7 +251,7 @@ This is a demonstrator authorization model, not a legal delegation instrument. P
 2. The issuing university verifies its transcript/degree against its own academic record using `UNIVERSITY_REGISTRAR`.
 3. A student may then submit a distinct IBCC attestation or equivalence application for an eligible board credential. IBCC decides those applications under its mandate.
 4. A student may submit a distinct HEC degree-attestation application for an eligible university credential. HEC makes the attestation decision after issuer verification.
-5. Issuer verification, IBCC attestation, IBCC equivalence and HEC degree attestation are separately recorded. Revoking the underlying credential invalidates linked pending/approved authority cases without deleting their audit history.
+5. Issuer verification, IBCC attestation, IBCC equivalence and HEC degree attestation are separately recorded. Revoking an underlying credential or an IBCC prerequisite invalidates linked pending/approved IBCC and HEC Deeni cases without deleting their audit history.
 
 This implementation remains synthetic-only. It does not assert that every BISE document requires IBCC attestation, that every HSSC qualification needs an equivalence case, or that every university programme requires an individual HEC programme approval. Professional accreditation councils and their distinct statutory scopes are not yet modeled.
 
