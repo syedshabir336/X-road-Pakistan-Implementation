@@ -774,8 +774,20 @@ def revoke_credential(credential_id: str, payload: CredentialRevocationIn,
     credential.verified_by = actor.actor_id
     credential.verified_at = datetime.now(timezone.utc)
     credential.verification_reason = payload.reason
+    linked_applications = db.scalars(select(IBCCApplication).where(
+        IBCCApplication.credential_id == credential_id,
+        IBCCApplication.status.in_({"PENDING", "APPROVED"}))).all()
+    for application in linked_applications:
+        previous_application_status = application.status
+        application.status = "CREDENTIAL_REVOKED"
+        application.decision_by = actor.actor_id
+        application.decision_at = credential.verified_at
+        application.decision_reason = f"Underlying credential revoked: {payload.reason}"
+        audit(db, actor, "IBCC_EQUIVALENCE_INVALIDATED", "ibcc_application", application.application_id,
+              {"previous_status": previous_application_status, "credential_id": credential_id})
     audit(db, actor, "CREDENTIAL_REVOKED", "credential", credential_id,
-          {"previous_status": previous_status, "reason": payload.reason})
+          {"previous_status": previous_status, "reason": payload.reason,
+           "invalidated_ibcc_applications": len(linked_applications)})
     db.commit()
     return {"credential_id": credential_id, "verification_status": credential.verification_status,
             "revoked_at": credential.verified_at}
