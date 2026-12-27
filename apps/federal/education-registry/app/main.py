@@ -1006,7 +1006,7 @@ def issue_credential(payload: CredentialIn, actor: Actor = Depends(require("BOAR
 
 
 @app.post("/api/v1/education/credentials/{credential_id}/verify")
-def verify_credential(credential_id: str, payload: VerificationIn, actor: Actor = Depends(require("BOARD_OFFICER", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
+def verify_credential(credential_id: str, payload: VerificationIn, actor: Actor = Depends(require("BOARD_OFFICER", "MADRASA_BOARD_OFFICER", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
     credential = db.get(Credential, credential_id)
     if not credential:
         raise HTTPException(status_code=404, detail="Credential not found")
