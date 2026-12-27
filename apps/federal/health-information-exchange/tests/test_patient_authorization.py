@@ -19,7 +19,7 @@ def client(tmp_path, monkeypatch):
             "not-a-clinician-token": {"actor_id": "staff-a", "organization_id": "clinic-a", "roles": ["STAFF"]},
         }),
     )
-    monkeypatch.setenv("HEALTH_PROVIDER_API_KEYS", json.dumps({"provider-a-token": "clinic-a"}))
+    monkeypatch.setenv("HEALTH_PROVIDER_API_KEYS", json.dumps({"provider-a-token": "clinic-a", "provider-b-token": "clinic-b"}))
     monkeypatch.setenv(
         "HEALTH_PATIENT_TOKENS",
         json.dumps({
@@ -158,3 +158,61 @@ def test_provider_cannot_submit_a_record_for_another_patient_subject(client):
         },
     )
     assert response.status_code == 422
+
+
+
+def test_clinician_cannot_read_after_patient_revokes_consent(client):
+    consent = grant_observation_consent(client)
+    assert consent.status_code == 201
+    consent_id = consent.json()["consent_id"]
+
+    revoked = client.post(
+        f"/api/v1/patients/demo-patient-a/consents/{consent_id}/revoke",
+        headers=auth("patient-a-token"),
+    )
+    assert revoked.status_code == 200
+
+    response = client.get(
+        "/api/v1/clinicians/patients/demo-patient-a/records",
+        headers=auth("clinician-a-token"),
+    )
+    assert response.status_code == 403
+
+
+def test_clinician_cannot_read_with_expired_consent(client):
+    from datetime import datetime, timedelta, timezone
+
+    expired_at = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    with api.dbopen(api.EXCHANGE_DB) as db:
+        db.execute(
+            "INSERT INTO consents VALUES(?,?,?,?,?,NULL,?)",
+            (
+                "expired-consent",
+                "demo-patient-a",
+                "clinic-a",
+                json.dumps(["Observation"]),
+                expired_at,
+                api.iso(),
+            ),
+        )
+
+    response = client.get(
+        "/api/v1/clinicians/patients/demo-patient-a/records",
+        headers=auth("clinician-a-token"),
+    )
+    assert response.status_code == 403
+
+
+def test_provider_cannot_write_under_another_provider_identity(client):
+    response = client.post(
+        "/api/v1/providers/clinic-a/patients/demo-patient-a/records",
+        headers={"X-Provider-Key": "provider-b-token"},
+        json={
+            "resource": {
+                "resourceType": "Observation",
+                "id": "obs-wrong-provider",
+                "subject": {"reference": "Patient/demo-patient-a"},
+            }
+        },
+    )
+    assert response.status_code == 403
