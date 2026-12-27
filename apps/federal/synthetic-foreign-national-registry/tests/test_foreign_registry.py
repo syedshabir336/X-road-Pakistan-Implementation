@@ -1,4 +1,5 @@
 import pytest
+from datetime import date
 from fastapi.testclient import TestClient
 from app import foreign_registry_main as api
 @pytest.fixture()
@@ -101,3 +102,9 @@ def test_registry_rejects_passport_expired_before_visa_end_date(client,monkeypat
  issued=client.post(f"/api/v1/registry/persons/{person['person_ref']}/passports",headers=token,json={
   "passport_number":"SYN-PASSPORT-EXP1234","issuing_country":"US","issue_date":"2020-01-01","expiry":"2027-01-01"})
  assert issued.status_code==201
+ immigration_claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"immigration-officer","iat":int(time.time()),"exp":int(time.time())+300,"roles":["IMMIGRATION_OFFICER"],"foreign_registry_role":"IMMIGRATION_OFFICER"}
+ immigration={"Authorization":"Bearer "+jwt.encode(immigration_claims,private,algorithm="RS256")}
+ result=client.post("/api/v1/registry/visa-cases",headers=immigration,json={
+  "person_ref":person["person_ref"],"passport_number":"SYN-PASSPORT-EXP1234","issuing_country":"US",
+  "category":"WORK","valid_from":date.today().isoformat(),"valid_until":"2028-01-01"})
+ assert result.status_code==422
