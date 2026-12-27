@@ -14,6 +14,8 @@ def client(monkeypatch):
     monkeypatch.setattr(registry,"SessionLocal",testing_session)
     monkeypatch.setattr(registry,"engine",engine)
     monkeypatch.setenv("BUSINESS_REGISTRY_ADMIN_KEY","test-registrar-key")
+    # Existing workflow tests exercise the explicitly opted-in synthetic-only local mode.
+    monkeypatch.setenv("BUSINESS_REGISTRY_ALLOW_UNAUTHENTICATED_DEMO","true")
     with TestClient(registry.app) as test_client: yield test_client
     BusinessRegistryBase.metadata.drop_all(engine)
 
@@ -22,6 +24,44 @@ def payload(entity_type="PRIVATE_LIMITED",province=None,owners=None):
       "registered_address":"Plot 1, Shahrah-e-Faisal, Karachi","district":"Karachi","business_activity":"Software services",
       "email":"registry@example.test","applicant_reference":"SYNTHETIC-APPLICANT-001",
       "owners":owners or [{"full_name":"Demo Founder","identity_reference":"SYNTHETIC-ID-001","role":"DIRECTOR","ownership_percent":100,"is_beneficial_owner":True}]}
+
+
+def test_applicant_writes_fail_closed_without_oidc_or_explicit_demo_opt_in(client,monkeypatch):
+    monkeypatch.delenv("BUSINESS_REGISTRY_ALLOW_UNAUTHENTICATED_DEMO",raising=False)
+    response=client.post("/api/v1/business-registry/businesses",json=payload())
+    assert response.status_code==503
+    assert "Applicant authentication is disabled" in response.json()["detail"]
+
+def test_oidc_applicant_identity_is_server_bound_and_records_are_owner_scoped(client,monkeypatch):
+    monkeypatch.setattr(registry,"OIDC_REQUIRED",True)
+    def fake_verified_oidc(authorization):
+        if authorization=="Bearer applicant-one":
+            return {"sub":"applicant-001","roles":["CITIZEN"]}
+        if authorization=="Bearer applicant-two":
+            return {"sub":"applicant-002","roles":["CITIZEN"]}
+        return {"sub":"registrar-001","roles":["REGISTRAR"],"authority":"FEDERAL_SECP"}
+    monkeypatch.setattr(registry,"verified_oidc",fake_verified_oidc)
+    monkeypatch.setenv("BUSINESS_REGISTRY_ALLOW_UNAUTHENTICATED_DEMO","true")
+    forged=payload()
+    forged["applicant_reference"]="SPOOFED-APPLICANT"
+    created=client.post("/api/v1/business-registry/businesses",headers={"Authorization":"Bearer applicant-one"},json=forged)
+    assert created.status_code==201
+    business=created.json()
+    assert business["applicant_reference"]=="applicant-001"
+    business_id=business["business_id"]
+
+    # A second authenticated citizen cannot submit or mutate another applicant's record.
+    denied=client.post(f"/api/v1/business-registry/businesses/{business_id}/submit",headers={"Authorization":"Bearer applicant-two"})
+    assert denied.status_code==404
+    submitted=client.post(f"/api/v1/business-registry/businesses/{business_id}/submit",headers={"Authorization":"Bearer applicant-one"})
+    assert submitted.status_code==200
+    assert submitted.json()["status"]=="SUBMITTED"
+
+def test_oidc_business_applicant_role_is_required(client,monkeypatch):
+    monkeypatch.setattr(registry,"OIDC_REQUIRED",True)
+    monkeypatch.setattr(registry,"verified_oidc",lambda authorization:{"sub":"staff-001","roles":["AUDITOR"],"authority":"FEDERAL_SECP"})
+    response=client.post("/api/v1/business-registry/businesses",headers={"Authorization":"Bearer auditor"},json=payload())
+    assert response.status_code==403
 
 def test_name_reservation_submission_and_approval(client):
     created=client.post("/api/v1/business-registry/businesses",json=payload())
