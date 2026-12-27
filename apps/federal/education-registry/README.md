@@ -185,14 +185,14 @@ The school registrar portal is served at `http://localhost:8800/school/`. A reco
 | GET | `/api/v1/education/school/students` | Owning `SCHOOL_REGISTRAR` school |
 | GET | `/api/v1/education/school/enrollments` | Owning `SCHOOL_REGISTRAR` school |
 
-## BISE and BBTE examination board workspaces
+## Examination board workspaces
 
-The board officer portal is served at `http://localhost:8800/board/`. A recognized, institution-bound `BOARD_OFFICER` key can register synthetic Matric/Intermediate examination enrolments for a BISE or DAE/D.Com technical enrolments for BBTE. It can issue only the credential types belonging to its own board and list only its own source records. Board credential listings omit student identifiers. Issued credentials remain `PENDING` until an authorized officer of the issuing board verifies the source record against that board's own examination register. The board portal provides this issuer-verification action. IBCC later handles its own attestation/equivalence remit and cannot alter the board's source-verification decision. The portal does not let boards view another board's records. Assets are packaged in the API container and use tab-scoped session storage for the demo key.
+The board officer portal is served at `http://localhost:8800/board/`. A recognized, institution-bound `BOARD_OFFICER` key can register synthetic Matric/Intermediate enrolments for a BISE/FBISE or DAE/D.Com technical enrolments for BBTE. A recognized, institution-bound `MADRASA_BOARD_OFFICER` key can register Wifaq's own Deeni examination enrolments. Each issuer can issue only credential types belonging to its institution and list only its own source records. Board credential listings omit student identifiers. Issued credentials remain `PENDING` until an authorized officer of the issuing board verifies the source record against that board's own examination register. The board portal provides this issuer-verification action. IBCC later handles its own attestation/equivalence remit and cannot alter the board's source-verification decision. The portal does not let boards view another board's records. Assets are packaged in the API container and use tab-scoped session storage for the demo key.
 
 | Method | Endpoint | Access |
 |---|---|---|
-| GET | `/api/v1/education/board/enrollments` | Owning `BOARD_OFFICER` BISE |
-| GET | `/api/v1/education/board/credentials` | Owning `BOARD_OFFICER` BISE or BBTE |
+| GET | `/api/v1/education/board/enrollments` | Owning `BOARD_OFFICER` BISE/FBISE/BBTE or `MADRASA_BOARD_OFFICER` Wifaq |
+| GET | `/api/v1/education/board/credentials` | Owning `BOARD_OFFICER` BISE/FBISE/BBTE or `MADRASA_BOARD_OFFICER` Wifaq |
 
 ## National education authority directory
 
@@ -207,7 +207,7 @@ The same API container serves two additional role-specific browser workspaces:
 - School registrar: `http://localhost:8800/school/` — register synthetic students, create school enrolments and record progression events for the authenticated school only.
 - BISE board officer: `http://localhost:8800/board/` — register examination enrolments and issue Matric/Intermediate credentials for the authenticated board only. The API enforces IBCC's issuer remit.
 
-Both portals use tab-scoped session storage for the demo API key and clear it on sign-out. Registrar operations call existing university-owned API routes; IBCC decisions call the separate IBCC attestation/equivalence case routes. BISE-only issuer verification is unavailable to IBCC officers. The browser interfaces do not expand either authority's backend permissions. The registrar workspace requires a recognized university-bound `UNIVERSITY_REGISTRAR` key; the IBCC workspace requires an `IBCC_OFFICER` key. These remain synthetic demonstrations, not official institutional services.
+Both portals use tab-scoped session storage for the demo API key and clear it on sign-out. Registrar operations call existing university-owned API routes; IBCC decisions call the separate IBCC attestation/equivalence case routes. Issuer-only verification is unavailable to IBCC officers. The browser interfaces do not expand either authority's backend permissions. The registrar workspace requires a recognized university-bound `UNIVERSITY_REGISTRAR` key; the IBCC workspace requires an `IBCC_OFFICER` key. These remain synthetic demonstrations, not official institutional services.
 
 ## Balochistan governance boundaries — first provincial implementation
 
