@@ -50,7 +50,8 @@ def portal(): return FileResponse(ROOT/"portal"/"index.html")
 def health(): return {"service":"pmdc-national-register","status":"ok","mode":"development"}
 @app.post("/api/v1/applications",status_code=201)
 def submit(payload:ApplicationIn):
- if payload.category not in {"MEDICAL","DENTAL"}: raise HTTPException(422,"Choose medical or dental register.")
+ if payload.category != payload.practitioner_type:
+  raise HTTPException(422,"The selected register category must match the practitioner type (medical or dental).")
  aid=str(uuid.uuid4()); stamp=now()
  with db() as c:
   c.execute("INSERT INTO applications(id,full_name,email,qualification,institution,graduation_year,category,details,evidence_refs,status,submitted_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(aid,payload.full_name,payload.email,payload.qualification,payload.institution,payload.graduation_year,payload.category,str({"pathway":payload.registration_pathway,"practitioner_type":payload.practitioner_type,"nre_neb_status":payload.nre_neb_status,"house_job_completed":payload.house_job_completed}), "|".join(payload.evidence_refs),"SUBMITTED",stamp,stamp))
