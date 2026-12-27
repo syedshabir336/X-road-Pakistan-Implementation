@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Offline consistency validation for the proposed Pakistan X-Road contracts."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+XROAD = ROOT / "xroad"
+INSTANCE = "PAKISTAN-FUTURE"
+IDENTIFIER_PART = re.compile(r"^[A-Z0-9][A-Z0-9-]{0,63}$")
+
+
+def load(path: Path):
+    with path.open(encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def client_id(instance: str, member_class: str, member_code: str, subsystem: str) -> str:
+    return f"{instance}/{member_class}/{member_code}/{subsystem}"
+
+
+def main() -> int:
+    members = load(XROAD / "registry" / "members.json")
+    policy = load(XROAD / "policies" / "education-provider-access.json")
+    contract = load(XROAD / "contracts" / "education-credential-verification.openapi.json")
+
+    assert members["status"] == "PROPOSED_NOT_REGISTERED"
+    assert members["x_road_instance"] == INSTANCE
+    classes = {item["code"] for item in members["member_classes"]}
+    known = set()
+    for member in members["members"]:
+        assert member["member_class"] in classes, member
+        assert IDENTIFIER_PART.fullmatch(member["member_code"]), member
+        for subsystem in member["subsystems"]:
+            assert IDENTIFIER_PART.fullmatch(subsystem), member
+            identifier = client_id(INSTANCE, member["member_class"], member["member_code"], subsystem)
+            assert identifier not in known, identifier
+            known.add(identifier)
+
+    provider = policy["provider"]
+    provider_id = client_id(provider["x_road_instance"], provider["member_class"], provider["member_code"], provider["subsystem_code"])
+    assert provider_id in known
+    assert provider["service_code"] == "EDUCATION-CREDENTIAL-VERIFICATION"
+    assert policy["status"] == "DRAFT_SYNTHETIC_ONLY"
+    controls = policy["controls"]
+    assert controls["deny_by_default"] is True
+    assert controls["require_xroad_client_identity"] is True
+    assert controls["require_local_purpose_authorization"] is True
+    assert controls["require_record_scope_authorization"] is True
+    assert controls["prohibit_direct_database_access"] is True
+    assert controls["prohibit_bulk_export"] is True
+    assert controls["data_classification"] == "SYNTHETIC"
+
+    paths = contract["paths"]
+    assert len(paths) == 1, "Only the explicitly reviewed single-record operation is allowed"
+    operation = next(iter(paths.values()))["get"]
+    assert operation["operationId"] == "getPublicEducationCredentialVerification"
+    assert "X-Road-Client" in {p["name"] for p in operation["parameters"] if p["in"] == "header"}
+    schema = contract["components"]["schemas"]["CredentialVerification"]
+    assert schema["additionalProperties"] is False
+    assert set(schema["required"]) == {
+        "credential_id", "credential_type", "title", "issuer_ref",
+        "award_date", "verification_status", "data_classification"
+    }
+    assert schema["properties"]["data_classification"]["enum"] == ["SYNTHETIC"]
+    assert "example.invalid" in contract["servers"][0]["url"]
+
+    consumers = policy["consumers"]
+    assert consumers, "At least one explicitly allow-listed consumer is required"
+    for consumer in consumers:
+        consumer_id = client_id(consumer["x_road_instance"], consumer["member_class"], consumer["member_code"], consumer["subsystem_code"])
+        assert consumer_id in known, consumer_id
+        assert consumer["allowed_operations"] == ["getPublicEducationCredentialVerification"]
+        assert consumer["purpose"]
+
+    print(f"Validated {len(known)} proposed member/subsystem identifiers, {len(consumers)} allow-listed consumers, and 1 synthetic service operation.")
+    print("No member registration, live endpoint, external integration, or production trust is implied.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
