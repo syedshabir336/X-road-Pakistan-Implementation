@@ -8,7 +8,7 @@ import hmac
 import json
 import os
 import secrets
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 from enum import Enum
 from typing import Any
@@ -345,7 +345,7 @@ def officer_login(payload: OfficerLogin, db: Session = Depends(get_db)):
     if account is None or not account.active or account.revoked_at is not None or not _password_matches(payload.password, account.password_hash):
         raise HTTPException(401, "Invalid officer username or password")
     token = secrets.token_urlsafe(32)
-    expires = datetime.now(timezone.utc) + __import__("datetime").timedelta(hours=OFFICER_SESSION_HOURS)
+    expires = datetime.now(timezone.utc) + timedelta(hours=OFFICER_SESSION_HOURS)
     db.add(OfficerSession(officer_id=account.id, token_hash=hashlib.sha256(token.encode("utf-8")).hexdigest(), expires_at=expires))
     db.commit()
     return {"access_token": token, "token_type": "bearer", "expires_at": expires,
