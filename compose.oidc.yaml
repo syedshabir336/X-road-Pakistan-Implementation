@@ -14,10 +14,10 @@ services:
       OIDC_BOOTSTRAP_USERS: ${OIDC_BOOTSTRAP_USERS:-}
       OIDC_CONFIDENTIAL_CLIENTS: ${OIDC_CONFIDENTIAL_CLIENTS:-}
       OIDC_MFA_ENCRYPTION_KEY: ${OIDC_MFA_ENCRYPTION_KEY:-}
-      OIDC_MFA_REQUIRED_ROLES: ${OIDC_MFA_REQUIRED_ROLES:-ADMIN,SUPER_ADMIN,DEPARTMENT_ADMIN,NADRA_ADMIN,CENTRE_SUPERVISOR,REGISTRAR_ADMIN,REGISTRAR,SUPERVISOR,AUDITOR,SCHOOL_REGISTRAR,NATIONAL_ADMIN,IDENTITY_VERIFIER,CREDENTIAL_ADMIN}
+      OIDC_MFA_REQUIRED_ROLES: ${OIDC_MFA_REQUIRED_ROLES:-ADMIN,SUPER_ADMIN,DEPARTMENT_ADMIN,NADRA_ADMIN,CENTRE_SUPERVISOR,REGISTRAR_ADMIN,REGISTRAR,SUPERVISOR,AUDITOR,SCHOOL_REGISTRAR,NATIONAL_ADMIN,IDENTITY_VERIFIER,CREDENTIAL_ADMIN,FOREIGN_REGISTRY_OFFICER,IMMIGRATION_OFFICER,PROVINCIAL_REGISTRATION_OFFICER,REGISTRY_AUDITOR}
     volumes:
       - oidc-data:/data
-    networks: [xroad-network, ss5-civil-backend, education-provider-backend]
+    networks: [xroad-network, ss5-civil-backend, education-provider-backend, foreign-registry-backend]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
@@ -116,6 +116,21 @@ services:
       OIDC_INTROSPECTION_URL: http://oidc-provider:8000/introspect
       OIDC_INTROSPECTION_CLIENT_ID: ${NADRA_API_INTROSPECTION_CLIENT_ID:-}
       OIDC_INTROSPECTION_CLIENT_SECRET: ${NADRA_API_INTROSPECTION_CLIENT_SECRET:-}
+    depends_on:
+      oidc-provider:
+        condition: service_healthy
+
+
+
+  foreign-national-registry-api:
+    environment:
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
+      OIDC_API_AUDIENCE: ${OIDC_API_AUDIENCE:-pakistan-xroad-apis}
+      OIDC_JWKS_URL: http://oidc-provider:8000/.well-known/jwks.json
+      OIDC_INTROSPECTION_REQUIRED: ${OIDC_INTROSPECTION_REQUIRED:-true}
+      OIDC_INTROSPECTION_URL: http://oidc-provider:8000/introspect
+      OIDC_INTROSPECTION_CLIENT_ID: ${FOREIGN_REGISTRY_API_INTROSPECTION_CLIENT_ID:-}
+      OIDC_INTROSPECTION_CLIENT_SECRET: ${FOREIGN_REGISTRY_API_INTROSPECTION_CLIENT_SECRET:-}
     depends_on:
       oidc-provider:
         condition: service_healthy

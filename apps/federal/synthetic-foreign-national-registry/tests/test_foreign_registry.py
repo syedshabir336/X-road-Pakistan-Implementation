@@ -1,4 +1,5 @@
 import pytest
+from datetime import date
 from fastapi.testclient import TestClient
 from app import foreign_registry_main as api
 @pytest.fixture()
@@ -31,3 +32,116 @@ def test_expired_visa_is_reported_by_provider(client):
 def test_valid_xroad_header_without_ingress_token_is_rejected(client):
  p={"passport_number":"DEMO-VERIFIED","issuing_country":"US"}
  assert client.post("/api/v1/passports/verify",headers={"X-Road-Client":"TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY"},json=p).status_code==403
+
+
+def test_native_foreign_national_lifecycle_and_xroad_assertions(client,monkeypatch):
+ import time
+ import jwt
+ from types import SimpleNamespace
+ from cryptography.hazmat.primitives.asymmetric import rsa
+ private=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+ class StubJwks:
+  def get_signing_key_from_jwt(self,token): return SimpleNamespace(key=private.public_key())
+ monkeypatch.setattr(api,"OIDC_JWKS",StubJwks())
+ monkeypatch.setattr(api,"OIDC_ISSUER","https://identity.example.test")
+ monkeypatch.setattr(api,"OIDC_AUDIENCE","pakistan-xroad-apis")
+ monkeypatch.setattr(api,"oidc_session_is_active",lambda raw:True)
+ def auth(role):
+  claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"actor-"+role.lower(),"actor_id":"actor-"+role.lower(),"iat":int(time.time()),"exp":int(time.time())+300,"roles":[role],"foreign_registry_role":role}
+  return {"Authorization":"Bearer "+jwt.encode(claims,private,algorithm="RS256")}
+ person=client.post("/api/v1/registry/persons",headers=auth("FOREIGN_REGISTRY_OFFICER"),json={
+  "display_name":"Synthetic Foreign Resident","date_of_birth":"1990-01-01","nationality":"US"})
+ assert person.status_code==201,person.text
+ person_ref=person.json()["person_ref"]
+ passport=client.post(f"/api/v1/registry/persons/{person_ref}/passports",headers=auth("FOREIGN_REGISTRY_OFFICER"),json={
+  "passport_number":"SYN-PASSPORT-ABC1234","issuing_country":"US","issue_date":"2020-01-01","expiry":"2035-12-31"})
+ assert passport.status_code==201,passport.text
+ passport_query={"passport_number":"SYN-PASSPORT-ABC1234","issuing_country":"US"}
+ assert client.post("/api/v1/passports/verify",headers=H,json=passport_query).json()["verified"] is True
+ case=client.post("/api/v1/registry/visa-cases",headers=auth("IMMIGRATION_OFFICER"),json={
+  "person_ref":person_ref,**passport_query,"category":"WORK","valid_from":date.today().isoformat(),"valid_until":"2030-12-31"})
+ assert case.status_code==201,case.text
+ duplicate_case=client.post("/api/v1/registry/visa-cases",headers=auth("IMMIGRATION_OFFICER"),json={
+  "person_ref":person_ref,**passport_query,"category":"WORK","valid_from":date.today().isoformat(),"valid_until":"2030-12-31"})
+ assert duplicate_case.status_code==409
+ visa_query={**passport_query,"visa_reference":case.json()["visa_reference"]}
+ assert client.post("/api/v1/visas/verify",headers=H,json=visa_query).json()["visa_status"]=="PENDING"
+ decision=client.post(f"/api/v1/registry/visa-cases/{case.json()['case_id']}/decision",headers=auth("IMMIGRATION_OFFICER"),json={
+  "decision":"APPROVED","reason":"Synthetic eligibility review approved"})
+ assert decision.status_code==200 and decision.json()["status"]=="VALID"
+ assert client.post("/api/v1/visas/verify",headers=H,json=visa_query).json()["visa_status"]=="VALID"
+ registration=client.post("/api/v1/registry/provincial-registrations",headers=auth("PROVINCIAL_REGISTRATION_OFFICER"),json={
+  "person_ref":person_ref,**passport_query,"province_code":"SD","valid_from":date.today().isoformat(),"valid_until":"2030-12-31"})
+ assert registration.status_code==201,registration.text
+ duplicate_registration=client.post("/api/v1/registry/provincial-registrations",headers=auth("PROVINCIAL_REGISTRATION_OFFICER"),json={
+  "person_ref":person_ref,**passport_query,"province_code":"SD","valid_from":date.today().isoformat(),"valid_until":"2030-12-31"})
+ assert duplicate_registration.status_code==409
+ reg_query={"registration_reference":registration.json()["registration_reference"],"province_code":"SD"}
+ assert client.post("/api/v1/provincial-registrations/verify",headers=H,json=reg_query).json()["registration_status"]=="ACTIVE"
+ passport_suspended=client.post(f"/api/v1/registry/persons/{person_ref}/passports/status",headers=auth("FOREIGN_REGISTRY_OFFICER"),json={
+  **passport_query,"action":"SUSPEND","reason":"Synthetic passport security review"})
+ assert passport_suspended.status_code==200
+ assert client.post("/api/v1/passports/verify",headers=H,json=passport_query).json()["verified"] is False
+ assert client.post("/api/v1/visas/verify",headers=H,json=visa_query).json()["visa_status"]=="SUSPENDED"
+ assert client.post("/api/v1/provincial-registrations/verify",headers=H,json=reg_query).json()["registration_status"]=="SUSPENDED"
+ passport_reinstated=client.post(f"/api/v1/registry/persons/{person_ref}/passports/status",headers=auth("FOREIGN_REGISTRY_OFFICER"),json={
+  **passport_query,"action":"REINSTATE","reason":"Synthetic passport review completed"})
+ assert passport_reinstated.status_code==200
+ assert client.post("/api/v1/visas/verify",headers=H,json=visa_query).json()["visa_status"]=="VALID"
+ assert client.post("/api/v1/provincial-registrations/verify",headers=H,json=reg_query).json()["registration_status"]=="ACTIVE"
+ suspended=client.post(f"/api/v1/registry/provincial-registrations/{reg_query['registration_reference']}/status",
+  headers=auth("PROVINCIAL_REGISTRATION_OFFICER"),json={"action":"SUSPEND","reason":"Synthetic registration review pending"})
+ assert suspended.status_code==200 and suspended.json()["status"]=="SUSPENDED"
+ assert client.post("/api/v1/provincial-registrations/verify",headers=H,json=reg_query).json()["registration_status"]=="SUSPENDED"
+ profile=client.get(f"/api/v1/registry/persons/{person_ref}",headers=auth("REGISTRY_AUDITOR"))
+ assert profile.status_code==200 and profile.json()["visa_cases"][0]["status"]=="VALID"
+ assert client.get("/api/v1/registry/audit",headers=auth("REGISTRY_AUDITOR")).json()
+ assert client.post("/api/v1/registry/persons",headers=auth("IMMIGRATION_OFFICER"),json={
+  "display_name":"Unauthorized Synthetic Person","date_of_birth":"1990-01-01","nationality":"US"}).status_code==403
+ assert client.post("/api/v1/registry/persons",json={
+  "display_name":"Unauthenticated Person","date_of_birth":"1990-01-01","nationality":"US"}).status_code==401
+
+def test_registry_rejects_passport_expired_before_visa_end_date(client,monkeypatch):
+ import time
+ import jwt
+ from types import SimpleNamespace
+ from cryptography.hazmat.primitives.asymmetric import rsa
+ private=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+ class StubJwks:
+  def get_signing_key_from_jwt(self,token): return SimpleNamespace(key=private.public_key())
+ monkeypatch.setattr(api,"OIDC_JWKS",StubJwks())
+ monkeypatch.setattr(api,"OIDC_ISSUER","https://identity.example.test")
+ monkeypatch.setattr(api,"OIDC_AUDIENCE","pakistan-xroad-apis")
+ monkeypatch.setattr(api,"oidc_session_is_active",lambda raw:True)
+ claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"foreign-officer","iat":int(time.time()),"exp":int(time.time())+300,"roles":["FOREIGN_REGISTRY_OFFICER"],"foreign_registry_role":"FOREIGN_REGISTRY_OFFICER"}
+ token={"Authorization":"Bearer "+jwt.encode(claims,private,algorithm="RS256")}
+ person=client.post("/api/v1/registry/persons",headers=token,json={"display_name":"Synthetic Resident","date_of_birth":"1990-01-01","nationality":"US"}).json()
+ issued=client.post(f"/api/v1/registry/persons/{person['person_ref']}/passports",headers=token,json={
+  "passport_number":"SYN-PASSPORT-EXP1234","issuing_country":"US","issue_date":"2020-01-01","expiry":"2027-01-01"})
+ assert issued.status_code==201
+ immigration_claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"immigration-officer","iat":int(time.time()),"exp":int(time.time())+300,"roles":["IMMIGRATION_OFFICER"],"foreign_registry_role":"IMMIGRATION_OFFICER"}
+ immigration={"Authorization":"Bearer "+jwt.encode(immigration_claims,private,algorithm="RS256")}
+ result=client.post("/api/v1/registry/visa-cases",headers=immigration,json={
+  "person_ref":person["person_ref"],"passport_number":"SYN-PASSPORT-EXP1234","issuing_country":"US",
+  "category":"WORK","valid_from":date.today().isoformat(),"valid_until":"2028-01-01"})
+ assert result.status_code==422
+ provincial_claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"provincial-officer","iat":int(time.time()),"exp":int(time.time())+300,"roles":["PROVINCIAL_REGISTRATION_OFFICER"],"foreign_registry_role":"PROVINCIAL_REGISTRATION_OFFICER"}
+ provincial={"Authorization":"Bearer "+jwt.encode(provincial_claims,private,algorithm="RS256")}
+ registration=client.post("/api/v1/registry/provincial-registrations",headers=provincial,json={
+  "person_ref":person["person_ref"],"passport_number":"SYN-PASSPORT-EXP1234","issuing_country":"US",
+  "province_code":"SD","valid_from":date.today().isoformat(),"valid_until":"2028-01-01"})
+ assert registration.status_code==422
+
+
+def test_xroad_openapi_exposes_only_the_three_consumer_verification_operations(client):
+ schema=client.get("/xroad/openapi.json").json()
+ assert set(schema["paths"])=={
+  "/api/v1/passports/verify",
+  "/api/v1/visas/verify",
+  "/api/v1/provincial-registrations/verify",
+ }
+ assert "/api/v1/registry/persons" not in schema["paths"]
+ assert "/api/v1/registry/visa-cases" not in schema["paths"]
+ full_schema=client.get("/openapi.json").json()
+ assert "/api/v1/registry/persons" in full_schema["paths"]
+ assert "/api/v1/registry/visa-cases" in full_schema["paths"]
