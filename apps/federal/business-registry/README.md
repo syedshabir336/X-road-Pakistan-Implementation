@@ -51,3 +51,14 @@ With `OIDC_REQUIRED=true`, an authenticated `CITIZEN` or `BUSINESS_APPLICANT` ca
 - `GET /api/v1/business-registry/my/businesses/{business_id}/ownership-changes` — view ownership-change requests and decisions.
 
 The dashboard endpoints deliberately reject anonymous demo mode. Requests for another applicant's business return the same 404 response as a missing record. Pagination is bounded to 100 records per request.
+
+
+## National portal architecture and jurisdiction policy
+
+The target programme is a project-owned national Business Registration Portal and workflow platform, not a portal aggregator. The architecture decision, including statutory-authority boundaries, legacy migration/cutover, national index, and X-Road role, is documented in `docs/national-business-registration-architecture.md`.
+
+The jurisdiction catalogue is exposed at `GET /api/v1/business-registry/jurisdictions` and is also listed in the X-Road OpenAPI contract. It is policy metadata only; it does not confer registrar authority or establish a live government connection.
+
+The initial Balochistan partnership-firm entry records the Registrar of Firms, Partnership Act sections 57–59, the 2022 section 59 amendment, section 58 application particulars, and the 48-hour statutory wording. The 48-hour clock is deliberately disabled pending legal confirmation of the qualifying receipt event, incomplete-application treatment, calendar/working-hour computation, holidays, and pause rules. Do not treat this catalogue as production legal advice or enable statutory timers without approval from the competent authority.
+
+All current records and workflows remain synthetic. No legacy portal data is migrated and no government service is connected by this change.
