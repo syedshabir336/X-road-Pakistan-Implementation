@@ -18,6 +18,8 @@ def main():
     disable_user=sub.add_parser("disable-user");disable_user.add_argument("--username",required=True)
     reset_password=sub.add_parser("reset-password",help="Reset a user's password and revoke outstanding refresh credentials")
     reset_password.add_argument("--username",required=True)
+    revoke_sessions=sub.add_parser("revoke-sessions",help="Immediately revoke all sessions and outstanding credentials for a user")
+    revoke_sessions.add_argument("--username",required=True)
     client=sub.add_parser("create-client");client.add_argument("--client-id",required=True);client.add_argument("--roles",nargs="+",required=True);client.add_argument("--claims",default="{}")
     disable_client=sub.add_parser("disable-client");disable_client.add_argument("--client-id",required=True)
     enroll=sub.add_parser("mfa-enroll",help="Start administrator-controlled TOTP enrollment")
@@ -53,6 +55,16 @@ def main():
         if not result.rowcount: parser.error("User not found.")
         oidc.audit(user["sub"],"USER_DISABLED","SUCCESS")
         print("User disabled.")
+    elif args.command=="revoke-sessions":
+        with oidc.connect() as c:
+            user=c.execute("SELECT sub FROM users WHERE username=?",(args.username,)).fetchone()
+            if not user: parser.error("User not found.")
+            c.execute("UPDATE access_sessions SET revoked=1 WHERE sub=?",(user["sub"],))
+            c.execute("UPDATE refresh SET used=1 WHERE sub=?",(user["sub"],))
+            c.execute("DELETE FROM codes WHERE sub=?",(user["sub"],))
+            c.execute("DELETE FROM mfa_pending WHERE sub=?",(user["sub"],))
+        oidc.audit(user["sub"],"ALL_SESSIONS_REVOKED_BY_ADMIN","SUCCESS")
+        print("All access sessions, refresh credentials, unused authorization codes and pending MFA challenges have been revoked.")
     elif args.command=="reset-password":
         password=getpass.getpass("New account password (14+ characters): ")
         confirmation=getpass.getpass("Confirm new password: ")
