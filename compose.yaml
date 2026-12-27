@@ -186,7 +186,8 @@ services:
       start_period: 20s
     restart: unless-stopped
 
-  # National education registry: synthetic records only, isolated persistent store.
+  # National education registry: synthetic records only, isolated private backend.
+  # No host port and no direct attachment to the X-Road network.
   education-registry-api:
     build:
       context: .
@@ -194,19 +195,64 @@ services:
     container_name: pakgov-synthetic-education-registry
     environment:
       EDUCATION_DATABASE_URL: sqlite:////data/education_synthetic.db
-      EDUCATION_XROAD_SERVICE_URL: ${EDUCATION_XROAD_SERVICE_URL:-http://pakgov-synthetic-education-registry:8000}
+      EDUCATION_XROAD_SERVICE_URL: ${EDUCATION_XROAD_SERVICE_URL:-https://education-xroad-ingress:8443}
+      EDUCATION_XROAD_INGRESS_TOKEN: ${EDUCATION_XROAD_INGRESS_TOKEN:-}
       EDUCATION_API_KEYS: ${EDUCATION_API_KEYS:?Set EDUCATION_API_KEYS in .env}
-    ports:
-      - "127.0.0.1:8800:8000"
     volumes:
       - education-registry-data:/data
-    networks: [xroad-network]
+    networks: [education-provider-backend]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 20s
+    restart: unless-stopped
+
+  # mTLS ingress: only the dedicated education Security Server can reach this
+  # listener on xroad-network; the application is reachable only on backend.
+  education-xroad-ingress:
+    image: nginx:1.28-alpine
+    container_name: pakgov-education-xroad-ingress
+    profiles: ["xroad-education-ingress"]
+    environment:
+      EDUCATION_XROAD_INGRESS_TOKEN: ${EDUCATION_XROAD_INGRESS_TOKEN:-}
+    volumes:
+      - ./deploy/xroad-education-ingress/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./secrets/education-xroad-ingress:/etc/nginx/certs:ro
+    command: ["sh", "-c", "test -n \"$EDUCATION_XROAD_INGRESS_TOKEN\" && test -s /etc/nginx/certs/education-provider.crt && test -s /etc/nginx/certs/education-provider.key && test -s /etc/nginx/certs/security-server-client-ca.pem && exec nginx -g 'daemon off;'"]
+    networks: [xroad-network, education-provider-backend]
+    depends_on:
+      education-registry-api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Dedicated education provider Security Server. Member registration,
+  # trust anchor, TLS client certificate, service ACL and service description
+  # must be provisioned by an authorised operator.
+  ss4:
+    image: niis/xroad-security-server-sidecar:7.8.3
+    container_name: pakgov-xroad-ss4-education
+    hostname: ss4
+    profiles: ["xroad-education-ingress"]
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:4004:4000"
+      - "127.0.0.1:4084:8080"
+      - "127.0.0.1:4444:8443"
+    volumes:
+      - ss4-db-data:/var/lib/postgresql/16/main
+      - ss4-conf-data:/etc/xroad
+      - ss4-archive-data:/var/lib/xroad
+    networks: [xroad-network]
+    depends_on:
+      cs:
+        condition: service_started
+      ca:
+        condition: service_started
+      education-xroad-ingress:
+        condition: service_started
     restart: unless-stopped
 
   # X-Road 7 local development/test trust domain.
