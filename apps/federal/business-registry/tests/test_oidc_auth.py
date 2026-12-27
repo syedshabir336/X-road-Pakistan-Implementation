@@ -1,0 +1,37 @@
+import time
+from types import SimpleNamespace
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import HTTPException
+from app import business_registry_main as api
+
+class StubJwks:
+    def __init__(self,key): self.key=key
+    def get_signing_key_from_jwt(self,token): return SimpleNamespace(key=self.key)
+
+@pytest.fixture
+def oidc(monkeypatch):
+    private=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+    monkeypatch.setattr(api,"OIDC_REQUIRED",True)
+    monkeypatch.setattr(api,"OIDC_ISSUER","https://identity.example.test")
+    monkeypatch.setattr(api,"OIDC_AUDIENCE","pakistan-xroad-apis")
+    monkeypatch.setattr(api,"OIDC_JWKS",StubJwks(private.public_key()))
+    def issue(**overrides):
+        claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"registrar-1","iat":int(time.time()),"exp":int(time.time())+300,"roles":["REGISTRAR"],"authority":"PROVINCIAL_REGISTRAR","province":"SINDH","registrar_id":"registrar-sindh-1"}
+        claims.update(overrides)
+        return jwt.encode(claims,private,algorithm="RS256")
+    return issue
+
+def test_oidc_registrar_jurisdiction_and_provisioning_role(oidc):
+    actor=api.require_registrar_key(authorization="Bearer "+oidc())
+    assert actor["registrar_id"]=="registrar-sindh-1"
+    assert actor["authority"]=="PROVINCIAL_REGISTRAR"
+    assert actor["province"]=="SINDH"
+    assert api.require_provisioning_key(authorization="Bearer "+oidc(roles=["CREDENTIAL_ADMIN"],operator_id="operator-1"))=="operator-1"
+
+def test_oidc_business_registry_rejects_wrong_jurisdiction_and_role(oidc):
+    with pytest.raises(HTTPException):
+        api.require_registrar_key(authorization="Bearer "+oidc(authority="UNKNOWN"))
+    with pytest.raises(HTTPException):
+        api.require_provisioning_key(authorization="Bearer "+oidc(roles=["REGISTRAR"]))
