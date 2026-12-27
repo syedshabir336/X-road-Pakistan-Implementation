@@ -337,6 +337,8 @@ async def read_bounded_form(request:Request):
         return parse_qs(body.decode("utf-8"),max_num_fields=64)
     except UnicodeDecodeError as exc:
         raise HTTPException(400,"Request body must be UTF-8 form data") from exc
+    except ValueError as exc:
+        raise HTTPException(400,"Form contains too many fields.") from exc
 
 
 def authenticate_oauth_client(request:Request):
