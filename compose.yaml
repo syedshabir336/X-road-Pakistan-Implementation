@@ -188,7 +188,9 @@ services:
 
   # National education registry: synthetic records only, isolated persistent store.
   education-registry-api:
-    build: ./apps/federal/education-registry
+    build:
+      context: .
+      dockerfile: apps/federal/education-registry/Dockerfile
     container_name: pakgov-synthetic-education-registry
     environment:
       EDUCATION_DATABASE_URL: sqlite:////data/education_synthetic.db
