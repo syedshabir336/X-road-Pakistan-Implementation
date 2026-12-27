@@ -17,7 +17,7 @@ Open `/`; API docs at `/docs`; health at `/health`.
 ## API
 - `POST /api/v1/applications` — public application intake.
 - `GET /api/v1/applications/{application_id}?email=...` — applicant status.
-- `GET /api/v1/staff/applications` — council staff queue; `X-Council-Token` required.
+- `GET /api/v1/staff/applications?status=SUBMITTED&category=...&limit=50&offset=0` — council staff queue; `X-Council-Token` required. `limit` is bounded to 1–100; `offset` is zero-based; response includes `total`, `limit` and `offset` for page navigation.
 - `POST /api/v1/staff/applications/{application_id}/decision` — council decision; `X-Council-Token` required.
 - `GET /api/v1/register?q=...` — public, minimal active register search.
 - `GET /api/v1/register/verify/{registration_no}` — public number verification.
