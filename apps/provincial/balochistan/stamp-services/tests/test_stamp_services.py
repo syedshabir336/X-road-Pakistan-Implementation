@@ -1,12 +1,29 @@
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
 from app.main import app
 
 
 @pytest.fixture
-def client():
-    with TestClient(app) as test_client:
-        yield test_client
+def client(tmp_path, monkeypatch):
+    # Never point tests at the developer's default sandbox database. Each test
+    # gets a fresh SQLite file, including when run locally or in parallel CI.
+    import app.main as service
+
+    original_engine = service.engine
+    test_engine = create_engine(
+        f"sqlite:///{tmp_path / 'stamp-services-test.db'}",
+        connect_args={"check_same_thread": False},
+        pool_pre_ping=True,
+    )
+    monkeypatch.setattr(service, "engine", test_engine)
+    service.SessionLocal.configure(bind=test_engine)
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        service.SessionLocal.configure(bind=original_engine)
+        test_engine.dispose()
 
 
 def create_application(client, service_type="AFFIDAVIT"):
