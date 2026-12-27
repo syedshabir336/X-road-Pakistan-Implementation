@@ -218,3 +218,35 @@ The FastAPI service exposes JSON REST endpoints and OpenAPI at `/openapi.json`. 
 
 
 For the current NADRA integration boundary, consumer configuration, and production onboarding checklist, see [NADRA identity integration: production readiness](nadra-production-readiness.md).
+
+
+## National education registry provider (SS1)
+
+The education registry API is already attached to `pakgov-xroad-network` in Compose. It exposes a deliberately narrow X-Road OpenAPI 3 contract for public credential verification; student history, enrollment, issuance, revocation, IBCC applications, and HEC administration are not published through this service description.
+
+- Provider subsystem: `TEST/GOV/PK-DEMO-FEDERAL/EDUCATION-REGISTRY`
+- Consumer subsystem example: `TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL` (or another explicitly approved consumer)
+- Service code: `EducationRegistry`
+- Provider container/service URL: `http://pakgov-synthetic-education-registry:8000`
+- OpenAPI import URL in SS1: `http://pakgov-synthetic-education-registry:8000/xroad/openapi.json`
+- Published operation: `GET /api/v1/education/credentials/{credential_id}/public-verification`
+- Local-only API/Swagger: `http://localhost:8800/docs`
+
+Configuration sequence:
+
+1. Start the registry with `docker compose up -d --build education-registry-api`; confirm `http://localhost:8800/health` returns `status: ok`.
+2. Register the provider subsystem above on SS1 and complete the normal Central Server member approval, Security Server registration, trust-anchor, authentication-certificate, and global-configuration steps.
+3. In SS1, add the `EDUCATION-REGISTRY` subsystem as a REST service provider. Import the OpenAPI 3 description from the internal URL above using service code `EducationRegistry`, then enable the service.
+4. Grant only the required consumer subsystem access to the public-verification GET operation. Do not publish the private registry routes or grant broad access by default.
+5. Ensure the consumer subsystem is registered on SS2 and the provider access right is approved. Check the SS1/SS2 message logs.
+6. Call the service through SS2 client proxy, not by calling port 8800 directly:
+
+```bash
+curl -i \
+  -H "X-Road-Client: TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL" \
+  "http://localhost:2080/r1/TEST/GOV/PK-DEMO-FEDERAL/EDUCATION-REGISTRY/EducationRegistry/api/v1/education/credentials/SYNTHETIC-CREDENTIAL-ID/public-verification"
+```
+
+The credential identifier above is a placeholder; use a credential created in the synthetic registry. The public response intentionally excludes `student_ref`, identity references, enrollment history, and other student data. The route is public at the application layer; X-Road member authentication and provider ACLs are the inter-organisational access boundary. The existing bearer-key authentication remains required for private registry operations and is not bypassed by X-Road.
+
+This wiring does **not** automatically register the subsystem, import the service, install certificates, or approve consumer ACLs. Those steps must be completed in the running X-Road administration interfaces. The test topology and identifiers are fictional and not a national trust domain.
