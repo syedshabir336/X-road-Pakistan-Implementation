@@ -255,6 +255,8 @@ def create_visa_case(payload:VisaCaseCreate,actor:RegistryActor=Depends(require_
  if payload.valid_until>date.fromisoformat(passport["expiry"]): raise HTTPException(422,detail="Visa cannot extend beyond passport expiry.")
  case_id=str(uuid.uuid4()); visa_ref="SYN-VISA-"+uuid.uuid4().hex[:16].upper(); visa_fp=fp("VISA:"+visa_ref); now=datetime.now(timezone.utc).isoformat()
  with connect() as d:
+  pending=d.execute("SELECT 1 FROM foreign_visa_cases WHERE passport_fp=? AND category=? AND status='PENDING' LIMIT 1",(passport_fp,payload.category)).fetchone()
+  if pending: raise HTTPException(409,detail="A pending visa case already exists for this passport and category.")
   d.execute("INSERT INTO foreign_visa_cases VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(case_id,visa_fp,visa_ref,payload.person_ref,passport_fp,payload.category,payload.valid_from.isoformat(),payload.valid_until.isoformat(),"PENDING",actor.actor_id,None,None,now,None))
   d.execute("INSERT INTO visa_assertions VALUES(?,?,?,?,?,?)",(visa_fp,passport_fp,payload.category,payload.valid_until.isoformat(),"PENDING",visa_ref))
  registry_audit(actor,"VISA_CASE_SUBMITTED","visa_case",case_id,{"person_ref":payload.person_ref,"visa_ref":visa_ref,"category":payload.category})
@@ -268,6 +270,7 @@ def list_visa_cases(status:str|None=None,limit:int=20,offset:int=0,actor:Registr
    rows=d.execute("SELECT case_id,visa_ref,person_ref,category,valid_from,valid_until,status,decision_reason,created_at,decided_at FROM foreign_visa_cases WHERE status=? ORDER BY created_at DESC LIMIT ? OFFSET ?",(status,limit,offset)).fetchall()
   else:
    rows=d.execute("SELECT case_id,visa_ref,person_ref,category,valid_from,valid_until,status,decision_reason,created_at,decided_at FROM foreign_visa_cases ORDER BY created_at DESC LIMIT ? OFFSET ?",(limit,offset)).fetchall()
+ registry_audit(actor,"VISA_CASES_LISTED","visa_case_collection","all",{"status":status,"limit":limit,"offset":offset})
  return [dict(x) for x in rows]
 
 @app.post("/api/v1/registry/visa-cases/{case_id}/decision")
@@ -289,6 +292,8 @@ def create_provincial_registration(payload:ProvincialRegistrationCreate,actor:Re
  passport_fp,_=active_person_passport(payload.person_ref,payload.passport_number,payload.issuing_country)
  registration_ref="SYN-REG-"+uuid.uuid4().hex[:16].upper(); registration_fp=fp("PROV:"+payload.province_code+":"+registration_ref); now=datetime.now(timezone.utc).isoformat()
  with connect() as d:
+  existing=d.execute("SELECT 1 FROM foreign_provincial_records WHERE person_ref=? AND province_code=? AND status IN ('ACTIVE','SUSPENDED') AND valid_until>=? LIMIT 1",(payload.person_ref,payload.province_code,date.today().isoformat())).fetchone()
+  if existing: raise HTTPException(409,detail="An active provincial registration already exists for this person and province.")
   d.execute("INSERT INTO foreign_provincial_records VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(registration_fp,registration_ref,payload.person_ref,passport_fp,payload.province_code,payload.valid_from.isoformat(),payload.valid_until.isoformat(),"ACTIVE",actor.actor_id,now,now,None))
   d.execute("INSERT INTO provincial_assertions VALUES(?,?,?,?,?)",(registration_fp,passport_fp,payload.province_code,"ACTIVE",registration_ref))
  registry_audit(actor,"PROVINCIAL_FOREIGNER_REGISTERED","provincial_registration",registration_ref,{"person_ref":payload.person_ref,"province_code":payload.province_code})
