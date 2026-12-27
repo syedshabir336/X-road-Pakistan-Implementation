@@ -241,7 +241,7 @@ OFFICER_SESSION_HOURS = 8
 def _password_hash(password: str, salt: bytes | None = None) -> str:
     salt = salt or secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS)
-    return f"pbkdf2_sha256\${PASSWORD_ITERATIONS}\${salt.hex()}\${digest.hex()}"
+    return f"pbkdf2_sha256${PASSWORD_ITERATIONS}${salt.hex()}${digest.hex()}"
 
 
 def _password_matches(password: str, encoded: str) -> bool:
