@@ -3,8 +3,15 @@ from datetime import date
 from fastapi.testclient import TestClient
 from app import foreign_registry_main as api
 @pytest.fixture()
-def client(tmp_path,monkeypatch):
- monkeypatch.setattr(api,"DB",str(tmp_path/"foreign.db")); monkeypatch.setattr(api,"DATABASE_URL",""); monkeypatch.setattr(api,"SECRET","test-secret")
+def client(monkeypatch):
+ import os
+ import psycopg
+ database_url=os.environ["FOREIGN_REGISTRY_POSTGRES_TEST_URL"]
+ monkeypatch.setattr(api,"DATABASE_URL",database_url)
+ monkeypatch.setattr(api,"SECRET","test-secret")
+ with psycopg.connect(database_url,autocommit=True) as db:
+  db.execute("DROP SCHEMA public CASCADE")
+  db.execute("CREATE SCHEMA public")
  monkeypatch.setenv("FOREIGN_REGISTRY_INGRESS_TOKEN","ingress-test-token")
  with TestClient(api.app) as c: yield c
 H={"X-Road-Client":"TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY","X-Request-ID":"test-correlation","X-Trusted-Ingress-Token":"ingress-test-token"}
@@ -240,7 +247,7 @@ def test_foreign_person_can_be_suspended_and_reinstated_with_audit(client,monkey
  assert "FOREIGN_PERSON_SUSPEND" in actions and "FOREIGN_PERSON_REINSTATE" in actions
 
 
-def test_postgres_compat_connection_translates_sqlite_queries():
+def test_postgres_connection_translates_parameter_placeholders():
  class FakeConnection:
   def __init__(self):
    self.statements=[]
@@ -254,19 +261,17 @@ def test_postgres_compat_connection_translates_sqlite_queries():
   def rollback(self): self.rolled_back=True
   def close(self): self.closed=True
  raw=FakeConnection()
- db=api.PostgresCompatConnection(raw)
- db.execute("INSERT OR IGNORE INTO passport_assertions VALUES(?,?,?,?,?)",("a","b","c","d","e"))
- assert raw.statements[-1]==(
-  "INSERT INTO passport_assertions VALUES(%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-  ("a","b","c","d","e"))
- db.execute("BEGIN IMMEDIATE")
+ db=api.PostgresConnection(raw)
+ db.execute("SELECT * FROM passport_assertions WHERE passport_fp=?",("a",))
+ assert raw.statements[-1]==("SELECT * FROM passport_assertions WHERE passport_fp=%s",("a",))
+ db.execute("BEGIN")
  assert raw.statements[-1][0]=="BEGIN"
  with db:
   pass
  assert raw.committed and raw.closed
 
 
-def test_postgres_compat_connection_rolls_back_on_error():
+def test_postgres_connection_rolls_back_on_error():
  class FakeConnection:
   def __init__(self): self.rolled_back=False; self.closed=False
   def commit(self): raise AssertionError("must not commit")
@@ -274,7 +279,7 @@ def test_postgres_compat_connection_rolls_back_on_error():
   def close(self): self.closed=True
  raw=FakeConnection()
  try:
-  with api.PostgresCompatConnection(raw):
+  with api.PostgresConnection(raw):
    raise RuntimeError("transaction failure")
  except RuntimeError:
   pass
