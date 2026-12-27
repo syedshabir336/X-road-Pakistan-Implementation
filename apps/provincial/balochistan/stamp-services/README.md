@@ -36,7 +36,7 @@ Officer authentication is independent of a government identity provider in this 
 
 This standalone authentication is a pilot control, not production-grade identity proofing. Before production, add MFA, login throttling/lockout, password reset and rotation, security event monitoring, TLS-only deployment, secret rotation, independent penetration testing and a documented officer offboarding process.
 
-Never expose the officer key or webhook secret to a browser. Production requires managed secrets, TLS, role-based officer identity, MFA, secure document storage, retention controls, rate limits, CSRF/CORS policy, monitoring, backups, independent security testing, signed treasury integration and independently anchored audit-chain checkpoints.
+Never expose officer session tokens, the bootstrap secret or webhook secret to a browser. Production requires managed secrets, TLS, role-based officer identity, MFA, secure document storage, retention controls, rate limits, CSRF/CORS policy, monitoring, backups, independent security testing, signed treasury integration and independently anchored audit-chain checkpoints.
 
 ## Workflow and legal boundary
 
