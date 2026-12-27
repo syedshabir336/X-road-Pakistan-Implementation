@@ -413,7 +413,9 @@ def test_applicant_dashboard_lists_only_owned_businesses_and_paginates(client,mo
         subjects={"Bearer applicant-one":"applicant-001","Bearer applicant-two":"applicant-002"}
         if authorization in subjects:
             return {"sub":subjects[authorization],"roles":["CITIZEN"]}
-        return {"sub":"registrar-001","roles":["REGISTRAR"],"authority":"FEDERAL_SECP"}
+        if authorization=="Bearer registrar":
+            return {"sub":"registrar-001","roles":["REGISTRAR"],"authority":"FEDERAL_SECP"}
+        raise registry.HTTPException(status_code=401,detail="Invalid test token.")
     monkeypatch.setattr(registry,"verified_oidc",fake_verified_oidc)
     one={"Authorization":"Bearer applicant-one"}
     two={"Authorization":"Bearer applicant-two"}
