@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import ForeignKey, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from app.main import Actor, Base, Student, audit, db_session, require
+from app.main import Actor, AuditEvent, Base, Student, audit, db_session, require
 
 router = APIRouter(prefix="/api/v1/education/hec/scholarships", tags=["hec-scholarships"])
 
@@ -46,7 +46,6 @@ class ScholarshipApplication(Base):
     scholarship_id: Mapped[str] = mapped_column(ForeignKey("education_hec_scholarship_announcements.scholarship_id"), index=True)
     student_ref: Mapped[str] = mapped_column(ForeignKey("education_students.student_ref"), index=True)
     certificate_type: Mapped[str] = mapped_column(String(16))
-    certificate_number: Mapped[str] = mapped_column(String(100))
     issuing_province: Mapped[str] = mapped_column(String(40))
     verified_province: Mapped[str | None] = mapped_column(String(40), nullable=True)
     verified_district_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
@@ -235,7 +234,7 @@ def apply_for_scholarship(scholarship_id: str, payload: ScholarshipApply, actor:
     reason = "Verified Local/Domicile certificate is within the published geographic scope." if eligible else "Verified certificate district is outside the published district quota."
     row = ScholarshipApplication(
         application_id=str(uuid.uuid4()), scholarship_id=scholarship_id, student_ref=actor.student_ref,
-        certificate_type=verified_type, certificate_number=payload.certificate_number,
+        certificate_type=verified_type,
         issuing_province=payload.issuing_province, verified_province=verified_province,
         verified_district_code=district_code, verification_status="VERIFIED",
         eligibility_status="ELIGIBLE" if eligible else "INELIGIBLE", eligibility_reason=reason,
@@ -265,3 +264,17 @@ def scholarship_applications(scholarship_id: str, actor: Actor = Depends(require
         ScholarshipApplication.scholarship_id == scholarship_id
     ).order_by(ScholarshipApplication.created_at.desc()).limit(1000)).all()
     return [_application(row) for row in rows]
+
+
+
+@router.get("/audit")
+def scholarship_audit(actor: Actor = Depends(require("HEC_OFFICER")), db: Session = Depends(db_session)):
+    actions = {"HEC_SCHOLARSHIP_CREATED", "HEC_SCHOLARSHIP_PUBLISHED",
+               "HEC_SCHOLARSHIP_APPLICATION_SUBMITTED"}
+    rows = db.scalars(select(AuditEvent).where(AuditEvent.action.in_(actions))
+                      .order_by(AuditEvent.occurred_at.desc()).limit(500)).all()
+    return [{
+        "event_id": row.event_id, "actor_id": row.actor_id, "action": row.action,
+        "resource_type": row.resource_type, "resource_id": row.resource_id,
+        "details": json.loads(row.details), "occurred_at": row.occurred_at,
+    } for row in rows]
