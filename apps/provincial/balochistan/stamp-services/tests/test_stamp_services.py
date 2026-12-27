@@ -82,6 +82,30 @@ def test_notary_appointment_is_not_misrepresented_as_notarization(client):
     assert "notarization" in response.json()["notice"].lower()
 
 
+
+def test_appointment_rejects_datetime_without_timezone(client):
+    created = create_application(client, "NOTARIZATION")
+    ref = created.json()["reference"]
+    client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/submit")
+    response = client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/appointment", json={
+        "appointment_at": "2026-12-30T10:00:00",
+        "appointment_location": "District notary office, Quetta",
+    })
+    assert response.status_code == 422
+
+
+def test_appointment_rejects_past_datetime(client):
+    from datetime import datetime, timedelta, timezone
+    created = create_application(client, "NOTARIZATION")
+    ref = created.json()["reference"]
+    client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/submit")
+    past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    response = client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/appointment", json={
+        "appointment_at": past,
+        "appointment_location": "District notary office, Quetta",
+    })
+    assert response.status_code == 422
+
 def test_unknown_application_is_404(client):
     assert client.get("/api/v1/balochistan/stamp-services/applications/UNKNOWN").status_code == 404
 
