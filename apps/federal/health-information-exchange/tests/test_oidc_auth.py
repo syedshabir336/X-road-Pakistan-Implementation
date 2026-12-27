@@ -41,6 +41,21 @@ def test_provider_machine_identity_requires_service_scope(oidc):
     with pytest.raises(HTTPException):
         api.provider(authorization="Bearer "+oidc(roles=["PROVIDER"],provider_id="provider-9",scope="openid"))
 
+def test_health_exchange_rejects_malformed_role_claims(oidc):
+    for role_claim in ([["PATIENT"]], "PATIENT"):
+        with pytest.raises(HTTPException) as error:
+            api.patient("Bearer " + oidc(roles=role_claim))
+        assert error.value.status_code == 403
+    with pytest.raises(HTTPException) as clinician_error:
+        api.clinician("Bearer " + oidc(roles=[["CLINICIAN"]], organization_id="hospital-2"))
+    assert clinician_error.value.status_code == 401
+    with pytest.raises(HTTPException) as pharmacy_error:
+        api.pharmacy("Bearer " + oidc(roles=[["PHARMACY"]]))
+    assert pharmacy_error.value.status_code == 403
+    with pytest.raises(HTTPException) as provider_error:
+        api.provider(authorization="Bearer " + oidc(roles=[["PROVIDER"]], scope="xroad.service"))
+    assert provider_error.value.status_code == 403
+
 def test_health_exchange_rejects_revoked_oidc_session(oidc, monkeypatch):
     monkeypatch.setattr(api, "oidc_session_is_active", lambda raw: False)
     with pytest.raises(HTTPException):
