@@ -1434,7 +1434,10 @@ def submit_hec_deeni_equivalence(payload: HECDeeniEquivalenceIn,
     issuer = db.get(Institution, credential.issuer_institution_id)
     if not issuer or issuer.institution_type != "WIFAQ_UL_MADARIS":
         raise HTTPException(status_code=422, detail="HEC Deeni Asnad equivalence requires a sanad issued by an approved Deeni institution")
-    if " ".join(issuer.name.casefold().replace(",", " ").replace(".", " ").split()) not in HEC_APPROVED_DEENI_INSTITUTIONS:
+    normalized_issuer = " ".join(issuer.name.casefold().replace(",", " ").replace(".", " ").replace("-", " ").split())
+    approved_names = {" ".join(name.replace("-", " ").split()) for name in HEC_APPROVED_DEENI_INSTITUTIONS}
+    formal_mode_names = {" ".join(name.replace("-", " ").split()) for name in HEC_FORMAL_MODE_INSTITUTIONS}
+    if normalized_issuer not in approved_names:
         raise HTTPException(status_code=422, detail="Issuing Wafaq/Deeni institution is not on HEC's published approved-institution list")
     if credential.verification_status != "VERIFIED":
         raise HTTPException(status_code=409, detail="The issuing Wafaq must verify its sanad before HEC application")
@@ -1447,7 +1450,7 @@ def submit_hec_deeni_equivalence(payload: HECDeeniEquivalenceIn,
         raise HTTPException(status_code=422, detail="HEC Deeni equivalence accepts Shahadatul Alia or Shahadatul Almiya credentials only")
     if payload.mode_of_study not in {"DARS_E_NIZAMI", "FORMAL_EDUCATION"}:
         raise HTTPException(status_code=422, detail="Unsupported HEC-approved mode of Deeni study")
-    if payload.mode_of_study == "FORMAL_EDUCATION" and " ".join(issuer.name.casefold().replace(",", " ").replace(".", " ").split()) not in HEC_FORMAL_MODE_INSTITUTIONS:
+    if payload.mode_of_study == "FORMAL_EDUCATION" and normalized_issuer not in formal_mode_names:
         raise HTTPException(status_code=422, detail="HEC's formal Matric/Intermediate/Bachelor mode is not listed for this Deeni institution")
     common = (payload.e02_verified_by_nazim and payload.identity_details_match and
               payload.sanad_copies_verified and payload.kashful_darajat_verified and
