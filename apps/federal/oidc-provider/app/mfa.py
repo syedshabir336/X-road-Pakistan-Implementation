@@ -79,13 +79,13 @@ def new_recovery_codes(count=10):
     """Return plaintext codes once and scrypt hashes suitable for DB storage."""
     if not 1 <= count <= 20:
         raise ValueError("Recovery code count must be between 1 and 20")
-    codes = [secrets.token_hex(5).upper() for _ in range(count)]
+    codes = [secrets.token_hex(16).upper() for _ in range(count)]
     return codes, [hashlib.scrypt(code.encode(), salt=b"oidc-mfa-recovery-v1", n=2**14, r=8, p=1, dklen=32).hex() for code in codes]
 
 
 def verify_recovery_code(code, hashes):
     """Return the matching hash index; callers must atomically delete that row."""
-    if not isinstance(code, str) or len(code) != 10:
+    if not isinstance(code, str) or len(code) != 32:
         return None
     candidate = hashlib.scrypt(code.upper().encode(), salt=b"oidc-mfa-recovery-v1",
                                n=2**14, r=8, p=1, dklen=32).hex()
