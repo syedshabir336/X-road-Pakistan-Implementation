@@ -8,7 +8,7 @@ import hmac
 import json
 import os
 import secrets
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from enum import Enum
 from typing import Any
 
@@ -173,7 +173,12 @@ def health():
 
 @app.get("/api/v1/balochistan/stamp-services/catalogue")
 def catalogue(db: Session = Depends(get_db)):
-    schedules = db.scalars(select(FeeSchedule).where(FeeSchedule.active.is_(True)).order_by(FeeSchedule.service_type, FeeSchedule.instrument_code)).all()
+    today = date.today().isoformat()
+    schedules = db.scalars(select(FeeSchedule).where(
+        FeeSchedule.active.is_(True),
+        FeeSchedule.effective_from <= today,
+        (FeeSchedule.effective_to.is_(None) | (FeeSchedule.effective_to >= today)),
+    ).order_by(FeeSchedule.service_type, FeeSchedule.instrument_code)).all()
     return {
         "province": "Balochistan",
         "currency": "PKR",
@@ -187,13 +192,21 @@ def catalogue(db: Session = Depends(get_db)):
 @app.post("/api/v1/balochistan/stamp-services/fee-schedules", status_code=201)
 def create_fee_schedule(payload: FeeScheduleCreate, x_officer_key: str | None = Header(default=None), db: Session = Depends(get_db)):
     require_officer(x_officer_key)
-    current = db.scalars(select(FeeSchedule).where(
+    start = date.fromisoformat(payload.effective_from)
+    end = date.fromisoformat(payload.effective_to) if payload.effective_to else None
+    if end is not None and end < start:
+        raise HTTPException(422, "effective_to must be on or after effective_from")
+    existing = db.scalars(select(FeeSchedule).where(
         FeeSchedule.service_type == payload.service_type.value,
         FeeSchedule.instrument_code == payload.instrument_code,
         FeeSchedule.active.is_(True),
     )).all()
-    for item in current:
-        item.active = False
+    for item in existing:
+        item_start = date.fromisoformat(item.effective_from)
+        item_end = date.fromisoformat(item.effective_to) if item.effective_to else None
+        overlaps = (end is None or item_start <= end) and (item_end is None or item_end >= start)
+        if overlaps:
+            raise HTTPException(409, "Fee schedule dates overlap an existing active schedule for this instrument")
     schedule = FeeSchedule(
         service_type=payload.service_type.value, instrument_code=payload.instrument_code,
         description=payload.description, amount_paisa=payload.amount_paisa, currency="PKR",
@@ -245,9 +258,12 @@ def submit_application(reference: str, db: Session = Depends(get_db)):
         raise HTTPException(404, "Application not found")
     if record.status != ApplicationStatus.draft.value:
         raise HTTPException(409, "Only draft applications can be submitted")
+    today = date.today().isoformat()
     schedule = db.scalar(select(FeeSchedule).where(
         FeeSchedule.active.is_(True), FeeSchedule.service_type == record.service_type,
         FeeSchedule.instrument_code == record.instrument_code,
+        FeeSchedule.effective_from <= today,
+        (FeeSchedule.effective_to.is_(None) | (FeeSchedule.effective_to >= today)),
     ))
     if schedule is None:
         record.status = ApplicationStatus.submitted.value
