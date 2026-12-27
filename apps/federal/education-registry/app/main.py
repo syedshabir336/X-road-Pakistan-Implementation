@@ -7,6 +7,7 @@ No CNIC or real student data is accepted.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -15,7 +16,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from app.xroad_access import XRoadCallerContext, authorize_credential_verification, trusted_xroad_context
 from pydantic import BaseModel, Field
@@ -481,6 +482,25 @@ class HECDeeniEquivalenceIn(BaseModel):
 
 
 app = FastAPI(title="Pakistan National Education Records — Synthetic Demonstrator", version="0.1.0")
+
+
+@app.middleware("http")
+async def bind_authenticated_xroad_ingress(request: Request, call_next):
+    """Bind X-Road metadata only when the private mTLS ingress proves its hop token."""
+    expected_token = os.getenv("EDUCATION_XROAD_INGRESS_TOKEN", "")
+    supplied_token = request.headers.get("X-Trusted-Ingress-Token", "")
+    if expected_token and supplied_token and hmac.compare_digest(supplied_token, expected_token):
+        client_id = request.headers.get("X-Road-Client", "").strip()
+        service_id = request.headers.get("X-Road-Service", "").strip()
+        if client_id and service_id:
+            request.state.xroad_context = XRoadCallerContext(
+                client_id=client_id,
+                service_id=service_id,
+                ingress_verified=True,
+                correlation_id=request.headers.get("X-Road-Id", "").strip() or str(uuid.uuid4()),
+            )
+    response = await call_next(request)
+    return response
 
 
 @app.on_event("startup")
