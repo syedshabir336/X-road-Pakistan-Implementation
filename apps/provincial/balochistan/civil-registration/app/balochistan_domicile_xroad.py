@@ -15,7 +15,7 @@ router = APIRouter()
 class HECVerifyRequest(BaseModel):
     certificate_type: str = Field(pattern="^(LOCAL|DOMICILE)$")
     certificate_number: str = Field(min_length=5, max_length=48)
-    cnic_last4: str = Field(pattern="^[0-9]{4}$")
+    identity_subject_ref: str = Field(min_length=8, max_length=128)
     consent_reference: str = Field(min_length=12, max_length=100)
 
 
@@ -24,7 +24,7 @@ def verify_for_hec(payload: HECVerifyRequest, _consumer: str = Depends(xroad_cli
     """Return only a match/validity result and authoritative geography; never identity data."""
     security_event(db, f"xroad:{_consumer}", "HEC_DOMICILE_VERIFICATION_REQUEST", "HEC scholarship eligibility",\n                   f"certificate_type={payload.certificate_type}; consent_reference={payload.consent_reference}")\n    record = db.scalar(select(DomicileApplication).where(
         DomicileApplication.certificate_number == payload.certificate_number,
-        DomicileApplication.cnic_last4 == payload.cnic_last4,
+        DomicileApplication.identity_verification_ref == payload.identity_subject_ref,
         DomicileApplication.certificate_type == payload.certificate_type,
     ))
     if record is None or record.status != "CERTIFICATE_ISSUED":
