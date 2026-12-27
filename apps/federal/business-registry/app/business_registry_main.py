@@ -8,7 +8,8 @@ from sqlalchemy import create_engine,select,text,update
 from sqlalchemy.exc import IntegrityError,SQLAlchemyError
 from sqlalchemy.orm import Session,sessionmaker
 from .business_registry_models import Business,BusinessOwner,BusinessRegistryBase,BusinessRegistryEvent,BusinessStatutoryFiling,BusinessOwnershipChange,BusinessRegistryRegistrarCredential,BusinessRegistryCredentialAuditEvent
-from .business_registry_jurisdictions import list_jurisdictions\nfrom .business_registry_schemas import BusinessCreate,BusinessOut,BusinessWorkflowAction,PublicBusinessOut,StatutoryFilingCreate,StatutoryFilingDecision,StatutoryFilingOut,OwnershipChangeCreate,OwnershipChangeDecision,OwnershipChangeOut,RegistrarCredentialCreate,RegistrarCredentialIssued,RegistrarCredentialOut
+from .business_registry_jurisdictions import list_jurisdictions
+from .business_registry_schemas import BusinessCreate,BusinessOut,BusinessWorkflowAction,PublicBusinessOut,StatutoryFilingCreate,StatutoryFilingDecision,StatutoryFilingOut,OwnershipChangeCreate,OwnershipChangeDecision,OwnershipChangeOut,RegistrarCredentialCreate,RegistrarCredentialIssued,RegistrarCredentialOut
 DATABASE_URL=os.getenv("BUSINESS_REGISTRY_DATABASE_URL","sqlite:///./business_registry_synthetic.db")
 CONNECT_ARGS={"check_same_thread":False} if DATABASE_URL.startswith("sqlite") else {}
 engine=create_engine(DATABASE_URL,connect_args=CONNECT_ARGS,pool_pre_ping=True)
@@ -308,6 +309,11 @@ def readiness(db:Session=Depends(get_db)):
     return {"status":"ready","service":"national-business-registry","data_classification":"SYNTHETIC"}
 @app.get("/api/v1/business-registry/entity-types")
 def entity_types(): return [{"entity_type":k,"registering_authority":v} for k,v in ENTITY_AUTHORITIES.items()]
+
+@app.get("/api/v1/business-registry/jurisdictions")
+def business_registry_jurisdictions():
+    """Expose versioned policy references; this endpoint does not confer authority."""
+    return list_jurisdictions()
 def require_persistent_applicant(actor:dict):
     """Dashboard access requires a stable authenticated subject, never demo identity."""
     if actor.get("demo") or not actor.get("applicant_reference"):
