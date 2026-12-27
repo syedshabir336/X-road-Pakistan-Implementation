@@ -11,6 +11,7 @@ TOKENS = {
  "deo":{"actor_id":"deo-1","role":"BALOCHISTAN_DEO","institution_id":"SYN-DEO-QUETTA"},
  "school":{"actor_id":"school-1","role":"SCHOOL_REGISTRAR","institution_id":"SYN-SCHOOL-1"},
  "board":{"actor_id":"board-1","role":"BOARD_OFFICER","institution_id":"SYN-BISE-1"},
+ "bbte":{"actor_id":"bbte-1","role":"BOARD_OFFICER","institution_id":"SYN-BBTE-1"},
  "ibcc":{"actor_id":"ibcc-1","role":"IBCC_OFFICER"},
  "uni":{"actor_id":"uni-1","role":"UNIVERSITY_REGISTRAR","institution_id":"SYN-UNI-1"},
  "hec":{"actor_id":"hec-1","role":"HEC_OFFICER"},
@@ -376,3 +377,53 @@ def test_private_school_is_not_in_directorate_or_deo_school_scope(client):
  assert [row["institution_id"] for row in deo.json()]==["SYN-PUBLIC-QTA"]
  denied=client.post("/api/v1/education/staff-accounts/school",headers=h("deo"),json={"actor_id":"private-school-user","institution_id":"SYN-PRIVATE-QTA"})
  assert denied.status_code==404
+
+
+def test_bbte_issues_own_technical_diplomas_and_ibcc_attests_separately(client):
+ institution(client,"SYN-SCHOOL-1","Synthetic School","SCHOOL")
+ institution(client,"SYN-BISE-1","Synthetic BISE","BISE")
+ institution(client,"SYN-BBTE-1","Synthetic BBTE Quetta","BBTE")
+ student={"student_ref":"SYN-STU-BBTE-1","identity_subject_ref":"SYN-SUBJECT-BBTE-1","display_name":"Synthetic Technical Student"}
+ assert client.post("/api/v1/education/students",headers=h("school"),json=student).status_code==201
+
+ dae=client.post("/api/v1/education/enrollments",headers=h("bbte"),json={
+  "student_ref":student["student_ref"],"program":"Diploma of Associate Engineering","level":"DAE","start_date":"2023-09-01"
+ })
+ assert dae.status_code==201,dae.text
+ diploma=client.post("/api/v1/education/credentials",headers=h("bbte"),json={
+  "enrollment_id":dae.json()["enrollment_id"],"credential_type":"DAE_DIPLOMA",
+  "credential_number":"SYN-BBTE-DAE-0001","title":"Diploma of Associate Engineering",
+  "award_date":"2026-06-01","result_summary":"Pass","source_hash":"d"*64
+ })
+ assert diploma.status_code==201,diploma.text
+ credential_id=diploma.json()["credential_id"]
+
+ # BISE must not verify another board's source record.
+ wrong_issuer=client.post(f"/api/v1/education/credentials/{credential_id}/verify",headers=h("board"),
+  json={"decision":"VERIFIED","reason":"Wrong issuing board"})
+ assert wrong_issuer.status_code==403
+
+ verified=client.post(f"/api/v1/education/credentials/{credential_id}/verify",headers=h("bbte"),
+  json={"decision":"VERIFIED","reason":"Synthetic BBTE source register matched"})
+ assert verified.status_code==200,verified.text
+
+ # IBCC receives a separate attestation case only after BBTE verifies the diploma.
+ case=client.post("/api/v1/education/ibcc/attestations",headers=h("student"),
+  json={"credential_id":credential_id,"purpose":"Synthetic technical diploma attestation"})
+ assert case.status_code==201,case.text
+ technical_queue=client.get("/api/v1/education/ibcc/technical-credentials",headers=h("ibcc"))
+ assert technical_queue.status_code==200
+ assert any(row["credential_id"]==credential_id for row in technical_queue.json())
+
+ # The pilot intentionally does not infer IBCC equivalence for BBTE diplomas.
+ equivalence=client.post("/api/v1/education/ibcc/applications",headers=h("student"),
+  json={"credential_id":credential_id,"requested_equivalence":"HSSC","purpose":"Synthetic test"})
+ assert equivalence.status_code==422
+
+ # A BBTE issuer cannot create a BISE Matric credential.
+ wrong_type=client.post("/api/v1/education/credentials",headers=h("bbte"),json={
+  "enrollment_id":dae.json()["enrollment_id"],"credential_type":"MATRIC_CERTIFICATE",
+  "credential_number":"SYN-BBTE-MATRIC-0001","title":"Matric Certificate",
+  "award_date":"2026-06-01","source_hash":"e"*64
+ })
+ assert wrong_type.status_code==403
