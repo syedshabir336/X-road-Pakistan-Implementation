@@ -520,7 +520,9 @@ def xroad_openapi():
                     "parameters": [{"name": "credential_id", "in": "path", "required": True, "schema": {"type": "string", "maxLength": 36}}, {"name": "X-Road-Purpose", "in": "header", "required": True, "schema": {"type": "string", "minLength": 1, "maxLength": 200}}],
                     "responses": {
                         "200": {"description": "Public credential verification result", "content": {"application/json": {"schema": {"type": "object", "required": ["credential_id", "credential_type", "title", "issuer", "award_date", "verification_status", "data_classification"], "properties": {"credential_id": {"type": "string"}, "credential_type": {"type": "string"}, "title": {"type": "string"}, "issuer": {"type": "string"}, "award_date": {"type": "string", "format": "date"}, "verification_status": {"type": "string"}, "data_classification": {"type": "string", "enum": ["SYNTHETIC"]}}}}}},
-                        "403": {"description": "Consumer, purpose, or record scope is not authorised"},\n                        "404": {"description": "Synthetic credential not found"},\n                        "503": {"description": "Trusted X-Road ingress context is not configured"}
+                        "403": {"description": "Consumer, purpose, or record scope is not authorised"},
+                        "404": {"description": "Synthetic credential not found"},
+                        "503": {"description": "Trusted X-Road ingress context is not configured"}
                     }
                 }
             }
