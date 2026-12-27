@@ -124,6 +124,15 @@ The board portal is served at `/board/` for BISE, FBISE, BBTE and Wifaq institut
 
 All board affiliations and student references in this demonstrator are synthetic. National administrator provisioning is a development control, not a replacement for official affiliation notifications, recognition records, or live board APIs.
 
+### Official scope references
+
+- [FBISE — Introduction and statutory role](https://www.fbise.edu.pk/introduction.php): federal autonomous board, affiliated institutions and SSC/HSSC examinations. FBISE affiliation is modeled explicitly rather than assumed for every school.
+- [IBCC — Requirements for attestation](https://ibcc.edu.pk/attestation/requirements-for-attestation/): includes SSC/HSSC credentials issued by BISEs/BTEs and Shahadat ul Sanwia Aama/Khasa issued by recognized Wafaqs/Tanzeem/Madaris; includes issuer verification requirements for Deeni sanads.
+- [IBCC — Equivalence FAQs](https://ibcc.edu.pk/faqs/equivalence-faqs/): lists recognized Deeni qualification-awarding bodies and describes Aama-to-SSC and Khasa-to-HSSC conditional-subject requirements.
+- [HEC — Deeni Asnad equivalence FAQs](https://www.hec.gov.pk/english/services/students/DES/Pages/FAQs/FAQs-Deeni.aspx): Shahadat ul Almiya and Alia follow a distinct HEC equivalence pathway after relevant IBCC prerequisites. That HEC Deeni equivalence workflow is not implemented in this pilot.
+
+The portal records declared subject evidence for the synthetic IBCC equivalence case; it does not replace IBCC document checks, original sanad inspection, sealed verification from the Wafaq, or final authority review.
+
 ## IBCC equivalence workflow
 
 A synthetic student API key is bound to a student_ref. The demonstrator permits an equivalence case to be recorded against issuer-verified BISE/FBISE credentials and eligible Wifaq Sanvia Aama/Khasa credentials, but this must not be interpreted to mean every domestic Matric/Intermediate award requires IBCC equivalence. Actual eligibility is determined under IBCC rules and includes foreign and other eligible qualification pathways; external qualification intake and documentary scrutiny are not fully modeled here. IBCC officers record equivalence decisions independently. IBCC attestation is a separate application and decision workflow; neither IBCC attestation nor equivalence is used as a substitute for the issuing board's source verification. BBTE-issued DAE and D.Com diplomas have their own issuer verification path and may be submitted for a separate IBCC attestation case after BBTE verification. The pilot does not infer equivalence for BBTE diplomas; eligibility must be assessed against current IBCC rules. Duplicate pending applications and repeat decisions are rejected.
