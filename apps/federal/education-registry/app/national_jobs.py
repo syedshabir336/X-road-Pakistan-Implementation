@@ -448,8 +448,11 @@ def verify_education(application_id: str, payload: EducationConsent, actor: Acto
     row.consent_policy_version = payload.policy_version
     row.consented_at = datetime.now(timezone.utc)
     row.verified_at = datetime.now(timezone.utc)
-    row.education_verification_status = "VERIFIED" if ibcc["verified"] and hec["verified"] else (
-        "PARTIALLY_VERIFIED" if ibcc["verified"] or hec["verified"] else "UNVERIFIED")
+    ibcc_ok = ibcc["verified"] or ibcc["status"] == "NOT_IN_REMIT"
+    hec_ok = hec["verified"] or hec["status"] == "NOT_IN_REMIT"
+    any_verified = ibcc["verified"] or hec["verified"]
+    row.education_verification_status = "VERIFIED" if ibcc_ok and hec_ok and any_verified else (
+        "PARTIALLY_VERIFIED" if any_verified else "UNVERIFIED")
     audit(db, actor, "NATIONAL_JOB_EDUCATION_VERIFICATION_REQUESTED", "JOB_APPLICATION", row.application_id,
           {"consent_reference": payload.consent_reference, "consent_policy_version": payload.policy_version, "ibcc_status": ibcc["status"], "hec_status": hec["status"]})
     db.commit()
