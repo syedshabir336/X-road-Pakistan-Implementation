@@ -11,6 +11,7 @@ Status: synthetic pilot architecture; not an official government system or legal
 | District Education Office | District-level supervision and delegated administration | Province-wide Directorate or school source-record owner |
 | Government school | Admissions, enrollment, class progression, attendance and transfers for its own students | Examination board |
 | BBISE Quetta | SSC/HSSC examinations, affiliation, results, certificates and verification against its own source register | Directorate unit or IBCC office |
+| Balochistan Board of Technical Education (BBTE) | Technical-board examinations and diplomas within its own statutory remit; issuer verification of its own records | BBISE or Directorate unit |
 | IBCC | National secondary/higher-secondary coordination, attestation and equivalence | Issuing-board source-register verifier |
 | University | Own admissions, academic record, transcripts and degrees; source verification | HEC |
 | HEC | Higher-education recognition/quality oversight and degree attestation | Issuer of university degrees |
@@ -44,6 +45,7 @@ These are technical controls for a synthetic demonstrator. They do not themselve
 - IBCC Act 2023 functions — national board coordination, authentication, attestation and equivalence up to HSSC: https://ibcc.edu.pk/about-ibcc/functions/
 - IBCC attestation rules — documents must be verified by the issuing board before IBCC attestation: https://ibcc.edu.pk/attestation/rules-for-attestation/
 - IBCC equivalence — assessment and determination of local/foreign qualifications up to HSSC: https://ibcc.edu.pk/equivalence-intro/
+- IBCC indigenous qualification FAQ — includes recognized technical-board diplomas, including Balochistan Board of Technical Education: https://ibcc.edu.pk/faqs/indigenous-faqs/
 - HEC degree attestation — university/HEI verifies academic documents, followed by HEC scrutiny and issuance of e-attestation where requirements are met: https://www.hec.gov.pk/english/services/students/DAS/Pages/Degree-Attestation.aspx
 - HEC recognized universities register: https://www.hec.gov.pk/english/universities/pages/recognised.aspx
 
