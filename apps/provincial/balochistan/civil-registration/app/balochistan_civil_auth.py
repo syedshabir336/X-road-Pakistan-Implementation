@@ -5,9 +5,15 @@ import json
 import os
 import secrets
 import time
+import jwt
 
 PASSWORD_ITERATIONS = 310_000
 TOKEN_ISSUER = "balochistan-civil-demo"
+OIDC_REQUIRED = os.getenv("OIDC_REQUIRED", "false").lower() == "true"
+OIDC_ISSUER = os.getenv("OIDC_ISSUER", "http://localhost:8088/oidc")
+OIDC_AUDIENCE = os.getenv("OIDC_API_AUDIENCE", "pakistan-xroad-apis")
+OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "http://oidc-provider:8000/.well-known/jwks.json")
+OIDC_JWKS = jwt.PyJWKClient(OIDC_JWKS_URL, cache_keys=True, lifespan=300)
 
 
 def _enc(value: bytes) -> str:
@@ -72,6 +78,17 @@ def issue_access_token(user: dict, ttl_seconds: int = 900, now: int | None = Non
 
 
 def verify_access_token(token: str, now: int | None = None) -> dict | None:
+    if OIDC_REQUIRED:
+        try:
+            key = OIDC_JWKS.get_signing_key_from_jwt(token).key
+            claims = jwt.decode(token, key, algorithms=["RS256"], issuer=OIDC_ISSUER, audience=OIDC_AUDIENCE, options={"require": ["exp", "iat", "sub", "iss", "aud"]})
+            roles = claims.get("roles", [])
+            if not isinstance(roles, list) or not all(isinstance(role, str) for role in roles): return None
+            user_id = claims.get("civil_user_id") or claims.get("user_id")
+            if not isinstance(user_id, str) or not user_id: return None
+            return {"user_id": user_id, "subject": claims.get("civil_subject") or claims["sub"], "roles": roles, "district_code": claims.get("district_code"), "office_code": claims.get("office_code")}
+        except Exception:
+            return None
     try:
         body, signature = token.split(".", 1)
         expected = hmac.new(_key(), body.encode("ascii"), hashlib.sha256).digest()
