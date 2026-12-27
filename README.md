@@ -1,6 +1,10 @@
-# Pakistan Digital Government — X-Road implementation
+# Pakistan X-Road — standalone national digital public infrastructure
 
-A local, synthetic-data implementation of a federated Pakistani digital-government interoperability ecosystem using the Nordic Institute's X-Road.
+A standalone, synthetic-data reference implementation for a future Pakistan-wide digital public infrastructure using X-Road as its secure inter-organisational exchange layer. It is designed as a new system, not an adapter, extension, or integration project for any existing Pakistani government platform or third-party national framework.
+
+## Standalone implementation rule
+
+This repository defines its own domain services, data contracts, identity references, application workflows, persistence boundaries, security policies, and operational model. HEC, IBCC, examination-board and other published rules may be represented as policy requirements, but this project does not connect to their live portals, APIs, databases, registries, or identity systems. No existing Pakistani government framework is a runtime dependency. X-Road is the chosen interoperability transport and trust layer; the national member/subsystem model and service contracts will be designed independently for this future implementation. See [the standalone architecture and non-integration boundary](docs/standalone-future-architecture.md).
 
 > **Independent citizen-led proof of concept — not an official government project.** This software is an independent proof of concept created by a citizen for learning, experimentation, and demonstration. It is not sponsored, funded, endorsed, operated, or owned by the Federal Government of Pakistan, any provincial government, ministry, department, agency, public authority, or NADRA. No federal or provincial entity has commissioned or authorized this project. The software does not connect to, access, retrieve, process, or consume records or systems belonging to any government department or ministry. No sensitive, confidential, classified, privileged, or secret government data is used or consumed. All included records and identifiers are fictional synthetic test data created solely for this project. This disclaimer does not imply any government affiliation, approval, partnership, or endorsement. **Development/demo only:** never use the included test credentials, test CA, or Docker demo topology in production.
 
@@ -127,7 +131,7 @@ All returned records include `data_classification: "SYNTHETIC"`. Identifiers use
 
 Browser certificate warnings are expected for this local test CA. These interfaces and credentials are for isolated local testing only. Do not expose them to the internet.
 
-The local X-Road environment is based on NIIS's published Docker Compose test-environment guidance and the X-Road 7 workshop topology. Check the [NIIS X-Road 7 workshop](https://github.com/nordic-institute/x-road-7-workshop) and [X-Road Knowledge Base](https://nordic-institute.atlassian.net/wiki/spaces/XRDKB/overview) for the current setup and configuration steps.
+The local X-Road containers provide an isolated protocol test environment only. They are not connected to any external national platform, government network, or production trust domain. The future Pakistan trust domain, member identities, service contracts, governance, certificate policy, and operational procedures are project-specific design work.
 
 ## API
 
@@ -167,9 +171,9 @@ The UK GDPR is included as a comparative reference; its applicability to this Pa
 
 
 
-### HEC administration portal
+### Education domain demonstrator
 
-The national education registry includes an HEC officer frontend at `http://localhost:8800/hec/` when Compose is running. It supports university recognition, campus and programme approvals, university credential verification, and an HEC-scoped audit view. See [the education-registry README](apps/federal/education-registry/README.md). Synthetic demonstration only; it is not an official HEC website.
+The standalone education-domain application includes synthetic workflows for institutional records, examination credentials, IBCC-style equivalence and HEC Deeni Asnad policy cases. Its local officer and student portals are project-owned demonstration interfaces, not copies of or integrations with official portals. Policy rules are modeled from published material; decisions remain synthetic and have no legal effect. See [the education application design](apps/federal/education-registry/README.md).
 
 ## Development
 
