@@ -36,6 +36,7 @@ class XRoadAccessDecision:
     operation_id: str
     purpose: str
     resource_ref: str
+    correlation_id: str
     decision: str
     occurred_at: str
     reason: str
@@ -100,6 +101,7 @@ def authorize_credential_verification(
         operation_id=OPERATION_ID,
         purpose=purpose or "",
         resource_ref=credential_id,
+        correlation_id=correlation_id,
         decision="ALLOW" if allowed else "DENY",
         occurred_at=now,
         reason=reason,
