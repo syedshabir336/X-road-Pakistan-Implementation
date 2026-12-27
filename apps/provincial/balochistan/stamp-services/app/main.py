@@ -68,7 +68,7 @@ class FeeSchedule(Base):
 class Application(Base):
     __tablename__ = "stamp_applications"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    reference: Mapped[str] = mapped_column(String(48), unique=True, index=True)
+    reference: Mapped[str] = mapped_column(String(32), unique=True, index=True)
     service_type: Mapped[str] = mapped_column(String(30), index=True)
     instrument_code: Mapped[str] = mapped_column(String(80))
     district: Mapped[str] = mapped_column(String(80))
@@ -223,7 +223,7 @@ def create_fee_schedule(payload: FeeScheduleCreate, x_officer_key: str | None = 
 def create_application(payload: ApplicationCreate, db: Session = Depends(get_db)):
     if payload.service_type == ServiceType.notarization and not payload.document_text.strip():
         raise HTTPException(422, "A document draft is required for a notary appointment")
-    ref = "BST-" + secrets.token_urlsafe(24)
+    ref = "BST-" + secrets.token_urlsafe(20)
     app_record = Application(
         reference=ref, service_type=payload.service_type.value, instrument_code=payload.instrument_code,
         district=payload.district, applicant_ref=payload.applicant_ref, applicant_name=payload.applicant_name,
