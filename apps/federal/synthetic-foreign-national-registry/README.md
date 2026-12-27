@@ -9,7 +9,7 @@
 - Province-specific foreigner-registration assertions.
 - X-Road request audit events with caller, service, correlation ID, decision and timestamp.
 
-The seeded fixture is deliberately fictional: passport `DEMO-VERIFIED` issued by `US`, linked visa `DEMO-VISA-001`, one fictional entry movement at KHI, and Sindh registration reference `DEMO-REGISTERED`. The provider stores keyed HMAC fingerprints for passport/visa/reference matching rather than plaintext identifiers.
+The seeded fixture is deliberately fictional: passport `DEMO-VERIFIED` issued by `US`, linked valid visa `DEMO-VISA-001`, expired visa `DEMO-VISA-002`, and Sindh registration reference `DEMO-REGISTERED`. The provider stores keyed HMAC fingerprints for passport/visa/reference matching rather than plaintext identifiers.
 
 ## X-Road service contract
 
