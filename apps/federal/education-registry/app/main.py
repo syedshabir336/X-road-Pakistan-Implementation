@@ -984,6 +984,49 @@ def audit_log(actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = D
              "resource_id": e.resource_id, "occurred_at": e.occurred_at, "details": json.loads(e.details)} for e in rows]
 
 
+
+@app.get("/api/v1/education/board/enrollments")
+def list_board_enrollments(actor: Actor = Depends(require("BOARD_OFFICER")), db: Session = Depends(db_session)):
+    """List only examination enrollments owned by the authenticated BISE."""
+    institution = owned_institution(db, actor, {"BISE"})
+    rows = db.scalars(select(Enrollment).where(
+        Enrollment.institution_id == institution.institution_id,
+        Enrollment.level.in_({"MATRIC", "INTERMEDIATE"})
+    ).order_by(Enrollment.start_date.desc()).limit(500)).all()
+    return [{
+        "enrollment_id": row.enrollment_id,
+        "student_ref": row.student_ref,
+        "program": row.program,
+        "level": row.level,
+        "start_date": row.start_date,
+        "end_date": row.end_date,
+        "status": row.status,
+        "data_classification": "SYNTHETIC",
+    } for row in rows]
+
+
+@app.get("/api/v1/education/board/credentials")
+def list_board_credentials(actor: Actor = Depends(require("BOARD_OFFICER")), db: Session = Depends(db_session)):
+    """List credentials issued by this BISE only; never expose student identity details."""
+    institution = owned_institution(db, actor, {"BISE"})
+    rows = db.scalars(select(Credential).where(
+        Credential.issuer_institution_id == institution.institution_id,
+        Credential.credential_type.in_({"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"})
+    ).order_by(Credential.award_date.desc()).limit(500)).all()
+    return [{
+        "credential_id": row.credential_id,
+        "enrollment_id": row.enrollment_id,
+        "credential_type": row.credential_type,
+        "credential_number": row.credential_number,
+        "title": row.title,
+        "award_date": row.award_date,
+        "result_summary": row.result_summary,
+        "verification_status": row.verification_status,
+        "verification_reason": row.verification_reason,
+        "data_classification": "SYNTHETIC",
+    } for row in rows]
+
+
 app.mount("/national-education", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "national-portal"), html=True), name="national-education-portal")
 app.mount("/hec", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "portal"), html=True), name="hec-portal")
 app.mount("/university-registrar", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "university-portal"), html=True), name="university-registrar-portal")
