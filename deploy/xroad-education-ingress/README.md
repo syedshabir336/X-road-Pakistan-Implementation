@@ -55,9 +55,19 @@ Generate a high-entropy shared token and set the same value as
 secret store or untracked `.env`, never in Git. The Compose startup command
 refuses to start the ingress when the token or certificate files are missing.
 
+## Local preflight
+
+After creating the untracked `.env` and provisioning the three files above, run the fail-closed local checks:
+
+```bash
+bash scripts/preflight_xroad_education.sh
+```
+
+The script checks required environment values, rejects the demonstration SS4 PIN, checks private-key file permissions, parses the certificate and CA, checks certificate validity and key matching, requires the ingress DNS SAN `education-xroad-ingress`, and validates the Compose model without printing the rendered configuration. It does not verify the certificate chain, client-auth EKU, revocation status, SS4 configuration, or a live TLS/X-Road transaction; those remain operator acceptance checks. It never creates certificates or changes trust.
+
 ## Start
 
-After provisioning the certificates and token, start the dedicated profile:
+Only after the preflight passes and the operator has reviewed the selected X-Road release, start the dedicated profile:
 
 ```bash
 docker compose --profile xroad-education-ingress up --build education-registry-api education-xroad-ingress ss4
