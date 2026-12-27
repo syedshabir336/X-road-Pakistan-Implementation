@@ -140,6 +140,15 @@ After the X-Road administrator registers the member/subsystem, completes certifi
 
 This is transport/service-description wiring only. It does not auto-register X-Road members, create certificates, configure ACLs, or establish a production trust domain. X-Road access controls apply to the published public verification operation; private registry operations continue to require the local demo bearer-key authentication. All data remains synthetic.
 
+## School registrar workspace
+
+The school registrar portal is served at `http://localhost:8800/school/`. A recognized, institution-bound `SCHOOL_REGISTRAR` key can register synthetic student references, create school-owned enrolments (Primary, Middle, Matric or Intermediate), and record class progression, attendance summary and transfer events. The portal's student and enrolment registers are restricted to the authenticated school; it cannot browse other schools' students. Synthetic-only identifiers are required, and no CNIC/B-Form data is collected.
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/api/v1/education/school/students` | Owning `SCHOOL_REGISTRAR` school |
+| GET | `/api/v1/education/school/enrollments` | Owning `SCHOOL_REGISTRAR` school |
+
 ## BISE examination board workspace
 
 The board officer portal is served at `http://localhost:8800/board/`. A recognized, institution-bound `BOARD_OFFICER` key can register synthetic Matric/Intermediate examination enrolments for pre-registered synthetic students, issue matching board credentials, and list only enrolments and credentials belonging to that BISE. Board credential listings omit student identifiers. Issued credentials remain `PENDING` until IBCC records its independent verification decision. The portal does not let boards verify their own credentials or view another board's records. Assets are packaged in the API container and use tab-scoped session storage for the demo key.
@@ -159,6 +168,7 @@ The same API container serves two additional role-specific browser workspaces:
 
 - University registrar: `http://localhost:8800/university-registrar/` — synthetic student registration, university enrolment (subject to HEC campus/program approval), semester results, graduation assessment, transcript/degree/diploma issuance, and semester history. Operations are bound to the university in the registrar API key.
 - IBCC officer: `http://localhost:8800/ibcc/` — review pending equivalence applications, record reasoned approvals/rejections, and verify/reject BISE-issued Matric and Intermediate credentials.
+- School registrar: `http://localhost:8800/school/` — register synthetic students, create school enrolments and record progression events for the authenticated school only.
 - BISE board officer: `http://localhost:8800/board/` — register examination enrolments and issue Matric/Intermediate credentials for the authenticated board only. The API enforces IBCC's issuer remit.
 
 Both portals use tab-scoped session storage for the demo API key and clear it on sign-out. Registrar operations call existing university-owned API routes; IBCC decisions call existing IBCC application and credential verification routes. The browser interfaces do not expand either authority's backend permissions. The registrar workspace requires a recognized university-bound `UNIVERSITY_REGISTRAR` key; the IBCC workspace requires an `IBCC_OFFICER` key. These remain synthetic demonstrations, not official institutional services.
