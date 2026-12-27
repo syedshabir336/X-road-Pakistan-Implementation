@@ -17,6 +17,13 @@ STAFF_TOKEN=os.getenv("STAFF_TOKEN","")
 app=FastAPI(title="Pakistan Engineering Council National Register",version="0.1.0",description="Council-owned national registration workflow and public register verification.")
 app.mount("/assets",StaticFiles(directory=ROOT/"portal"),name="assets")
 def now(): return datetime.now(timezone.utc).isoformat()
+def is_expired(valid_until):
+ if not valid_until: return False
+ try:
+  expiry=datetime.fromisoformat(valid_until.replace("Z","+00:00"))
+ except ValueError:
+  return False
+ return expiry.date()<datetime.now(timezone.utc).date()
 def db():
  c=sqlite3.connect(DB_PATH,timeout=20); c.row_factory=sqlite3.Row; c.execute("PRAGMA foreign_keys=ON"); return c
 @app.on_event("startup")
@@ -85,7 +92,9 @@ def decide(application_id:str,payload:DecisionIn,x_council_token:str|None=Header
 def verify(registration_no:str):
  with db() as c: row=c.execute("SELECT registration_no,full_name,qualification,institution,category,status,issued_at,valid_until FROM register WHERE registration_no=?",(registration_no.upper(),)).fetchone()
  if not row: raise HTTPException(404,"No matching entry in this development register.")
- return {"record":dict(row),"verification_source":"Pakistan Engineering Council National Register development register","legal_notice":"Verify against the council's official register. This demonstrator is not the statutory register."}
+ record=dict(row)
+ if record["status"]=="ACTIVE" and is_expired(record["valid_until"]): record["status"]="EXPIRED"
+ return {"record":record,"verification_source":"Pakistan Engineering Council National Register development register","legal_notice":"Verify against the council's official register. This demonstrator is not the statutory register."}
 class RegisterActionIn(BaseModel):
  reason:str=Field(min_length=5,max_length=2000)
  valid_until:str|None=None
@@ -138,5 +147,5 @@ def register_audit(registration_no:str,x_council_token:str|None=Header(default=N
 @app.get("/api/v1/register")
 def public_register(q:str="",category:str=""):
  with db() as c:
-  rows=c.execute("SELECT registration_no,full_name,qualification,institution,category,status,valid_until FROM register WHERE status='ACTIVE' AND (full_name LIKE ? OR registration_no LIKE ?) AND (?='' OR category=?) ORDER BY full_name LIMIT 100",("%"+q+"%","%"+q+"%",category,category)).fetchall()
+  rows=c.execute("SELECT registration_no,full_name,qualification,institution,category,status,valid_until FROM register WHERE status='ACTIVE' AND (valid_until IS NULL OR date(valid_until)>=date('now')) AND (full_name LIKE ? OR registration_no LIKE ?) AND (?='' OR category=?) ORDER BY full_name LIMIT 100",("%"+q+"%","%"+q+"%",category,category)).fetchall()
  return {"records":[dict(r) for r in rows],"count":len(rows),"notice":"Public verification fields only; no CNIC, contact details, documents or private application data."}
