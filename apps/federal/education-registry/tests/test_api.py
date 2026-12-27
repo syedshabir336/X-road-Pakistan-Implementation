@@ -203,8 +203,8 @@ def test_hec_can_suspend_and_reinstate_campus_and_program(client):
  assert client.post(f"/api/v1/education/program-recognitions/{rid}/status",headers=h("hec"),json={"action":"REINSTATE","reason":"Repeated reinstatement"}).status_code==409
  audit=client.get("/api/v1/education/audit",headers=h("admin")).json()
  actions=[entry["action"] for entry in audit]
- assert "UNIVERSITY_CAMPUS_SUSPENDD" in actions
- assert "PROGRAM_RECOGNITION_SUSPENDD" in actions
+ assert "UNIVERSITY_CAMPUS_SUSPENDED" in actions
+ assert "PROGRAM_RECOGNITION_SUSPENDED" in actions
 
 
 def test_expired_recognition_can_be_renewed_with_new_record(client):
