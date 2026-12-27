@@ -16,6 +16,8 @@ def main():
     sub=parser.add_subparsers(dest="command",required=True)
     user=sub.add_parser("create-user");user.add_argument("--username",required=True);user.add_argument("--display-name",required=True);user.add_argument("--roles",nargs="+",required=True);user.add_argument("--claims",default="{}")
     disable_user=sub.add_parser("disable-user");disable_user.add_argument("--username",required=True)
+    reset_password=sub.add_parser("reset-password",help="Reset a user's password and revoke outstanding refresh credentials")
+    reset_password.add_argument("--username",required=True)
     client=sub.add_parser("create-client");client.add_argument("--client-id",required=True);client.add_argument("--roles",nargs="+",required=True);client.add_argument("--claims",default="{}")
     disable_client=sub.add_parser("disable-client");disable_client.add_argument("--client-id",required=True)
     enroll=sub.add_parser("mfa-enroll",help="Start administrator-controlled TOTP enrollment")
@@ -41,10 +43,29 @@ def main():
         print("User created.")
     elif args.command=="disable-user":
         with oidc.connect() as c:
+            user=c.execute("SELECT sub FROM users WHERE username=?",(args.username,)).fetchone()
             result=c.execute("UPDATE users SET active=0 WHERE username=?",(args.username,))
+            if user:
+                c.execute("DELETE FROM refresh WHERE sub=?",(user["sub"],))
+                c.execute("DELETE FROM codes WHERE sub=?",(user["sub"],))
+                c.execute("DELETE FROM mfa_pending WHERE sub=?",(user["sub"],))
         if not result.rowcount: parser.error("User not found.")
-        oidc.audit("local-admin","USER_DISABLED","SUCCESS")
+        oidc.audit(user["sub"],"USER_DISABLED","SUCCESS")
         print("User disabled.")
+    elif args.command=="reset-password":
+        password=getpass.getpass("New account password (14+ characters): ")
+        confirmation=getpass.getpass("Confirm new password: ")
+        if len(password)<14: parser.error("Password must contain at least 14 characters.")
+        if not secrets.compare_digest(password,confirmation): parser.error("Password confirmation does not match.")
+        with oidc.connect() as c:
+            user=c.execute("SELECT sub FROM users WHERE username=? AND active=1",(args.username,)).fetchone()
+            if not user: parser.error("Active user not found.")
+            c.execute("UPDATE users SET password=? WHERE sub=?",(oidc.hash_password(password),user["sub"]))
+            c.execute("DELETE FROM refresh WHERE sub=?",(user["sub"],))
+            c.execute("DELETE FROM codes WHERE sub=?",(user["sub"],))
+            c.execute("DELETE FROM mfa_pending WHERE sub=?",(user["sub"],))
+        oidc.audit(user["sub"],"PASSWORD_RESET_BY_ADMIN","SUCCESS")
+        print("Password reset. Existing refresh credentials, authorization codes, and pending MFA challenges were revoked.")
     elif args.command=="create-client":
         try: claims=json.loads(args.claims)
         except json.JSONDecodeError: parser.error("--claims must be valid JSON.")
