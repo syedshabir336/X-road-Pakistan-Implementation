@@ -1423,11 +1423,12 @@ def list_school_enrollments(actor: Actor = Depends(require("SCHOOL_REGISTRAR")),
 
 @app.get("/api/v1/education/board/enrollments")
 def list_board_enrollments(actor: Actor = Depends(require("BOARD_OFFICER")), db: Session = Depends(db_session)):
-    """List only examination enrollments owned by the authenticated BISE."""
-    institution = owned_institution(db, actor, {"BISE"})
+    """List only examination enrollments owned by the authenticated BISE or BBTE."""
+    institution = owned_institution(db, actor, {"BISE", "BBTE"})
+    levels = {"MATRIC", "INTERMEDIATE"} if institution.institution_type == "BISE" else {"DAE", "D_COM"}
     rows = db.scalars(select(Enrollment).where(
         Enrollment.institution_id == institution.institution_id,
-        Enrollment.level.in_({"MATRIC", "INTERMEDIATE"})
+        Enrollment.level.in_(levels)
     ).order_by(Enrollment.start_date.desc()).limit(500)).all()
     return [{
         "enrollment_id": row.enrollment_id,
@@ -1443,11 +1444,12 @@ def list_board_enrollments(actor: Actor = Depends(require("BOARD_OFFICER")), db:
 
 @app.get("/api/v1/education/board/credentials")
 def list_board_credentials(actor: Actor = Depends(require("BOARD_OFFICER")), db: Session = Depends(db_session)):
-    """List credentials issued by this BISE only; never expose student identity details."""
-    institution = owned_institution(db, actor, {"BISE"})
+    """List credentials issued by this BISE or BBTE only; never expose student identity details."""
+    institution = owned_institution(db, actor, {"BISE", "BBTE"})
+    credential_types = {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"} if institution.institution_type == "BISE" else {"DAE_DIPLOMA", "D_COM_DIPLOMA"}
     rows = db.scalars(select(Credential).where(
         Credential.issuer_institution_id == institution.institution_id,
-        Credential.credential_type.in_({"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"})
+        Credential.credential_type.in_(credential_types)
     ).order_by(Credential.award_date.desc()).limit(500)).all()
     return [{
         "credential_id": row.credential_id,
