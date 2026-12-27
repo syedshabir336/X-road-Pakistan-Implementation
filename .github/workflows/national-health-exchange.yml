@@ -4,6 +4,8 @@ on:
     paths:
       - "apps/federal/health-information-exchange/**"
       - "apps/federal/health-identity-registry/**"
+      - "apps/federal/synthetic-foreign-national-registry/**"
+      - "xroad/contracts/foreign-national-registry.openapi.json"
       - ".github/workflows/national-health-exchange.yml"
   pull_request:
     paths:
@@ -16,6 +18,18 @@ jobs:
     defaults:
       run:
         working-directory: apps/federal/health-information-exchange
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+  foreign-national-registry:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/federal/synthetic-foreign-national-registry
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
