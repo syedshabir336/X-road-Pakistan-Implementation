@@ -64,6 +64,12 @@ Create a registrar or staff account by changing the roles and signed claims. Dis
     docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin disable-user --username demo.patient
     docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin disable-client --client-id hie-provider-demo
 
+Reset an account password after verifying the account holder through an independent help-desk process:
+
+    docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin reset-password --username demo.patient
+
+The command requires a 14-character minimum password and confirmation. It invalidates stored refresh credentials, unused authorization codes and pending MFA challenges. Already-issued self-contained access tokens remain valid until their short expiry; immediate revocation of access tokens at every API requires the planned centralized introspection/session-revocation integration.
+
 Provision a machine client with create-client; the CLI generates a random secret and displays it once. Store it in a secret manager and pass it only to the calling service. Never put generated secrets in Git, command history, logs, or issue trackers. CLI operations are local to the container and add audit events.
 
 
