@@ -37,13 +37,15 @@ Start with `docker compose up --build education-registry-api`. OpenAPI documenta
 
 ## Roles
 
-`NATIONAL_ADMIN`, `BALOCHISTAN_DIRECTORATE`, `SCHOOL_REGISTRAR`, `BOARD_OFFICER`, `IBCC_OFFICER`, `UNIVERSITY_REGISTRAR`, `HEC_OFFICER`, `STUDENT` (student keys must be bound to a synthetic student_ref).
+`NATIONAL_ADMIN`, `BALOCHISTAN_DIRECTORATE`, `BALOCHISTAN_DEO`, `SCHOOL_REGISTRAR`, `BOARD_OFFICER`, `IBCC_OFFICER`, `UNIVERSITY_REGISTRAR`, `HEC_OFFICER`, `STUDENT` (student keys must be bound to a synthetic student_ref).
 
 ## Initial endpoints
 
 | Method | Endpoint | Access |
 |---|---|---|
 | POST | `/api/v1/education/institutions` | NATIONAL_ADMIN |
+| POST | `/api/v1/education/institution-scopes` | NATIONAL_ADMIN (Balochistan school/DEO administrative metadata) |
+| GET | `/api/v1/education/deo/balochistan/schools` | BALOCHISTAN_DEO (assigned district only) |
 | POST | `/api/v1/education/institutions/{id}/status` | HEC_OFFICER (university suspend/reinstate) |
 | POST/GET | `/api/v1/education/campuses` | UNIVERSITY_REGISTRAR (submit/list own); HEC_OFFICER (list all) |
 | POST | `/api/v1/education/campuses/{id}/decision` | HEC_OFFICER (initial approval/rejection) |
@@ -101,7 +103,7 @@ University registrars can record one result per academic period with attempted/e
 
 ## IBCC equivalence workflow
 
-A synthetic student API key is bound to a student_ref. The student can submit an equivalence application only for their own Matric/Intermediate BISE credential after the issuing BISE has verified the source record. IBCC officers record equivalence decisions independently. IBCC attestation is a separate application and decision workflow; neither IBCC attestation nor equivalence is used as a substitute for the issuing board's source verification. Duplicate pending applications and repeat decisions are rejected.
+A synthetic student API key is bound to a student_ref. The demonstrator permits an equivalence case to be recorded against an issuer-verified BISE credential, but this must not be interpreted to mean every domestic Matric/Intermediate award requires IBCC equivalence. Actual eligibility is determined under IBCC rules and includes foreign and other eligible qualification pathways; external qualification intake and documentary scrutiny are not fully modeled here. IBCC officers record equivalence decisions independently. IBCC attestation is a separate application and decision workflow; neither IBCC attestation nor equivalence is used as a substitute for the issuing board's source verification. Duplicate pending applications and repeat decisions are rejected.
 
 | Method | Endpoint | Access |
 |---|---|---|
@@ -111,7 +113,7 @@ A synthetic student API key is bound to a student_ref. The student can submit an
 
 ## Student self-service portal
 
-The responsive student workspace is served at `http://localhost:8800/student/`. A provisioned `STUDENT` API key must be bound to a reserved synthetic `student_ref`. The portal calls `GET /api/v1/education/student/me`; the server derives the student reference from the authenticated actor and does not accept a student reference in the request. The response contains only that student’s synthetic enrolments, progress events, semester results, latest graduation assessment, issued credential statuses and IBCC applications. Students can also submit an IBCC equivalence application from the portal for their own Matric or Intermediate board credential, but only after the credential is verified; the API independently enforces ownership, issuer/type, verification status and duplicate-pending checks. The browser stores the demo key in tab-scoped `sessionStorage`; sign out clears it. This API-key login is a development shim, not production student authentication.
+The responsive student workspace is served at `http://localhost:8800/student/`. A provisioned `STUDENT` API key must be bound to a reserved synthetic `student_ref`. The portal calls `GET /api/v1/education/student/me`; the server derives the student reference from the authenticated actor and does not accept a student reference in the request. The response contains only that student’s synthetic enrolments, progress events, semester results, latest graduation assessment, issued credential statuses and IBCC applications. Students can submit the synthetic IBCC equivalence demonstration for their own issuer-verified Matric or Intermediate board credential; this is not a claim that every local BISE award requires equivalence. The API independently enforces ownership, issuer/type, verification status and duplicate-pending checks. The browser stores the demo key in tab-scoped `sessionStorage`; sign out clears it. This API-key login is a development shim, not production student authentication.
 
 ## Data model
 
@@ -182,13 +184,13 @@ The same API container serves two additional role-specific browser workspaces:
 - School registrar: `http://localhost:8800/school/` — register synthetic students, create school enrolments and record progression events for the authenticated school only.
 - BISE board officer: `http://localhost:8800/board/` — register examination enrolments and issue Matric/Intermediate credentials for the authenticated board only. The API enforces IBCC's issuer remit.
 
-Both portals use tab-scoped session storage for the demo API key and clear it on sign-out. Registrar operations call existing university-owned API routes; IBCC decisions call existing IBCC application and credential verification routes. The browser interfaces do not expand either authority's backend permissions. The registrar workspace requires a recognized university-bound `UNIVERSITY_REGISTRAR` key; the IBCC workspace requires an `IBCC_OFFICER` key. These remain synthetic demonstrations, not official institutional services.
+Both portals use tab-scoped session storage for the demo API key and clear it on sign-out. Registrar operations call existing university-owned API routes; IBCC decisions call the separate IBCC attestation/equivalence case routes. BISE-only issuer verification is unavailable to IBCC officers. The browser interfaces do not expand either authority's backend permissions. The registrar workspace requires a recognized university-bound `UNIVERSITY_REGISTRAR` key; the IBCC workspace requires an `IBCC_OFFICER` key. These remain synthetic demonstrations, not official institutional services.
 
 ## Balochistan governance boundaries — first provincial implementation
 
 See [the Balochistan governance boundary reference](../../../docs/balochistan-education-governance.md) for the statutory references, role boundaries and production limitations.
 
-The Balochistan pilot models the provincial school-administration chain without treating the national registry as a provincial owner:
+The Balochistan pilot models the provincial school-administration chain without treating the national registry as a provincial owner. See [the detailed governance boundary reference](../../../docs/balochistan-education-governance.md).
 
 - **School Education Department, Government of Balochistan:** provincial policy, planning, administration and regulation for school education. The Directorate portal is an operational oversight interface, not a replacement for the Department's secretariat or statutory powers.
 - **Directorate of Schools Balochistan:** province-wide oversight of government/public schools in this pilot, aggregate monitoring and delegated school-staff account administration. Its dashboard must not expose individual student profiles or mutate school-owned academic records.
@@ -222,16 +224,16 @@ This service is a starting demonstrator, not production-ready. Before real data 
 
 ## Directorate of Schools Balochistan
 
-The provincial Directorate workspace source now lives at `apps/provincial/balochistan/directorate-portal/`, alongside the Balochistan provincial applications. The education-registry API serves it at `http://localhost:8800/directorate-balochistan/`; its Docker build uses the repository root as context so the federal API image can package this provincial frontend without duplicating its source. A separately provisioned `BALOCHISTAN_DIRECTORATE` officer key can view the Balochistan school directory and province-level aggregate counts (registered schools, recognition status, unique enrolled students and active enrolments). Directorate endpoints are province-filtered and return no individual student profiles. School staff continue to sign in through the School Registrar portal at `/school/`; provision each staff member with their own API key bound to their own school institution ID and the `SCHOOL_REGISTRAR` role. The server enforces institution ownership on school registers and writes, so a staff member cannot switch a browser field to access another school. In addition to legacy environment-configured keys, the API now supports database-backed individual school staff accounts. A `NATIONAL_ADMIN` can provision a registrar for any recognized school; a `BALOCHISTAN_DIRECTORATE` can provision only for recognized Balochistan schools. Each account receives a randomly generated bearer key returned once at creation; only its SHA-256 hash is stored. Administrators can list account metadata (never keys) and revoke an account. Revocation is checked during authentication. The API does not yet provide a staff-facing account-management UI, identity proofing, MFA, expiry/rotation workflow, or recovery of a lost key. Production rollout requires those controls and independent security review. The current schema does not distinguish public from private SCHOOL institutions, so this prototype treats every registered Balochistan SCHOOL institution as in the Directorate's scope; add and validate a formal ownership classification before a production government-only rollout.
+The provincial Directorate workspace source now lives at `apps/provincial/balochistan/directorate-portal/`, alongside the Balochistan provincial applications. The education-registry API serves it at `http://localhost:8800/directorate-balochistan/`; its Docker build uses the repository root as context so the federal API image can package this provincial frontend without duplicating its source. A separately provisioned `BALOCHISTAN_DIRECTORATE` officer key can view the Balochistan school directory and province-level aggregate counts (registered schools, recognition status, unique enrolled students and active enrolments). Directorate endpoints are province-filtered and return no individual student profiles. School staff continue to sign in through the School Registrar portal at `/school/`; provision each staff member with their own API key bound to their own school institution ID and the `SCHOOL_REGISTRAR` role. The server enforces institution ownership on school registers and writes, so a staff member cannot switch a browser field to access another school. In addition to legacy environment-configured keys, the API now supports database-backed individual school staff accounts. A `NATIONAL_ADMIN` can provision a registrar for any recognized school; a `BALOCHISTAN_DIRECTORATE` can provision only for recognized Balochistan schools. Each account receives a randomly generated bearer key returned once at creation; only its SHA-256 hash is stored. Administrators can list account metadata (never keys) and revoke an account. Revocation is checked during authentication. The API does not yet provide a staff-facing account-management UI, identity proofing, MFA, expiry/rotation workflow, or recovery of a lost key. Production rollout requires those controls and independent security review. The registry now distinguishes `SCHOOL` (government/public school scope) from `PRIVATE_SCHOOL` (reserved, not yet onboarded to any regulator portal). The Directorate and DEO queries include only `SCHOOL`; private-school institutions are excluded and cannot use the government School Registrar workflow. Production onboarding still requires a formally validated private-school regulator, statutory authority and approved scope before private-school services are enabled.
 
 | Method | Endpoint | Access |
 |---|---|---|
 | GET | `/api/v1/education/directorate/balochistan/summary` | `BALOCHISTAN_DIRECTORATE` |
 | GET | `/api/v1/education/directorate/balochistan/schools` | `BALOCHISTAN_DIRECTORATE` |
 | GET | `/api/v1/education/school/student-lookup/{student_ref}` | `SCHOOL_REGISTRAR` (authenticated school; existence-only response) |
-| POST | `/api/v1/education/staff-accounts/school` | `NATIONAL_ADMIN`; `BALOCHISTAN_DIRECTORATE` (Balochistan schools only) |
-| GET | `/api/v1/education/staff-accounts/school?institution_id={id}` | `NATIONAL_ADMIN`; `BALOCHISTAN_DIRECTORATE` (Balochistan schools only) |
-| POST | `/api/v1/education/staff-accounts/school/{staff_id}/revoke` | `NATIONAL_ADMIN`; `BALOCHISTAN_DIRECTORATE` (Balochistan schools only) |
+| POST | `/api/v1/education/staff-accounts/school` | `NATIONAL_ADMIN`; `BALOCHISTAN_DIRECTORATE` (province); `BALOCHISTAN_DEO` (assigned district) |
+| GET | `/api/v1/education/staff-accounts/school?institution_id={id}` | `NATIONAL_ADMIN`; `BALOCHISTAN_DIRECTORATE` (province); `BALOCHISTAN_DEO` (assigned district) |
+| POST | `/api/v1/education/staff-accounts/school/{staff_id}/revoke` | `NATIONAL_ADMIN`; `BALOCHISTAN_DIRECTORATE` (province); `BALOCHISTAN_DEO` (assigned district) |
 
 The national student reference is the persistent join key across school, board and university records. It must be allocated once by the authorized identity/registry process and retained when a learner transfers schools or progresses to higher education; institutions add their own enrolment records against that same reference rather than issuing a new student identity. At first school registration, the API now generates a globally unique opaque synthetic student reference and identity-subject reference when those fields are left blank. The generated student reference is returned to staff and must be reused for every transfer and later board/university enrolment; subsequent enrolments reference the existing student rather than creating a new identity. This is a prototype allocator, not a production-grade national identity-proofing or deduplication service.
 
