@@ -473,7 +473,7 @@ def hec_audit_log(actor: Actor = Depends(require("HEC_OFFICER")), db: Session = 
 
 @app.post("/api/v1/education/institutions", status_code=201)
 def register_institution(payload: InstitutionIn, actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = Depends(db_session)):
-    if payload.institution_type not in {"SCHOOL", "DISTRICT_EDUCATION_OFFICE", "BISE", "IBCC", "UNIVERSITY", "HEC"}:
+    if payload.institution_type not in {"SCHOOL", "PRIVATE_SCHOOL", "DISTRICT_EDUCATION_OFFICE", "BISE", "IBCC", "UNIVERSITY", "HEC"}:
         raise HTTPException(status_code=422, detail="Unsupported institution type")
     if payload.recognition_status not in {"PENDING", "RECOGNIZED", "SUSPENDED"}:
         raise HTTPException(status_code=422, detail="Invalid recognition status")
