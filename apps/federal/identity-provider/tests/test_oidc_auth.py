@@ -22,6 +22,10 @@ def signed(monkeypatch):
     private=rsa.generate_private_key(public_exponent=65537,key_size=2048)
     for module in (centre_security,citizen_security):
         monkeypatch.setattr(module,"OIDC_REQUIRED",True)
+        monkeypatch.setattr(module,"OIDC_INTROSPECTION_REQUIRED",True)
+        monkeypatch.setattr(module,"OIDC_INTROSPECTION_CLIENT_ID","test-resource-server")
+        monkeypatch.setattr(module,"OIDC_INTROSPECTION_CLIENT_SECRET","test-resource-server-secret")
+        monkeypatch.setattr(module,"oidc_session_is_active",lambda raw:True)
         monkeypatch.setattr(module,"OIDC_ISSUER","https://identity.example.test")
         monkeypatch.setattr(module,"OIDC_AUDIENCE","pakistan-xroad-apis")
         monkeypatch.setattr(module,"OIDC_JWKS",StubJwks(private.public_key()))

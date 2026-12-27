@@ -33,7 +33,7 @@ OIDC_ISSUER = os.getenv("OIDC_ISSUER", "http://localhost:8088/oidc")
 OIDC_AUDIENCE = os.getenv("OIDC_API_AUDIENCE", "pakistan-xroad-apis")
 OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "http://oidc-provider:8000/.well-known/jwks.json")
 OIDC_JWKS = jwt.PyJWKClient(OIDC_JWKS_URL, cache_keys=True, lifespan=300)
-OIDC_INTROSPECTION_REQUIRED = os.getenv("OIDC_INTROSPECTION_REQUIRED", "false").lower() == "true"
+OIDC_INTROSPECTION_REQUIRED = os.getenv("OIDC_INTROSPECTION_REQUIRED", "true").lower() == "true"
 OIDC_INTROSPECTION_URL = os.getenv("OIDC_INTROSPECTION_URL", "http://oidc-provider:8000/introspect")
 OIDC_INTROSPECTION_CLIENT_ID = os.getenv("OIDC_INTROSPECTION_CLIENT_ID", "")
 OIDC_INTROSPECTION_CLIENT_SECRET = os.getenv("OIDC_INTROSPECTION_CLIENT_SECRET", "")
@@ -47,8 +47,14 @@ def oidc_session_is_active(raw: str) -> bool:
         body = urllib.parse.urlencode({"token": raw}).encode()
         request = urllib.request.Request(OIDC_INTROSPECTION_URL, data=body, headers={"Authorization": "Basic " + credentials, "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
         with urllib.request.urlopen(request, timeout=2) as response:
-            result = json.loads(response.read().decode())
-        return result.get("active") is True
+            content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            if content_type != "application/json":
+                return False
+            payload = response.read(65537)
+            if len(payload) > 65536:
+                return False
+            result = json.loads(payload.decode("utf-8"))
+        return isinstance(result, dict) and result.get("active") is True
     except Exception:
         return False
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}

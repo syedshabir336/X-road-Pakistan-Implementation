@@ -40,3 +40,24 @@ def test_education_registry_rejects_revoked_oidc_session(oidc, monkeypatch):
     monkeypatch.setattr(api, "oidc_session_is_active", lambda raw: False)
     with pytest.raises(HTTPException):
         api.actor_from_header(authorization="Bearer " + oidc())
+
+
+@pytest.mark.parametrize("payload,content_type,expected", [
+    (b'{"active":true}', "application/json", True),
+    (b'{"active":true}', "text/plain", False),
+    (b"x" * 65537, "application/json", False),
+    (b"[]", "application/json", False),
+])
+def test_introspection_rejects_oversized_or_invalid_responses(oidc, monkeypatch, payload, content_type, expected):
+    class Response:
+        headers = {"Content-Type": content_type}
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def read(self, size):
+            assert size == 65537
+            return payload
+    monkeypatch.setattr(api, "OIDC_INTROSPECTION_REQUIRED", True)
+    monkeypatch.setattr(api, "OIDC_INTROSPECTION_CLIENT_ID", "client")
+    monkeypatch.setattr(api, "OIDC_INTROSPECTION_CLIENT_SECRET", "secret")
+    monkeypatch.setattr(api.urllib.request, "urlopen", lambda request, timeout: Response())
+    assert api.oidc_session_is_active("opaque-token") is expected
