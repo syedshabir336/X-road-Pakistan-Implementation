@@ -194,3 +194,99 @@ def test_public_status_lookup_exposes_only_minimal_status_fields(client):
     assert "appointment_location" not in body
     assert "issued_document_ref" not in body
     assert "document_text" not in body
+
+
+def _prepare_fee_due(client, monkeypatch, fee=50000):
+    import app.main as service
+    created = create_application(client, "STAMP_PAPER")
+    ref = created.json()["reference"]
+    with service.SessionLocal() as db:
+        record = db.query(service.Application).filter_by(reference=ref).one()
+        record.status = service.ApplicationStatus.fee_due.value
+        record.fee_paisa = fee
+        db.commit()
+    monkeypatch.setattr(service, "TREASURY_WEBHOOK_SECRET", "test-treasury-secret")
+    return ref
+
+
+def _post_signed_treasury_event(client, payload, secret="test-treasury-secret", signature_override=None):
+    import hashlib
+    import hmac
+    import json
+    raw = json.dumps(payload, separators=(",", ":")).encode()
+    signature = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    if signature_override is not None:
+        signature = signature_override
+    return client.post(
+        "/api/v1/balochistan/stamp-services/treasury/webhook",
+        content=raw,
+        headers={"Content-Type": "application/json", "X-Treasury-Signature": signature},
+    )
+
+
+def _treasury_payload(ref, payment_ref="PAY-TEST-001", receipt="RCPT-TEST-001", amount=50000):
+    return {
+        "application_reference": ref,
+        "payment_reference": payment_ref,
+        "treasury_receipt": receipt,
+        "amount_paisa": amount,
+        "currency": "PKR",
+        "result": "SUCCESS",
+    }
+
+
+def test_treasury_webhook_rejects_invalid_signature(client, monkeypatch):
+    ref = _prepare_fee_due(client, monkeypatch)
+    response = _post_signed_treasury_event(
+        client, _treasury_payload(ref), signature_override="invalid-signature"
+    )
+    assert response.status_code == 401
+
+
+def test_treasury_webhook_rejects_amount_mismatch(client, monkeypatch):
+    ref = _prepare_fee_due(client, monkeypatch)
+    response = _post_signed_treasury_event(client, _treasury_payload(ref, amount=49999))
+    assert response.status_code == 409
+    assert "does not match" in response.json()["detail"]
+
+
+def test_treasury_webhook_is_idempotent_only_for_exact_same_callback(client, monkeypatch):
+    ref = _prepare_fee_due(client, monkeypatch)
+    payload = _treasury_payload(ref)
+    first = _post_signed_treasury_event(client, payload)
+    assert first.status_code == 200
+    assert first.json()["status"] == "PAID"
+    replay = _post_signed_treasury_event(client, payload)
+    assert replay.status_code == 200
+    assert replay.json()["idempotent"] is True
+    altered = _post_signed_treasury_event(
+        client, _treasury_payload(ref, payment_ref="PAY-OTHER-002")
+    )
+    assert altered.status_code == 409
+
+
+def test_treasury_webhook_rejects_receipt_reuse_on_another_application(client, monkeypatch):
+    first_ref = _prepare_fee_due(client, monkeypatch)
+    second_ref = _prepare_fee_due(client, monkeypatch)
+    first = _post_signed_treasury_event(
+        client, _treasury_payload(first_ref, payment_ref="PAY-UNIQUE-101", receipt="RCPT-REUSE-101")
+    )
+    assert first.status_code == 200
+    second = _post_signed_treasury_event(
+        client, _treasury_payload(second_ref, payment_ref="PAY-UNIQUE-102", receipt="RCPT-REUSE-101")
+    )
+    assert second.status_code == 409
+    assert "already been used" in second.json()["detail"]
+
+
+def test_treasury_webhook_rejects_payment_reference_reuse_on_another_application(client, monkeypatch):
+    first_ref = _prepare_fee_due(client, monkeypatch)
+    second_ref = _prepare_fee_due(client, monkeypatch)
+    first = _post_signed_treasury_event(
+        client, _treasury_payload(first_ref, payment_ref="PAY-REUSE-201", receipt="RCPT-UNIQUE-201")
+    )
+    assert first.status_code == 200
+    second = _post_signed_treasury_event(
+        client, _treasury_payload(second_ref, payment_ref="PAY-REUSE-201", receipt="RCPT-UNIQUE-202")
+    )
+    assert second.status_code == 409
