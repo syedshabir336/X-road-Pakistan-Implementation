@@ -8,9 +8,9 @@ from app import health_exchange_main as api
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "EXCHANGE_DB", str(tmp_path / "exchange.db"))
     monkeypatch.setattr(api, "PROVIDER_DB", str(tmp_path / "provider.db"))
-    monkeypatch.setenv("HEALTH_PROVIDER_API_KEYS", json.dumps({"hospital-secret":"hospital-demo-001"}))
+    monkeypatch.setenv("HEALTH_PROVIDER_API_KEYS", json.dumps({"hospital-secret":"hospital-demo-001","lahore-hospital-secret":"hospital-demo-002"}))
     monkeypatch.setenv("HEALTH_PATIENT_TOKENS", json.dumps({"patient-secret":"demo-patient-0001","other-secret":"demo-patient-0002"}))
-    monkeypatch.setenv("HEALTH_CLINICIAN_TOKENS", json.dumps({"doctor-secret":{"actor_id":"doctor-demo-1","organization_id":"hospital-demo-001","roles":["CLINICIAN"]}}))
+    monkeypatch.setenv("HEALTH_CLINICIAN_TOKENS", json.dumps({"doctor-secret":{"actor_id":"doctor-demo-1","organization_id":"hospital-demo-001","roles":["CLINICIAN"]},"lahore-doctor-secret":{"actor_id":"doctor-demo-2","organization_id":"hospital-demo-002","roles":["CLINICIAN"]}}))
     monkeypatch.setenv("HEALTH_PHARMACY_TOKENS", json.dumps({"pharmacy-secret":"pharmacy-demo-001"}))
     with TestClient(api.app) as c:
         yield c
@@ -97,3 +97,79 @@ def test_provider_cannot_attach_resource_to_a_different_patient(client):
         json={"resource":{"resourceType":"Condition","id":"wrong-subject",
               "subject":{"reference":"Patient/demo-patient-0002"}}})
     assert response.status_code==422
+
+    
+def test_cross_hospital_patient_timeline_and_consent_allows_treating_hospital_to_retrieve_prior_records(client):
+    # Karachi hospital contributes the patient's earlier encounter.
+    karachi = client.post(
+        "/api/v1/providers/hospital-demo-001/patients/demo-patient-0001/records",
+        headers={"X-Provider-Key": "hospital-secret"},
+        json={"resource": {
+            "resourceType": "Encounter", "id": "karachi-visit-001",
+            "subject": {"reference": "Patient/demo-patient-0001"},
+            "status": "finished", "class": {"code": "AMB"},
+            "type": [{"text": "Synthetic outpatient visit"}]
+        }}
+    )
+    assert karachi.status_code == 201
+
+    # Lahore hospital adds a later observation to its own provider-side store.
+    lahore = client.post(
+        "/api/v1/providers/hospital-demo-002/patients/demo-patient-0001/records",
+        headers={"X-Provider-Key": "lahore-hospital-secret"},
+        json={"resource": {
+            "resourceType": "Observation", "id": "lahore-observation-001",
+            "subject": {"reference": "Patient/demo-patient-0001"},
+            "status": "final", "code": {"text": "Synthetic observation"},
+            "valueString": "Synthetic demo value"
+        }}
+    )
+    assert lahore.status_code == 201
+
+    patient_headers = {"Authorization": "Bearer patient-secret"}
+    timeline = client.get(
+        "/api/v1/patients/demo-patient-0001/records", headers=patient_headers
+    )
+    assert timeline.status_code == 200
+    assert timeline.json()["record_count"] == 2
+    assert timeline.json()["source_providers"] == [
+        "hospital-demo-001", "hospital-demo-002"
+    ]
+    assert {r["resource_id"] for r in timeline.json()["records"]} == {
+        "karachi-visit-001", "lahore-observation-001"
+    }
+    assert all(r["recorded_at"] for r in timeline.json()["records"])
+
+    # The citizen grants the Lahore treating organization access to both types.
+    consent = client.post(
+        "/api/v1/patients/demo-patient-0001/consents",
+        headers=patient_headers,
+        json={
+            "organization_id": "hospital-demo-002",
+            "resource_types": ["Encounter", "Observation"],
+            "expires_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+        }
+    )
+    assert consent.status_code == 201
+
+    # Lahore's clinician can now see the permitted history from BOTH providers.
+    cross_hospital = client.get(
+        "/api/v1/clinicians/patients/demo-patient-0001/records",
+        headers={"Authorization": "Bearer lahore-doctor-secret"}
+    )
+    assert cross_hospital.status_code == 200
+    assert cross_hospital.json()["record_count"] == 2
+    assert cross_hospital.json()["source_providers"] == [
+        "hospital-demo-001", "hospital-demo-002"
+    ]
+
+    # Revocation immediately closes cross-hospital access.
+    revoked = client.post(
+        f"/api/v1/patients/demo-patient-0001/consents/{consent.json()['consent_id']}/revoke",
+        headers=patient_headers
+    )
+    assert revoked.status_code == 200
+    assert client.get(
+        "/api/v1/clinicians/patients/demo-patient-0001/records",
+        headers={"Authorization": "Bearer lahore-doctor-secret"}
+    ).status_code == 403
