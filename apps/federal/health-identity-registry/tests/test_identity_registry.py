@@ -62,3 +62,15 @@ def test_crosswalk_is_unique_and_audited(client):
     assert client.post(f"/api/v1/identities/{npi}/crosswalks",headers=H,json=payload).status_code==201
     assert client.post(f"/api/v1/identities/{npi}/crosswalks",headers=H,json=payload).status_code==409
     assert client.get(f"/api/v1/identities/{npi}/audit",headers=H).json()["events"]
+
+def test_provincial_foreigner_registration_is_separate_and_audited(client):
+    r=client.post("/api/v1/identities/foreigners",headers=H,json={"full_name":"Provincial Demo","passport_number":"DEMO-VERIFIED","passport_country":"CN","passport_expiry":future(),"visa_reference":"DEMO-VISA-003","visa_category":"WORK","visa_expiry":future()})
+    npi=r.json()["npi"]
+    added=client.post(f"/api/v1/identities/{npi}/provincial-registrations",headers=H,json={"province_code":"SD","registration_reference":"DEMO-REGISTERED"})
+    assert added.status_code==201
+    checked=client.post(f"/api/v1/identities/{npi}/provincial-registrations/SD/verify",headers=H)
+    assert checked.json()["registration_status"]=="VERIFIED"
+    profile=client.get("/api/v1/me",headers={"Authorization":"Bearer patient-secret"})
+    assert profile.status_code==404
+    audit=client.get(f"/api/v1/identities/{npi}/audit",headers=H).json()
+    assert any("PROVINCIAL_REGISTRATION_VERIFIED"==event["action"] for event in audit["events"])
