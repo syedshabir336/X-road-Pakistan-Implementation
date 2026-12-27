@@ -16,6 +16,7 @@ TOKENS = {
  "uni":{"actor_id":"uni-1","role":"UNIVERSITY_REGISTRAR","institution_id":"SYN-UNI-1"},
  "hec":{"actor_id":"hec-1","role":"HEC_OFFICER"},
  "student":{"actor_id":"student-1","role":"STUDENT","student_ref":"SYN-STU-0001"},
+ "student_bbte":{"actor_id":"student-bbte-1","role":"STUDENT","student_ref":"SYN-STU-BBTE-1"},
 }
 @pytest.fixture()
 def client(monkeypatch):
@@ -408,7 +409,7 @@ def test_bbte_issues_own_technical_diplomas_and_ibcc_attests_separately(client):
  assert verified.status_code==200,verified.text
 
  # IBCC receives a separate attestation case only after BBTE verifies the diploma.
- case=client.post("/api/v1/education/ibcc/attestations",headers=h("student"),
+ case=client.post("/api/v1/education/ibcc/attestations",headers=h("student_bbte"),
   json={"credential_id":credential_id,"purpose":"Synthetic technical diploma attestation"})
  assert case.status_code==201,case.text
  technical_queue=client.get("/api/v1/education/ibcc/technical-credentials",headers=h("ibcc"))
@@ -422,7 +423,7 @@ def test_bbte_issues_own_technical_diplomas_and_ibcc_attests_separately(client):
  assert any(row["credential_id"]==credential_id for row in board_credentials.json())
 
  # The pilot intentionally does not infer IBCC equivalence for BBTE diplomas.
- equivalence=client.post("/api/v1/education/ibcc/applications",headers=h("student"),
+ equivalence=client.post("/api/v1/education/ibcc/applications",headers=h("student_bbte"),
   json={"credential_id":credential_id,"requested_equivalence":"HSSC","purpose":"Synthetic test"})
  assert equivalence.status_code==422
 
