@@ -10,6 +10,7 @@ TOKENS = {
  "admin":{"actor_id":"admin-1","role":"NATIONAL_ADMIN"},
  "deo":{"actor_id":"deo-1","role":"BALOCHISTAN_DEO","institution_id":"SYN-DEO-QUETTA"},
  "school":{"actor_id":"school-1","role":"SCHOOL_REGISTRAR","institution_id":"SYN-SCHOOL-1"},
+ "school_unaffiliated":{"actor_id":"school-2","role":"SCHOOL_REGISTRAR","institution_id":"SYN-SCHOOL-2"},
  "fbise":{"actor_id":"fbise-1","role":"BOARD_OFFICER","institution_id":"SYN-FBISE-1"},
  "madrasa":{"actor_id":"madrasa-1","role":"MADRASA_REGISTRAR","institution_id":"SYN-MADRASA-1"},
  "wifaq":{"actor_id":"wifaq-1","role":"MADRASA_BOARD_OFFICER","institution_id":"SYN-WIFAQ-1"},
@@ -469,8 +470,9 @@ def test_fbise_school_affiliation_issuer_verification_and_ibcc_attestation(clien
  ibcc_queue=client.get("/api/v1/education/ibcc/credentials",headers=h("ibcc"))
  assert ibcc_queue.status_code==200 and any(x["credential_id"]==credential.json()["credential_id"] for x in ibcc_queue.json())
  # FBISE cannot enroll a student who is not linked to an affiliated school.
+ institution(client,"SYN-SCHOOL-2","Synthetic Unaffiliated School","SCHOOL")
  other={"student_ref":"SYN-STU-UNAFFILIATED-1","identity_subject_ref":"SYN-SUBJECT-UNAFFILIATED-1","display_name":"Synthetic Unaffiliated Student"}
- assert client.post("/api/v1/education/students",headers=h("school"),json=other).status_code==201
+ assert client.post("/api/v1/education/students",headers=h("school_unaffiliated"),json=other).status_code==201
  denied=client.post("/api/v1/education/enrollments",headers=h("fbise"),json={
   "student_ref":other["student_ref"],"program":"FBISE SSC Examination","level":"MATRIC","start_date":"2026-01-01"})
  assert denied.status_code==403
