@@ -68,7 +68,7 @@
     "/api/v1/balochistan/domicile/xroad/verify": {
       "post": {
         "summary": "Verify an issued Local/Domicile certificate for an authorised HEC scholarship eligibility check",
-        "description": "Restricted to an allow-listed HEC X-Road consumer subsystem. Matches certificate number, type and CNIC last four digits. Returns verification status, province, district code and certificate type only; never applicant identity or full CNIC.",
+        "description": "Restricted to an allow-listed HEC X-Road consumer subsystem. Matches certificate number, type and authenticated identity subject reference. Returns verification status, province, district code and certificate type only; never applicant identity or CNIC data.",
         "parameters": [
           {
             "name": "X-Road-Client",
