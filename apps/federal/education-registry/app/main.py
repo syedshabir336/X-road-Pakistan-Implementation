@@ -313,6 +313,10 @@ class ProgramRecognitionDecisionIn(BaseModel):
     decision: str
     reason: str = Field(min_length=5, max_length=500)
 
+class RecognitionStatusIn(BaseModel):
+    action: str
+    reason: str = Field(min_length=5, max_length=500)
+
 
 class IBCCApplicationIn(BaseModel):
     credential_id: str
@@ -403,6 +407,28 @@ def decide_university_campus(campus_id: str, payload: CampusDecisionIn,
     return {"campus_id": row.campus_id, "status": row.status, "decided_at": row.decided_at}
 
 
+@app.post("/api/v1/education/campuses/{campus_id}/status")
+def update_campus_status(campus_id: str, payload: RecognitionStatusIn,
+                         actor: Actor = Depends(require("HEC_OFFICER")), db: Session = Depends(db_session)):
+    row = db.get(UniversityCampus, campus_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Campus not found")
+    transitions = {"SUSPEND": ("APPROVED", "SUSPENDED"), "REINSTATE": ("SUSPENDED", "APPROVED")}
+    if payload.action not in transitions:
+        raise HTTPException(status_code=422, detail="Action must be SUSPEND or REINSTATE")
+    expected, target = transitions[payload.action]
+    if row.status != expected:
+        raise HTTPException(status_code=409, detail=f"Campus must be {expected} before this action")
+    row.status = target
+    row.decided_by = actor.actor_id
+    row.decided_at = datetime.now(timezone.utc)
+    row.decision_reason = payload.reason
+    audit(db, actor, f"UNIVERSITY_CAMPUS_{payload.action}D", "university_campus", row.campus_id,
+          {"from_status": expected, "to_status": target, "reason": payload.reason})
+    db.commit()
+    return {"campus_id": row.campus_id, "status": row.status, "decided_at": row.decided_at}
+
+
 @app.post("/api/v1/education/program-recognitions", status_code=201)
 def submit_program_recognition(payload: ProgramRecognitionIn,
                                actor: Actor = Depends(require("UNIVERSITY_REGISTRAR")),
@@ -423,11 +449,17 @@ def submit_program_recognition(payload: ProgramRecognitionIn,
         raise HTTPException(status_code=422, detail="Recognition dates must use YYYY-MM-DD")
     if end and end < start:
         raise HTTPException(status_code=422, detail="Recognition validity end precedes its start")
-    duplicate = db.scalar(select(RecognizedProgram).where(
+    today = datetime.now(timezone.utc).date()
+    duplicate_candidates = db.scalars(select(RecognizedProgram).where(
         RecognizedProgram.institution_id == institution.institution_id,
         RecognizedProgram.campus_code == payload.campus_code,
         RecognizedProgram.program_code == payload.program_code,
-        RecognizedProgram.status.in_({"PENDING", "APPROVED"})))
+        RecognizedProgram.status.in_({"PENDING", "APPROVED"}))).all()
+    duplicate = next((candidate for candidate in duplicate_candidates
+                      if candidate.status == "PENDING" or
+                      (datetime.strptime(candidate.valid_from, "%Y-%m-%d").date() <= today and
+                       (candidate.valid_until is None or
+                        today <= datetime.strptime(candidate.valid_until, "%Y-%m-%d").date()))), None)
     if duplicate:
         raise HTTPException(status_code=409, detail="A pending or approved record already exists for this campus and program")
     row = RecognizedProgram(recognition_id=str(uuid.uuid4()), institution_id=institution.institution_id,
@@ -447,9 +479,12 @@ def list_program_recognitions(actor: Actor = Depends(require("UNIVERSITY_REGISTR
         institution = owned_institution(db, actor, {"UNIVERSITY"})
         query = query.where(RecognizedProgram.institution_id == institution.institution_id)
     rows = db.scalars(query.order_by(RecognizedProgram.program_code)).all()
+    today = datetime.now(timezone.utc).date()
     return [{"recognition_id": r.recognition_id, "institution_id": r.institution_id,
              "campus_code": r.campus_code, "program_code": r.program_code, "program_title": r.program_title,
-             "level": r.level, "valid_from": r.valid_from, "valid_until": r.valid_until, "status": r.status,
+             "level": r.level, "valid_from": r.valid_from, "valid_until": r.valid_until,
+             "status": ("EXPIRED" if r.status == "APPROVED" and r.valid_until and
+                        datetime.strptime(r.valid_until, "%Y-%m-%d").date() < today else r.status),
              "decision_reason": r.decision_reason} for r in rows]
 
 
@@ -470,6 +505,29 @@ def decide_program_recognition(recognition_id: str, payload: ProgramRecognitionD
     row.decision_reason = payload.reason
     audit(db, actor, "PROGRAM_RECOGNITION_DECIDED", "recognized_program", row.recognition_id,
           {"decision": payload.decision})
+    db.commit()
+    return {"recognition_id": row.recognition_id, "status": row.status, "decided_at": row.decided_at}
+
+
+@app.post("/api/v1/education/program-recognitions/{recognition_id}/status")
+def update_program_recognition_status(recognition_id: str, payload: RecognitionStatusIn,
+                                      actor: Actor = Depends(require("HEC_OFFICER")),
+                                      db: Session = Depends(db_session)):
+    row = db.get(RecognizedProgram, recognition_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Program recognition not found")
+    transitions = {"SUSPEND": ("APPROVED", "SUSPENDED"), "REINSTATE": ("SUSPENDED", "APPROVED")}
+    if payload.action not in transitions:
+        raise HTTPException(status_code=422, detail="Action must be SUSPEND or REINSTATE")
+    expected, target = transitions[payload.action]
+    if row.status != expected:
+        raise HTTPException(status_code=409, detail=f"Program recognition must be {expected} before this action")
+    row.status = target
+    row.decided_by = actor.actor_id
+    row.decided_at = datetime.now(timezone.utc)
+    row.decision_reason = payload.reason
+    audit(db, actor, f"PROGRAM_RECOGNITION_{payload.action}D", "recognized_program", row.recognition_id,
+          {"from_status": expected, "to_status": target, "reason": payload.reason})
     db.commit()
     return {"recognition_id": row.recognition_id, "status": row.status, "decided_at": row.decided_at}
 
