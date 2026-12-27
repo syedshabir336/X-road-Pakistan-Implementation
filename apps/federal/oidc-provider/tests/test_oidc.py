@@ -1,0 +1,63 @@
+import base64
+import hashlib
+import re
+from urllib.parse import urlparse, parse_qs
+from fastapi.testclient import TestClient
+from app import main as api
+
+
+def b64u(value):
+    return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
+
+
+def test_discovery_and_jwks(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "DB", str(tmp_path / "oidc.db"))
+    monkeypatch.setattr(api, "KEY", str(tmp_path / "signing.pem"))
+    monkeypatch.setattr(api, "ISSUER", "http://testserver/oidc")
+    monkeypatch.setenv("OIDC_BOOTSTRAP_USERS", "[]")
+    with TestClient(api.app) as client:
+        discovery = client.get("/.well-known/openid-configuration").json()
+        keys = client.get("/.well-known/jwks.json").json()["keys"]
+        assert discovery["issuer"] == "http://testserver/oidc"
+        assert discovery["code_challenge_methods_supported"] == ["S256"]
+        assert keys[0]["alg"] == "RS256"
+        assert keys[0]["kid"]
+
+
+def test_authorization_code_pkce_single_use_and_token_claims(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "DB", str(tmp_path / "oidc.db"))
+    monkeypatch.setattr(api, "KEY", str(tmp_path / "signing.pem"))
+    monkeypatch.setattr(api, "ISSUER", "http://testserver/oidc")
+    monkeypatch.setattr(api, "CLIENT_ID", "sehat-portal")
+    monkeypatch.setattr(api, "AUDIENCE", "pakistan-xroad-apis")
+    monkeypatch.setenv("OIDC_REDIRECT_URIS", "http://testserver/callback")
+    monkeypatch.setenv("OIDC_BOOTSTRAP_USERS", '[{"username":"demo.patient","password":"a-long-test-password","display_name":"Demo Patient","roles":["PATIENT"],"claims":{"npi":"npi-demo-123"}}]')
+    verifier = "a" * 64
+    challenge = b64u(hashlib.sha256(verifier.encode()).digest())
+    with TestClient(api.app) as client:
+        params = {"response_type":"code","client_id":"sehat-portal","redirect_uri":"http://testserver/callback","scope":"openid profile","state":"state-value","nonce":"nonce-value","code_challenge":challenge,"code_challenge_method":"S256"}
+        page = client.get("/authorize",params=params)
+        assert page.status_code == 200
+        ticket = re.search(r'name="ticket" value="([^"]+)"',page.text).group(1)
+        response = client.post("/login",data={"ticket":ticket,"username":"demo.patient","password":"a-long-test-password"},follow_redirects=False)
+        assert response.status_code == 303
+        code = parse_qs(urlparse(response.headers["location"]).query)["code"][0]
+        bad = client.post("/token",data={"grant_type":"authorization_code","client_id":"sehat-portal","redirect_uri":"http://testserver/callback","code":code,"code_verifier":"wrong-verifier"})
+        assert bad.status_code == 400
+        good = client.post("/token",data={"grant_type":"authorization_code","client_id":"sehat-portal","redirect_uri":"http://testserver/callback","code":code,"code_verifier":verifier})
+        assert good.status_code == 200
+        payload = api.jwt.decode(good.json()["access_token"],api.PUBLIC,algorithms=["RS256"],issuer=api.ISSUER,audience=api.AUDIENCE)
+        assert payload["roles"] == ["PATIENT"]
+        assert payload["npi"] == "npi-demo-123"
+        assert good.json()["token_type"] == "Bearer"
+        replay = client.post("/token",data={"grant_type":"authorization_code","client_id":"sehat-portal","redirect_uri":"http://testserver/callback","code":code,"code_verifier":verifier})
+        assert replay.status_code == 400
+
+
+def test_redirect_uri_must_be_registered(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "DB", str(tmp_path / "oidc.db"))
+    monkeypatch.setattr(api, "KEY", str(tmp_path / "signing.pem"))
+    monkeypatch.setenv("OIDC_BOOTSTRAP_USERS", "[]")
+    with TestClient(api.app) as client:
+        response = client.get("/authorize",params={"response_type":"code","client_id":"sehat-portal","redirect_uri":"https://attacker.invalid/callback","scope":"openid","state":"s","nonce":"n","code_challenge":"x"*43,"code_challenge_method":"S256"})
+        assert response.status_code == 400
