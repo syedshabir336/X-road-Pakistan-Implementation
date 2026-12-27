@@ -283,11 +283,26 @@ def list_visa_cases(status:str|None=None,limit:int=20,offset:int=0,actor:Registr
 def decide_visa_case(case_id:str,payload:VisaDecision,actor:RegistryActor=Depends(require_registry_role("IMMIGRATION_OFFICER"))):
  now=datetime.now(timezone.utc).isoformat()
  with connect() as d:
+  # Serialize decisions so concurrent officers cannot both decide the same pending case.
+  d.execute("BEGIN IMMEDIATE")
   row=d.execute("SELECT * FROM foreign_visa_cases WHERE case_id=?",(case_id,)).fetchone()
   if not row: raise HTTPException(404,detail="Visa case not found.")
   if row["status"]!="PENDING": raise HTTPException(409,detail="Visa case has already been decided.")
   target="VALID" if payload.decision=="APPROVED" else "REJECTED"
-  d.execute("UPDATE foreign_visa_cases SET status=?,decided_by=?,decision_reason=?,decided_at=? WHERE case_id=? AND status='PENDING'",(target,actor.actor_id,payload.reason,now,case_id))
+  if payload.decision=="APPROVED":
+   person=d.execute("SELECT status FROM foreign_persons WHERE person_ref=?",(row["person_ref"],)).fetchone()
+   passport=d.execute("SELECT status,expiry FROM foreign_passport_records WHERE passport_fp=? AND person_ref=?",(row["passport_fp"],row["person_ref"])).fetchone()
+   if not person or person["status"]!="ACTIVE":
+    raise HTTPException(409,detail="Visa cannot be approved because the foreign-national record is not active.")
+   if not passport or passport["status"]!="ACTIVE" or date.fromisoformat(passport["expiry"])<date.today():
+    raise HTTPException(409,detail="Visa cannot be approved without an active, unexpired linked passport.")
+   if date.fromisoformat(row["valid_until"])<date.today():
+    raise HTTPException(409,detail="Visa validity period has already ended.")
+   if date.fromisoformat(row["valid_until"])>date.fromisoformat(passport["expiry"]):
+    raise HTTPException(409,detail="Visa validity cannot extend beyond the linked passport expiry.")
+  updated=d.execute("UPDATE foreign_visa_cases SET status=?,decided_by=?,decision_reason=?,decided_at=? WHERE case_id=? AND status='PENDING'",(target,actor.actor_id,payload.reason,now,case_id))
+  if updated.rowcount!=1:
+   raise HTTPException(409,detail="Visa case has already been decided.")
   d.execute("UPDATE visa_assertions SET status=? WHERE visa_fp=?",(target,row["visa_fp"]))
  registry_audit(actor,"VISA_CASE_"+payload.decision,"visa_case",case_id,{"reason":payload.reason,"visa_ref":row["visa_ref"]})
  return {"case_id":case_id,"visa_reference":row["visa_ref"],"status":target,"decided_by":actor.actor_id,"decided_at":now}
