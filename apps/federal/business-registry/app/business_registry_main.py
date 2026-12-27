@@ -318,7 +318,7 @@ def reserve_business_name(payload:BusinessCreate,actor:dict=Depends(require_busi
     db.add(business); db.flush()
     for owner in payload.owners:
         db.add(BusinessOwner(owner_id=str(uuid4()),business_id=business.business_id,full_name=owner.full_name,identity_reference=owner.identity_reference,role=owner.role,ownership_percent=owner.ownership_percent,is_beneficial_owner=owner.is_beneficial_owner))
-    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business.business_id,event_type="NAME_RESERVED",previous_status=None,new_status="NAME_RESERVED",actor=payload.applicant_reference,note="Synthetic reservation created."))
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business.business_id,event_type="NAME_RESERVED",previous_status=None,new_status="NAME_RESERVED",actor=business.applicant_reference,note="Synthetic reservation created."))
     try: db.commit()
     except IntegrityError:
         db.rollback(); raise HTTPException(status_code=409,detail="A business name reservation or registration already exists.")
@@ -372,7 +372,7 @@ def submit_statutory_filing(business_id:str,payload:StatutoryFilingCreate,actor:
     if business.status!="ACTIVE": raise HTTPException(status_code=409,detail="Statutory filings are accepted only for active registrations.")
     filing=BusinessStatutoryFiling(filing_id=str(uuid4()),business_id=business_id,filing_type=payload.filing_type,reporting_period=payload.reporting_period,details=payload.details,status="SUBMITTED",submitted_by=payload.submitted_by if actor["demo"] else actor["applicant_reference"])
     db.add(filing)
-    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="STATUTORY_FILING_SUBMITTED",previous_status=None,new_status="SUBMITTED",actor=payload.submitted_by,note=payload.filing_type))
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="STATUTORY_FILING_SUBMITTED",previous_status=None,new_status="SUBMITTED",actor=filing.submitted_by,note=payload.filing_type))
     db.commit(); db.refresh(filing); return filing
 
 @app.get("/api/v1/business-registry/businesses/{business_id}/filings",response_model=list[StatutoryFilingOut])
@@ -420,7 +420,7 @@ def submit_ownership_change(business_id:str,payload:OwnershipChangeCreate,actor:
         currency=payload.currency,reason=payload.reason,status="SUBMITTED",submitted_by=payload.submitted_by if actor["demo"] else actor["applicant_reference"])
     db.add(change)
     db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="OWNERSHIP_CHANGE_SUBMITTED",
-        previous_status=None,new_status="SUBMITTED",actor=payload.submitted_by,note=payload.reason))
+        previous_status=None,new_status="SUBMITTED",actor=change.submitted_by,note=payload.reason))
     db.commit(); db.refresh(change); return change
 
 @app.get("/api/v1/business-registry/businesses/{business_id}/ownership-changes",response_model=list[OwnershipChangeOut])
