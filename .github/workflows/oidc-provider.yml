@@ -7,6 +7,7 @@ on:
       - "apps/federal/health-information-exchange/**"
       - "apps/federal/business-registry/**"
       - "apps/federal/education-registry/**"
+      - "apps/federal/synthetic-foreign-national-registry/**"
       - "apps/federal/identity-provider/**"
       - "apps/federal/interoperability-consumer/**"
       - "apps/provincial/balochistan/civil-registration/**"
@@ -111,6 +112,21 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+
+
+  foreign-national-registry-oidc:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/federal/synthetic-foreign-national-registry
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m compileall -q app
       - run: python -m pytest -q
 
   nadra-identity-oidc:
