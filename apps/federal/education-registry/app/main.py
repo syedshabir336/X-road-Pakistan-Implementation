@@ -1235,6 +1235,23 @@ def list_ibcc_technical_credentials(actor: Actor = Depends(require("IBCC_OFFICER
     } for credential, institution in rows]
 
 
+@app.get("/api/v1/education/ibcc/madaris-credentials")
+def list_ibcc_madaris_credentials(actor: Actor = Depends(require("IBCC_OFFICER")), db: Session = Depends(db_session)):
+    """List Wifaq Aama/Khasa credentials eligible for separate IBCC attestation/equivalence review."""
+    rows = db.execute(
+        select(Credential, Institution)
+        .join(Institution, Credential.issuer_institution_id == Institution.institution_id)
+        .where(Institution.institution_type == "WIFAQ_UL_MADARIS",
+               Credential.credential_type.in_({"SANVIA_AAMA_CERTIFICATE", "SANVIA_KHASA_CERTIFICATE"}))
+        .order_by(Credential.award_date.desc()).limit(500)
+    ).all()
+    return [{"credential_id": c.credential_id, "credential_type": c.credential_type,
+             "title": c.title, "credential_number": c.credential_number, "issuer": i.name,
+             "issuer_institution_id": i.institution_id, "award_date": c.award_date,
+             "verification_status": c.verification_status, "verification_reason": c.verification_reason}
+            for c, i in rows]
+
+
 @app.post("/api/v1/education/ibcc/attestations", status_code=201)
 def submit_ibcc_attestation(payload: AuthorityCaseIn, actor: Actor = Depends(require("STUDENT")), db: Session = Depends(db_session)):
     return _submit_authority_case(payload, actor, db, "IBCC")
@@ -1273,15 +1290,24 @@ def submit_ibcc_application(payload: IBCCApplicationIn, actor: Actor = Depends(r
     if not credential or credential.student_ref != actor.student_ref:
         raise HTTPException(status_code=404, detail="Credential not found for this student")
     issuer = db.get(Institution, credential.issuer_institution_id)
-    if not issuer or issuer.institution_type != "BISE" or credential.credential_type not in {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"}:
-        raise HTTPException(status_code=422, detail="IBCC equivalence applications in this pilot are limited to BISE Matric/Intermediate credentials")
+    eligible_board = issuer and issuer.institution_type in {"BISE", "FBISE"} and credential.credential_type in {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"}
+    eligible_madrasa = issuer and issuer.institution_type == "WIFAQ_UL_MADARIS" and credential.credential_type in {"SANVIA_AAMA_CERTIFICATE", "SANVIA_KHASA_CERTIFICATE"}
+    if not (eligible_board or eligible_madrasa):
+        raise HTTPException(status_code=422, detail="IBCC equivalence applications require eligible BISE/FBISE SSC-HSSC or Wifaq Sanvia Aama/Khasa credentials")
     if credential.verification_status != "VERIFIED":
-        raise HTTPException(status_code=409, detail="Board credential must be verified before equivalence application")
+        raise HTTPException(status_code=409, detail="Issuing board must verify the source record before equivalence application")
+    required_subjects = ({"URDU", "ENGLISH", "PAKISTAN_STUDIES"} if credential.credential_type == "SANVIA_AAMA_CERTIFICATE"
+                        else {"URDU", "ENGLISH", "ELECTIVE_1", "ELECTIVE_2"} if credential.credential_type == "SANVIA_KHASA_CERTIFICATE" else set())
+    supplied_subjects = {subject.strip().upper().replace(" ", "_") for subject in payload.additional_subjects_passed}
+    if required_subjects and not required_subjects.issubset(supplied_subjects):
+        raise HTTPException(status_code=422, detail=f"IBCC equivalence requires additional subjects: {', '.join(sorted(required_subjects))}")
+    if eligible_madrasa and payload.requested_equivalence.upper() != ("SSC" if credential.credential_type == "SANVIA_AAMA_CERTIFICATE" else "HSSC"):
+        raise HTTPException(status_code=422, detail="Sanvia Aama maps to the SSC equivalence route and Sanvia Khasa to HSSC")
     existing = db.scalar(select(IBCCApplication).where(IBCCApplication.credential_id == payload.credential_id, IBCCApplication.status == "PENDING"))
     if existing:
         raise HTTPException(status_code=409, detail="A pending application already exists for this credential")
     row = IBCCApplication(application_id=str(uuid.uuid4()), student_ref=actor.student_ref, credential_id=credential.credential_id,
-                          requested_equivalence=payload.requested_equivalence, purpose=payload.purpose, status="PENDING")
+                          requested_equivalence=payload.requested_equivalence, purpose=payload.purpose, evidence_json=json.dumps({"additional_subjects_passed": sorted(supplied_subjects)}), status="PENDING")
     db.add(row)
     audit(db, actor, "IBCC_EQUIVALENCE_APPLIED", "ibcc_application", row.application_id,
           {"credential_id": credential.credential_id, "requested_equivalence": row.requested_equivalence})
@@ -1298,7 +1324,7 @@ def list_ibcc_applications(actor: Actor = Depends(require("STUDENT", "IBCC_OFFIC
         query = query.where(IBCCApplication.student_ref == actor.student_ref)
     rows = db.scalars(query.limit(200)).all()
     return [{"application_id": row.application_id, "credential_id": row.credential_id, "requested_equivalence": row.requested_equivalence,
-             "purpose": row.purpose, "status": row.status, "decision_reason": row.decision_reason,
+             "purpose": row.purpose, "additional_subjects_passed": json.loads(row.evidence_json or "{}").get("additional_subjects_passed", []), "status": row.status, "decision_reason": row.decision_reason,
              "created_at": row.created_at, "decision_at": row.decision_at} for row in rows]
 
 
