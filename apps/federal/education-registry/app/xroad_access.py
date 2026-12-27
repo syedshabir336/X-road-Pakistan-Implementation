@@ -15,7 +15,11 @@ from typing import Any
 
 from fastapi import HTTPException, Request
 
-POLICY_PATH = Path(os.getenv("EDUCATION_XROAD_POLICY_PATH", "/xroad/policies/education-provider-access.json"))
+_CONTAINER_POLICY_PATH = Path("/xroad/policies/education-provider-access.json")
+_REPOSITORY_POLICY_PATH = Path(__file__).resolve().parents[4] / "xroad" / "policies" / "education-provider-access.json"
+POLICY_PATH = Path(os.environ["EDUCATION_XROAD_POLICY_PATH"]) if os.getenv("EDUCATION_XROAD_POLICY_PATH") else (
+    _CONTAINER_POLICY_PATH if _CONTAINER_POLICY_PATH.is_file() else _REPOSITORY_POLICY_PATH
+)
 SERVICE_ID = "PAKISTAN-FUTURE/GOV/EDUCATION-FEDERAL/EDUCATION/EDUCATION-CREDENTIAL-VERIFICATION/v1"
 OPERATION_ID = "getPublicEducationCredentialVerification"
 
