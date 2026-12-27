@@ -313,7 +313,7 @@ def actor_from_header(authorization: str | None = Header(default=None), db: Sess
                 raise ValueError("Inactive OIDC session")
         except Exception as exc:
             raise HTTPException(status_code=401, detail="OIDC access token validation failed") from exc
-        allowed_roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO", "SCHOOL_REGISTRAR", "MADRASA_REGISTRAR", "BOARD_OFFICER", "MADRASA_BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT"}
+        allowed_roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO", "SCHOOL_REGISTRAR", "MADRASA_REGISTRAR", "BOARD_OFFICER", "MADRASA_BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT", "JOB_EMPLOYER"}
         roles = claims.get("roles", [])
         role = claims.get("education_role")
         if not isinstance(roles, list) or not role or role not in allowed_roles or role not in roles:
@@ -2141,3 +2141,10 @@ app.mount("/ibcc", StaticFiles(directory=str(Path(__file__).resolve().parent.par
 from app.scholarships import router as hec_scholarships_router
 app.include_router(hec_scholarships_router)
 app.mount("/scholarships", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "scholarships-portal"), html=True), name="hec-scholarships-portal")
+
+
+# National Jobs Portal: employer onboarding, public vacancies, quotas and consent-based
+# IBCC/HEC education verification. Provider endpoints are operator-configured X-Road services.
+from app.national_jobs import router as national_jobs_router
+app.include_router(national_jobs_router)
+app.mount("/national-jobs", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "national-jobs-portal"), html=True), name="national-jobs-portal")
