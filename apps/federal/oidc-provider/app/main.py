@@ -4,6 +4,7 @@ from pathlib import Path
 from contextlib import asynccontextmanager, contextmanager
 from urllib.parse import parse_qs, urlencode
 import jwt
+from . import mfa
 from fastapi import FastAPI, Request, Response, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from cryptography.hazmat.primitives import serialization
@@ -72,6 +73,9 @@ def initialize():
         CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY,sub TEXT,action TEXT,outcome TEXT,at INTEGER);
         CREATE TABLE IF NOT EXISTS login_failures(username TEXT PRIMARY KEY,failures INTEGER NOT NULL,locked_until INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS oidc_clients(client_id TEXT PRIMARY KEY,secret_hash TEXT NOT NULL,roles TEXT NOT NULL,claims TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);
+        CREATE TABLE IF NOT EXISTS mfa_state(sub TEXT PRIMARY KEY,secret TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,last_counter INTEGER NOT NULL DEFAULT -1);
+        CREATE TABLE IF NOT EXISTS mfa_recovery(id INTEGER PRIMARY KEY AUTOINCREMENT,sub TEXT NOT NULL,code_hash TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS mfa_pending(id TEXT PRIMARY KEY,ticket TEXT NOT NULL,sub TEXT NOT NULL,expires INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0);
         """)
     with connect() as c:
         cols={row[1] for row in c.execute("PRAGMA table_info(tickets)").fetchall()}
@@ -163,7 +167,7 @@ async def login(request:Request):
     t=get("ticket"); username=get("username"); password=get("password"); now=int(time.time())
     if not t or len(username)>120 or len(password)>1024: raise HTTPException(400,"Invalid login request")
     with connect() as c:
-        ticket=c.execute("SELECT * FROM tickets WHERE ticket=? AND expires>=?",(digest(t),int(time.time()))).fetchone()
+        ticket=c.execute("SELECT * FROM tickets WHERE ticket=? AND expires>=?",(digest(t),now)).fetchone()
         if not ticket: raise HTTPException(400,"Login request expired")
         failure=c.execute("SELECT * FROM login_failures WHERE username=?",(username,)).fetchone()
         if failure and failure["locked_until"]>now: raise HTTPException(429,"Too many sign-in attempts. Try again later.")
@@ -176,11 +180,63 @@ async def login(request:Request):
             audit(user["sub"] if user else None,"LOGIN","DENIED")
             if c.execute("SELECT attempts FROM tickets WHERE ticket=?",(digest(t),)).fetchone()["attempts"]>=5: c.execute("DELETE FROM tickets WHERE ticket=?",(digest(t),))
             return HTMLResponse("<h1>Sign-in failed</h1><p>Username or password is incorrect.</p>",status_code=401)
+        roles=json.loads(user["roles"])
+        required={x.strip().upper() for x in os.getenv("OIDC_MFA_REQUIRED_ROLES","ADMIN,SUPER_ADMIN,DEPARTMENT_ADMIN,NADRA_ADMIN,CENTRE_SUPERVISOR,REGISTRAR_ADMIN").split(",") if x.strip()}
+        state=c.execute("SELECT * FROM mfa_state WHERE sub=? AND enabled=1",(user["sub"],)).fetchone()
+        if required.intersection({r.upper() for r in roles}) and not state:
+            audit(user["sub"],"MFA_REQUIRED_NOT_ENROLLED","DENIED")
+            return HTMLResponse("<h1>Additional security setup required</h1><p>This privileged account must be enrolled in MFA by an authorized offline administrator before sign-in.</p>",status_code=403)
         c.execute("DELETE FROM login_failures WHERE username=?",(username,))
+        if state:
+            pending=random_token()
+            c.execute("INSERT INTO mfa_pending(id,ticket,sub,expires,attempts) VALUES(?,?,?,?,0)",(digest(pending),digest(t),user["sub"],now+180))
+            audit(user["sub"],"MFA_CHALLENGE","PENDING")
+            return HTMLResponse(f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Verify sign in</title><h1>Verify your sign in</h1><p>Enter the current code from your authenticator app, or a recovery code.</p><form method="post" action="{ISSUER}/login/mfa"><input type="hidden" name="pending" value="{pending}"><label>Authenticator or recovery code <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button>Verify</button></form>""")
         c.execute("DELETE FROM tickets WHERE ticket=?",(digest(t),))
         code=random_token()
-        c.execute("INSERT INTO codes VALUES(?,?,?,?,?,?,?,?,0)",(digest(code),user["sub"],ticket["client"],ticket["redirect"],ticket["challenge"],ticket["nonce"],ticket["scope"],int(time.time())+120))
+        c.execute("INSERT INTO codes VALUES(?,?,?,?,?,?,?,?,0)",(digest(code),user["sub"],ticket["client"],ticket["redirect"],ticket["challenge"],ticket["nonce"],ticket["scope"],now+120))
         audit(user["sub"],"LOGIN","SUCCESS")
+    return RedirectResponse(ticket["redirect"]+"?"+urlencode({"code":code,"state":ticket["state"]}),status_code=303)
+
+
+@app.post("/login/mfa")
+async def login_mfa(request:Request):
+    d=parse_qs((await request.body()).decode()); get=lambda k:(d.get(k) or [""])[0]
+    pending=get("pending"); submitted=get("code").strip().replace("-","").replace(" ",""); now=int(time.time())
+    if not pending or len(submitted)>32: raise HTTPException(400,"Invalid MFA request")
+    with connect() as c:
+        row=c.execute("SELECT * FROM mfa_pending WHERE id=? AND expires>=?",(digest(pending),now)).fetchone()
+        if not row: raise HTTPException(400,"MFA challenge expired")
+        if row["attempts"]>=5:
+            c.execute("DELETE FROM mfa_pending WHERE id=?",(digest(pending),))
+            raise HTTPException(429,"Too many MFA attempts")
+        state=c.execute("SELECT * FROM mfa_state WHERE sub=? AND enabled=1",(row["sub"],)).fetchone()
+        valid=False
+        if state:
+            secret=mfa.decrypt_secret(state["secret"])
+            counter=mfa.verify_totp(secret,submitted,now=now,last_counter=state["last_counter"])
+            if counter is not None:
+                changed=c.execute("UPDATE mfa_state SET last_counter=? WHERE sub=? AND last_counter<?",(counter,row["sub"],counter)).rowcount
+                valid=changed==1
+            else:
+                hashes=[x["code_hash"] for x in c.execute("SELECT code_hash FROM mfa_recovery WHERE sub=? ORDER BY id",(row["sub"],)).fetchall()]
+                index=mfa.verify_recovery_code(submitted,hashes)
+                if index is not None:
+                    recovery=c.execute("SELECT id FROM mfa_recovery WHERE sub=? ORDER BY id LIMIT 1 OFFSET ?",(row["sub"],index)).fetchone()
+                    if recovery:
+                        valid=c.execute("DELETE FROM mfa_recovery WHERE id=? AND sub=?",(recovery["id"],row["sub"])).rowcount==1
+        if not valid:
+            c.execute("UPDATE mfa_pending SET attempts=attempts+1 WHERE id=?",(digest(pending),))
+            audit(row["sub"],"MFA_VERIFY","DENIED")
+            return HTMLResponse("<h1>Verification failed</h1><p>The code is invalid, expired, or already used.</p>",status_code=401)
+        ticket=c.execute("SELECT * FROM tickets WHERE ticket=? AND expires>=?",(row["ticket"],now)).fetchone()
+        user=c.execute("SELECT * FROM users WHERE sub=? AND active=1",(row["sub"],)).fetchone()
+        c.execute("DELETE FROM mfa_pending WHERE id=?",(digest(pending),))
+        if not ticket or not user: raise HTTPException(400,"Login request expired")
+        c.execute("DELETE FROM tickets WHERE ticket=?",(row["ticket"],))
+        code=random_token()
+        c.execute("INSERT INTO codes VALUES(?,?,?,?,?,?,?,?,0)",(digest(code),user["sub"],ticket["client"],ticket["redirect"],ticket["challenge"],ticket["nonce"],ticket["scope"],now+120))
+        audit(user["sub"],"LOGIN","SUCCESS_MFA")
     return RedirectResponse(ticket["redirect"]+"?"+urlencode({"code":code,"state":ticket["state"]}),status_code=303)
 
 @app.post("/token")
