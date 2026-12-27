@@ -67,10 +67,12 @@ def initialize():
         with connect() as c:
             for u in users:
                 if not all(isinstance(u.get(k),str) and u[k] for k in ("username","password","display_name")) or len(u["password"])<12: raise RuntimeError("Bootstrap passwords must be at least 12 characters")
+                roles=u.get("roles",[]); claims=u.get("claims",{})
+                if not isinstance(roles,list) or not roles or not all(isinstance(role,str) and role for role in roles): raise RuntimeError("Each bootstrap account needs one or more named roles")
                 reserved={"iss","sub","aud","exp","iat","nbf","jti","scope","roles"}
-                if not isinstance(u.get("claims",{}),dict) or reserved.intersection(u.get("claims",{})): raise RuntimeError("Bootstrap claims cannot override reserved token claims")
+                if not isinstance(claims,dict) or reserved.intersection(claims): raise RuntimeError("Bootstrap claims cannot override reserved token claims")
                 if not c.execute("SELECT 1 FROM users WHERE username=?",(u["username"],)).fetchone():
-                    c.execute("INSERT INTO users VALUES(?,?,?,?,?,?,1)",(str(uuid.uuid4()),u["username"],u["display_name"],hash_password(u["password"]),json.dumps(u.get("roles",[])),json.dumps(u.get("claims",{}))))
+                    c.execute("INSERT INTO users VALUES(?,?,?,?,?,?,1)",(str(uuid.uuid4()),u["username"],u["display_name"],hash_password(u["password"]),json.dumps(sorted(set(roles))),json.dumps(claims)))
 
 def sign(c): return jwt.encode(c,PRIVATE,algorithm="RS256",headers={"kid":KID})
 def audit(sub,action,outcome):
