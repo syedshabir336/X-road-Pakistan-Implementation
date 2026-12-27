@@ -284,7 +284,7 @@ def test_xroad_openapi_publishes_only_public_credential_verification(client):
  assert descriptor.status_code==200
  spec=descriptor.json()
  assert spec["openapi"]=="3.0.3"
- assert spec["servers"][0]["url"]=="http://pakgov-synthetic-education-registry:8000"
+ assert spec["servers"][0]["url"]=="https://education-xroad-ingress:8443"
  assert list(spec["paths"])==["/api/v1/education/credentials/{credential_id}/public-verification"]
  operation=spec["paths"]["/api/v1/education/credentials/{credential_id}/public-verification"]["get"]
  assert operation["operationId"]=="getPublicEducationCredentialVerification"
