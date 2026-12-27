@@ -5,6 +5,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from app import balochistan_civil_auth as auth
 
+real_oidc_session_is_active = auth.oidc_session_is_active
+
 class StubJwks:
     def __init__(self,key): self.key=key
     def get_signing_key_from_jwt(self,token): return SimpleNamespace(key=self.key)
@@ -38,6 +40,7 @@ def test_civil_registry_can_resolve_oidc_by_stable_subject(monkeypatch):
     monkeypatch.setattr(auth,"OIDC_ISSUER","https://identity.example.test")
     monkeypatch.setattr(auth,"OIDC_AUDIENCE","pakistan-xroad-apis")
     monkeypatch.setattr(auth,"OIDC_JWKS",StubJwks(private.public_key()))
+    monkeypatch.setattr(auth,"oidc_session_is_active",lambda raw:True)
     claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"oidc-subject","iat":int(time.time()),"exp":int(time.time())+300,"civil_subject":"civil-subject-9","roles":["REGISTRAR"]}
     result=auth.verify_access_token(jwt.encode(claims,private,algorithm="RS256"))
     assert result["user_id"] is None
@@ -64,4 +67,4 @@ def test_introspection_rejects_oversized_or_invalid_responses(monkeypatch,payloa
     monkeypatch.setattr(auth,"OIDC_INTROSPECTION_CLIENT_ID","client")
     monkeypatch.setattr(auth,"OIDC_INTROSPECTION_CLIENT_SECRET","secret")
     monkeypatch.setattr(auth.urllib.request,"urlopen",lambda request,timeout:Response())
-    assert auth.oidc_session_is_active("opaque-token") is expected
+    assert real_oidc_session_is_active("opaque-token") is expected
