@@ -24,14 +24,13 @@ Open http://localhost:8088. The fixed same-origin API paths `/identity` and `/ex
 
 The portal can also be served as a static file from any HTTPS web server. Do not expose the internal API services publicly just to make the browser work; use a same-origin authenticated reverse proxy.
 
-## Patient sign-in
+## OIDC sign-in
 
-The current backend exposes operator-provisioned demo bearer-token maps rather than OIDC. Obtain two patient tokens from the local operator:
+The portal uses the project-owned OIDC provider through the same-origin /oidc Nginx route. It starts Authorization Code + PKCE S256, stores state/nonce/verifier in sessionStorage for the redirect round-trip, validates the ID-token signature against the provider JWKS and checks issuer, audience, expiry and nonce. Access and rotating refresh tokens remain in JavaScript memory; no tokens are persisted to localStorage or cookies. The refresh token is revoked on sign-out when possible.
 
-- An NHI patient token mapping to the synthetic NPI for `GET /api/v1/me`.
-- An HIE patient token mapping to the same NPI (or its registered patient crosswalk).
+The same short-lived access token is sent to both /identity and /exchange. In the OIDC Compose overlay, both APIs independently validate the RS256 signature, issuer, audience and standard time claims, then enforce role and NPI/organization rules. The exchange still enforces patient ownership and active consent; OIDC login does not grant clinical-record access.
 
-Enter the token values without the `Bearer ` prefix. The browser adds the authorization header. Tokens are held in JavaScript memory only, not localStorage or cookies, and are cleared on sign-out, after 15 minutes of inactivity, or when the tab closes. Requests are same-origin only, omit browser cookies, disable caching, and reject redirects.
+Start the OIDC overlay and configure an administrator-provisioned synthetic account in your untracked .env. See apps/federal/oidc-provider/README.md and the root README for the exact local setup. The account needs PATIENT role and an NPI claim that has an approved exchange identity crosswalk.
 
 ## API contract used
 
