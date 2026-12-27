@@ -172,17 +172,6 @@ def add_provincial_registration(npi:str,p:ProvincialRegistrationIn,actor:str=Dep
         except sqlite3.IntegrityError: raise HTTPException(409,detail="A provincial registration for this province already exists.")
     audit(npi,actor,"PROVINCIAL_FOREIGNER_REGISTRATION_ADDED")
     return {"npi":npi,"province_code":p.province_code,"registration_status":registration_status,"verification_source":"INTERNAL_XROAD_SYNTHETIC_PROVINCIAL_REGISTRY","data_classification":"SYNTHETIC"}
-@app.post("/api/v1/identities/{npi}/provincial-registrations/{province_code}/verify")
-def verify_provincial_registration(npi:str,province_code:str,actor:str=Depends(registrar)):
-    with connect() as d:
-        row=d.execute("SELECT * FROM provincial_registrations WHERE npi=? AND province_code=?",(npi,province_code)).fetchone()
-        if not row: raise HTTPException(404,detail="Provincial registration not found.")
-        # The fixed fixture is a local test double, not a query to a provincial authority.
-        verified=row["reference_fingerprint"]==fingerprint(province_code+":DEMO-REGISTERED")
-        status="VERIFIED" if verified else "FAILED"
-        d.execute("UPDATE provincial_registrations SET registration_status=?,checked_at=? WHERE npi=? AND province_code=?",(status,iso(),npi,province_code))
-    audit(npi,actor,"PROVINCIAL_REGISTRATION_"+status)
-    return {"npi":npi,"province_code":province_code,"registration_status":status,"verification_source":"MOCK_PROVINCIAL_HOME_DEPARTMENT_POLICE_ADAPTER","adapter_mode":"MOCK_ONLY"}
 @app.get("/api/v1/me")
 def me(npi:str=Depends(patient)):
     with connect() as d:
