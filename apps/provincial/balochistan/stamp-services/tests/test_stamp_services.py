@@ -625,11 +625,11 @@ def test_officer_login_throttles_after_five_failed_attempts(client, monkeypatch)
         json={"username": "throttle-admin", "display_name": "Throttle Admin", "password": "throttle-admin-password-123"},
     )
     assert bootstrapped.status_code == 201
-    for attempt in range(4):
+    for attempt in range(5):
         response = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
             "username": "throttle-admin", "password": "incorrect-password",
         })
-        assert response.status_code == 401, attempt
+        assert response.status_code == (429 if attempt == 4 else 401), attempt
     locked = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
         "username": "throttle-admin", "password": "throttle-admin-password-123",
     })
