@@ -39,7 +39,9 @@ def test_oidc_applicant_identity_is_server_bound_and_records_are_owner_scoped(cl
             return {"sub":"applicant-001","roles":["CITIZEN"]}
         if authorization=="Bearer applicant-two":
             return {"sub":"applicant-002","roles":["CITIZEN"]}
-        return {"sub":"registrar-001","roles":["REGISTRAR"],"authority":"FEDERAL_SECP"}
+        if authorization=="Bearer registrar":
+            return {"sub":"registrar-001","roles":["REGISTRAR"],"authority":"FEDERAL_SECP"}
+        raise registry.HTTPException(status_code=401,detail="Invalid test token.")
     monkeypatch.setattr(registry,"verified_oidc",fake_verified_oidc)
     monkeypatch.setenv("BUSINESS_REGISTRY_ALLOW_UNAUTHENTICATED_DEMO","true")
     forged=payload()
@@ -437,7 +439,11 @@ def test_applicant_dashboard_exposes_own_filing_and_ownership_history_only(clien
     def fake_verified_oidc(authorization):
         if authorization=="Bearer applicant-one":
             return {"sub":"applicant-001","roles":["BUSINESS_APPLICANT"]}
-        return {"sub":"registrar-001","roles":["REGISTRAR"],"authority":"FEDERAL_SECP"}
+        if authorization=="Bearer applicant-two":
+            return {"sub":"applicant-002","roles":["CITIZEN"]}
+        if authorization=="Bearer registrar":
+            return {"sub":"registrar-001","roles":["REGISTRAR"],"authority":"FEDERAL_SECP"}
+        raise registry.HTTPException(status_code=401,detail="Invalid test token.")
     monkeypatch.setattr(registry,"verified_oidc",fake_verified_oidc)
     applicant={"Authorization":"Bearer applicant-one"}
     created=client.post("/api/v1/business-registry/businesses",headers=applicant,json=payload())
