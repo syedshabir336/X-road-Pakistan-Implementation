@@ -149,7 +149,8 @@ def test_fee_schedule_rejects_overlapping_active_periods(client, monkeypatch):
     from datetime import timedelta
     import app.main as service
     monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
-    start_date = service.pakistan_today()\n    start = start_date.isoformat()
+    start_date = service.pakistan_today()
+    start = start_date.isoformat()
     end = (start_date + timedelta(days=30)).isoformat()
     headers = {"X-Officer-Key": "test-officer-secret"}
     first = client.post(
@@ -165,7 +166,7 @@ def test_fee_schedule_rejects_overlapping_active_periods(client, monkeypatch):
 
 
 def test_future_fee_schedule_is_not_quoted_before_effective_date(client, monkeypatch):
-    from datetime import date, timedelta
+    from datetime import timedelta
     import app.main as service
     monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
     future = (service.pakistan_today() + timedelta(days=10)).isoformat()
