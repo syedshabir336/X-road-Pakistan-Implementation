@@ -49,6 +49,7 @@ def main():
                 c.execute("DELETE FROM refresh WHERE sub=?",(user["sub"],))
                 c.execute("DELETE FROM codes WHERE sub=?",(user["sub"],))
                 c.execute("DELETE FROM mfa_pending WHERE sub=?",(user["sub"],))
+                c.execute("UPDATE access_sessions SET revoked=1 WHERE sub=?",(user["sub"],))
         if not result.rowcount: parser.error("User not found.")
         oidc.audit(user["sub"],"USER_DISABLED","SUCCESS")
         print("User disabled.")
@@ -64,6 +65,7 @@ def main():
             c.execute("DELETE FROM refresh WHERE sub=?",(user["sub"],))
             c.execute("DELETE FROM codes WHERE sub=?",(user["sub"],))
             c.execute("DELETE FROM mfa_pending WHERE sub=?",(user["sub"],))
+            c.execute("UPDATE access_sessions SET revoked=1 WHERE sub=?",(user["sub"],))
         oidc.audit(user["sub"],"PASSWORD_RESET_BY_ADMIN","SUCCESS")
         print("Password reset. Existing refresh credentials, authorization codes, and pending MFA challenges were revoked.")
     elif args.command=="create-client":
@@ -81,6 +83,8 @@ def main():
     elif args.command=="disable-client":
         with oidc.connect() as c:
             result=c.execute("UPDATE oidc_clients SET active=0 WHERE client_id=?",(args.client_id,))
+            c.execute("UPDATE access_sessions SET revoked=1 WHERE client=?",(args.client_id,))
+            c.execute("UPDATE refresh SET used=1 WHERE client=?",(args.client_id,))
         if not result.rowcount: parser.error("Client not found.")
         oidc.audit("local-admin","CLIENT_DISABLED","SUCCESS")
         print("Client disabled.")
