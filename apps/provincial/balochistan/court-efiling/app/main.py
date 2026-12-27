@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 APP_DIR = Path(__file__).resolve().parent
 DB_PATH = os.getenv("DB_PATH", str(APP_DIR / "sandbox.sqlite3"))
 AGENCY_TOKEN = os.getenv("AGENCY_TOKEN", "")
-app = FastAPI(title=Balochistan Court E-Filing Sandbox, version="0.1.0", description="Court filing intake sandbox; filing is not legally lodged until the competent court registry accepts it.")
+app = FastAPI(title="Balochistan Court E-Filing Sandbox", version="0.1.0", description="Court filing intake sandbox; filing is not legally lodged until the competent court registry accepts it.")
 
 def now():
     return datetime.now(timezone.utc).isoformat()
