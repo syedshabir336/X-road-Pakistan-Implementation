@@ -56,6 +56,25 @@ def test_oidc_applicant_identity_is_server_bound_and_records_are_owner_scoped(cl
     submitted=client.post(f"/api/v1/business-registry/businesses/{business_id}/submit",headers={"Authorization":"Bearer applicant-one"})
     assert submitted.status_code==200
     assert submitted.json()["status"]=="SUBMITTED"
+    registrar_headers={"Authorization":"Bearer registrar"}
+    reviewed=client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=registrar_headers,json={"action":"UNDER_REVIEW"})
+    assert reviewed.status_code==200
+    active=client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=registrar_headers,json={"action":"ACTIVE"})
+    assert active.status_code==200
+
+    filing_payload={"filing_type":"ANNUAL_RETURN","reporting_period":"2026","details":{"synthetic":True},"submitted_by":"SPOOFED-SUBMITTER"}
+    own_filing=client.post(f"/api/v1/business-registry/businesses/{business_id}/filings",headers={"Authorization":"Bearer applicant-one"},json=filing_payload)
+    assert own_filing.status_code==201
+    assert own_filing.json()["submitted_by"]=="applicant-001"
+    other_filing=client.post(f"/api/v1/business-registry/businesses/{business_id}/filings",headers={"Authorization":"Bearer applicant-two"},json=filing_payload)
+    assert other_filing.status_code==404
+
+    change_payload={"owners":[{"full_name":"Demo Founder","identity_reference":"SYNTHETIC-ID-001","role":"DIRECTOR","ownership_percent":100,"is_beneficial_owner":True}],"reason":"Synthetic applicant ownership update","submitted_by":"SPOOFED-SUBMITTER"}
+    own_change=client.post(f"/api/v1/business-registry/businesses/{business_id}/ownership-changes",headers={"Authorization":"Bearer applicant-one"},json=change_payload)
+    assert own_change.status_code==201
+    assert own_change.json()["submitted_by"]=="applicant-001"
+    other_change=client.post(f"/api/v1/business-registry/businesses/{business_id}/ownership-changes",headers={"Authorization":"Bearer applicant-two"},json=change_payload)
+    assert other_change.status_code==404
 
 def test_oidc_business_applicant_role_is_required(client,monkeypatch):
     monkeypatch.setattr(registry,"OIDC_REQUIRED",True)
