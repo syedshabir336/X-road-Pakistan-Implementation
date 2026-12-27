@@ -181,7 +181,7 @@ async def login(request:Request):
             if c.execute("SELECT attempts FROM tickets WHERE ticket=?",(digest(t),)).fetchone()["attempts"]>=5: c.execute("DELETE FROM tickets WHERE ticket=?",(digest(t),))
             return HTMLResponse("<h1>Sign-in failed</h1><p>Username or password is incorrect.</p>",status_code=401)
         roles=json.loads(user["roles"])
-        required={x.strip().upper() for x in os.getenv("OIDC_MFA_REQUIRED_ROLES","ADMIN,SUPER_ADMIN,DEPARTMENT_ADMIN,NADRA_ADMIN,CENTRE_SUPERVISOR,REGISTRAR_ADMIN").split(",") if x.strip()}
+        required={x.strip().upper() for x in os.getenv("OIDC_MFA_REQUIRED_ROLES","ADMIN,SUPER_ADMIN,DEPARTMENT_ADMIN,NADRA_ADMIN,CENTRE_SUPERVISOR,REGISTRAR_ADMIN,REGISTRAR,SUPERVISOR,AUDITOR,SCHOOL_REGISTRAR,NATIONAL_ADMIN,IDENTITY_VERIFIER,CREDENTIAL_ADMIN").split(",") if x.strip()}
         state=c.execute("SELECT * FROM mfa_state WHERE sub=? AND enabled=1",(user["sub"],)).fetchone()
         if required.intersection({r.upper() for r in roles}) and not state:
             audit(user["sub"],"MFA_REQUIRED_NOT_ENROLLED","DENIED")
@@ -229,7 +229,7 @@ async def login_mfa(request:Request):
                         valid=c.execute("DELETE FROM mfa_recovery WHERE id=? AND sub=?",(recovery["id"],row["sub"])).rowcount==1
         if not valid:
             c.execute("UPDATE mfa_pending SET attempts=attempts+1 WHERE id=?",(digest(pending),))
-            audit(row["sub"],"MFA_VERIFY","DENIED")
+            c.execute("INSERT INTO audit VALUES(?,?,?,?,?)",(str(uuid.uuid4()),row["sub"],"MFA_VERIFY","DENIED",now))
             c.commit()
             return HTMLResponse("<h1>Verification failed</h1><p>The code is invalid, expired, or already used.</p>",status_code=401)
         ticket=c.execute("SELECT * FROM tickets WHERE ticket=? AND expires>=?",(row["ticket"],now)).fetchone()
@@ -239,7 +239,7 @@ async def login_mfa(request:Request):
         c.execute("DELETE FROM tickets WHERE ticket=?",(row["ticket"],))
         code=random_token()
         c.execute("INSERT INTO codes VALUES(?,?,?,?,?,?,?,?,0)",(digest(code),user["sub"],ticket["client"],ticket["redirect"],ticket["challenge"],ticket["nonce"],ticket["scope"],now+120))
-        audit(user["sub"],"LOGIN","SUCCESS_MFA")
+        c.execute("INSERT INTO audit VALUES(?,?,?,?,?)",(str(uuid.uuid4()),user["sub"],"LOGIN","SUCCESS_MFA",now))
         c.commit()
     return RedirectResponse(ticket["redirect"]+"?"+urlencode({"code":code,"state":ticket["state"]}),status_code=303)
 
