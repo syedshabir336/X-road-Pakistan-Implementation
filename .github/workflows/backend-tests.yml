@@ -13,6 +13,8 @@ on:
     paths:
       - "backend/**"
       - "apps/federal/synthetic-foreign-national-registry/**"
+      - "apps/federal/pmdc-registry/**"
+      - "apps/federal/pec-registry/**"
       - "compose.yaml"
       - "compose.dev.yaml"
       - ".env.example"
@@ -49,3 +51,14 @@ jobs:
         run: |
           docker compose --env-file .env.example -f compose.yaml -f compose.dev.yaml config --format json | python -c 'import json,sys; s=json.load(sys.stdin)["services"]["balochistan-civil-api"]; assert s["environment"]["BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT"] == "false"; assert any(p.get("published") == "8600" and p.get("host_ip") == "127.0.0.1" for p in s["ports"])'
 
+
+      - name: Test PM&DC national practitioner registry
+        working-directory: apps/federal/pmdc-registry
+        run: |
+          pip install -r requirements.txt pytest httpx
+          PYTHONPATH=. pytest -q
+      - name: Test PEC national engineer registry
+        working-directory: apps/federal/pec-registry
+        run: |
+          pip install -r requirements.txt pytest httpx
+          pytest -q
