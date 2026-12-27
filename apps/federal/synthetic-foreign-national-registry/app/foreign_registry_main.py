@@ -1,5 +1,5 @@
 """Independent synthetic foreign-national authority provider for X-Road PoC."""
-import base64,copy,hashlib,hmac,json,os,sqlite3,uuid,urllib.parse,urllib.request
+import base64,copy,hashlib,hmac,json,os,sqlite3,uuid,urllib.parse,urllib.request,re
 from contextlib import asynccontextmanager
 from datetime import date,datetime,timezone
 from secrets import compare_digest
@@ -8,6 +8,7 @@ from fastapi import FastAPI,Header,HTTPException,Depends
 from pydantic import BaseModel,Field
 import jwt
 DB=os.getenv("FOREIGN_REGISTRY_DATABASE","/data/foreign-registry.db")
+DATABASE_URL=os.getenv("FOREIGN_REGISTRY_DATABASE_URL","").strip()
 SECRET=os.getenv("FOREIGN_REGISTRY_FINGERPRINT_SECRET","local-demo-only-change-me")
 ALLOWED={"TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY"}
 OIDC_ISSUER=os.getenv("OIDC_ISSUER","http://localhost:8088/oidc")
@@ -19,8 +20,43 @@ OIDC_INTROSPECTION_URL=os.getenv("OIDC_INTROSPECTION_URL","http://oidc-provider:
 OIDC_INTROSPECTION_CLIENT_ID=os.getenv("OIDC_INTROSPECTION_CLIENT_ID","")
 OIDC_INTROSPECTION_CLIENT_SECRET=os.getenv("OIDC_INTROSPECTION_CLIENT_SECRET","")
 def fp(value): return hmac.new(SECRET.encode(),value.strip().upper().encode(),hashlib.sha256).hexdigest()
+class PostgresCompatConnection:
+ """Small DB-API compatibility layer for the provider's SQLite-style queries."""
+ def __init__(self,connection):
+  self.connection=connection
+ def __enter__(self):
+  return self
+ def __exit__(self,exc_type,exc_value,traceback):
+  try:
+   if exc_type is None: self.connection.commit()
+   else: self.connection.rollback()
+  finally:
+   self.connection.close()
+ def execute(self,sql,parameters=()):
+  statement=sql.replace("?","%s")
+  statement=re.sub(r"^\\s*INSERT\\s+OR\\s+IGNORE\\s+INTO","INSERT INTO",statement,flags=re.IGNORECASE)
+  if re.match(r"^\\s*INSERT\\s+INTO",statement,flags=re.IGNORECASE) and re.search(r"INSERT\\s+OR\\s+IGNORE",sql,flags=re.IGNORECASE):
+   statement=statement.rstrip().rstrip(";")+" ON CONFLICT DO NOTHING"
+  if statement.strip().upper()=="BEGIN IMMEDIATE":
+   statement="BEGIN"
+  return self.connection.execute(statement,parameters)
+ def executescript(self,script):
+  for statement in script.split(";"):
+   if statement.strip(): self.execute(statement)
+  return None
+
 def connect():
- Path(DB).parent.mkdir(parents=True,exist_ok=True); c=sqlite3.connect(DB,timeout=10); c.row_factory=sqlite3.Row; return c
+ if DATABASE_URL:
+  if not DATABASE_URL.startswith(("postgresql://","postgres://")):
+   raise RuntimeError("FOREIGN_REGISTRY_DATABASE_URL must use a PostgreSQL URL.")
+  import psycopg
+  from psycopg.rows import dict_row
+  connection=psycopg.connect(DATABASE_URL,row_factory=dict_row,connect_timeout=10)
+  return PostgresCompatConnection(connection)
+ Path(DB).parent.mkdir(parents=True,exist_ok=True)
+ c=sqlite3.connect(DB,timeout=10)
+ c.row_factory=sqlite3.Row
+ return c
 def init():
  with connect() as d:
   d.executescript("""
