@@ -7,3 +7,8 @@ Features: draft filing intake, submit, registry scrutiny placeholder, public ref
 Run: `pip install -r requirements.txt && uvicorn app.main:app --reload`. Set `DB_PATH` to an isolated database path and `AGENCY_TOKEN` to a strong secret before enabling registry actions. Without the token, staff actions fail closed (503).
 
 Before live use: obtain written judiciary authorisation; agree filing rules, court/jurisdiction taxonomy, e-signature, fee collection, document evidence, service of process, retention, accessibility, audit, CMS integration and disaster recovery. Never represent a sandbox receipt as proof of filing.
+
+
+## Citizen portal and proposed integration
+
+The responsive pilot portal is served at `/`; it supports synthetic filing intake and status lookup. A portal receipt is not a court filing. See [`integration-contract.yaml`](integration-contract.yaml) for a proposed judiciary interface only. No court case-management system is connected.
