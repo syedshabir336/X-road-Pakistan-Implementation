@@ -20,6 +20,8 @@ def test_machine_access_session_introspection_and_revocation(tmp_path, monkeypat
         assert token_response.status_code == 200
         access = token_response.json()["access_token"]
 
+        userinfo_before = client.get("/userinfo", headers={"Authorization":"Bearer "+access})
+        assert userinfo_before.status_code == 200
         active = client.post("/introspect", data={"token":access}, headers={"Authorization":auth})
         assert active.status_code == 200
         assert active.json()["active"] is True
@@ -31,6 +33,8 @@ def test_machine_access_session_introspection_and_revocation(tmp_path, monkeypat
         inactive = client.post("/introspect", data={"token":access}, headers={"Authorization":auth})
         assert inactive.status_code == 200
         assert inactive.json() == {"active":False}
+        userinfo_after = client.get("/userinfo", headers={"Authorization":"Bearer "+access})
+        assert userinfo_after.status_code == 401
 
 
 def test_introspection_requires_confidential_client_authentication(tmp_path, monkeypatch):
