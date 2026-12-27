@@ -6,7 +6,7 @@ setInterval(()=>{if(cfg.identityToken && Date.now()-lastActivity>SESSION_IDLE_MS
 const esc=s=>String(s??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const url=(base,path)=>base+path;
 const OIDC="/oidc", OIDC_CLIENT="sehat-portal", OIDC_REDIRECT=location.origin+"/callback";
-const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
 const decodePart=s=>JSON.parse(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((s.length+3)%4)));
 async function randomVerifier(){const b=crypto.getRandomValues(new Uint8Array(32));return b64u(b)}
 async function startLogin(){
