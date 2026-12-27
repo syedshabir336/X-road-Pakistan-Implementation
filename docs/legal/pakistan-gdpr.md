@@ -613,3 +613,219 @@ The following matters require policy decisions and formal legal drafting before 
 ---
 
 **X-Road Pakistan implementation note:** This proposed framework should be translated into service-specific legal authority, data-sharing agreements, privacy impact assessments, retention schedules, access-control policies, audit requirements and breach procedures. X-Road membership or technical connectivity alone does not create legal authority to access or disclose another institution's data.
+
+
+---
+
+# SUPPLEMENTARY STRENGTHENING PROVISIONS
+## Proposed amendments for stronger international compatibility and enforceability
+
+**Drafting instruction:** These provisions supplement sections 1–59 and prevail to the extent of any inconsistency. They are proposed model clauses, not current Pakistani law. Cross-references, constitutional competence and institutional arrangements require review by Pakistani legislative counsel.
+
+# CHAPTER XIV — ENHANCED ACCOUNTABILITY AND DATA-SUBJECT SAFEGUARDS
+
+## 60. Data protection officer
+
+1. A public body, and a controller or processor whose core activities involve large-scale regular and systematic monitoring or large-scale processing of sensitive personal data, shall designate a data protection officer (DPO).
+2. A DPO shall be appointed on professional merit and have expert knowledge, sufficient resources, access to processing operations and senior management, and direct access to the highest management level.
+3. A controller or processor shall not instruct, penalise or dismiss the DPO for performing statutory tasks. The DPO shall not hold duties that create a conflict of interest.
+4. The DPO shall advise on compliance, monitor this Act and internal policies, advise on impact assessments, cooperate with the Commission and act as a contact point for data subjects and the Commission.
+5. DPO contact details shall be published and communicated to the Commission.
+
+## 61. Personal data breach notification
+
+1. A controller shall notify the Commission without undue delay and, where feasible, not later than seventy-two hours after becoming aware of a personal data breach. A late notification shall explain the delay.
+2. The notification shall describe, to the extent known, the nature of the breach, categories and approximate number of affected persons and records, likely consequences, mitigation measures and a contact point.
+3. Information may be supplied in phases where it is not available at once. A processor shall notify the controller without undue delay and provide information needed for compliance.
+4. The controller shall document every breach, its effects, remedial action and reasons for any decision not to notify.
+5. Where a breach is likely to result in a high risk to rights and freedoms, the controller shall communicate it to affected persons without undue delay in clear language, including likely consequences and protective steps.
+6. Individual communication may be dispensed with only where effective safeguards rendered the data unintelligible; subsequent measures removed the high risk; or individual communication would involve disproportionate effort, in which case an equally effective public communication shall be made.
+7. The Commission may require communication to affected persons. This section does not displace stricter sectoral notification duties.
+
+## 62. Data protection impact assessment and prior consultation
+
+1. Before processing likely to result in high risk, the controller shall conduct and document a data protection impact assessment (DPIA).
+2. A DPIA is required at minimum for: systematic evaluation or profiling producing significant effects; large-scale sensitive-data processing; large-scale monitoring of public areas; linking datasets across public bodies; new biometric or facial-recognition systems; large-scale processing concerning children or vulnerable persons; and other operations designated by the Commission.
+3. The assessment shall address purposes, legal authority, necessity, proportionality, data flows, affected persons, risks, safeguards and residual risks.
+4. Where high residual risk remains, the controller shall consult the Commission before processing. The Commission may advise, require safeguards or prohibit processing to the extent authorised by this Act.
+5. The assessment shall be reviewed after material changes. A meaningful summary of a public-sector DPIA shall be published, excluding personal data and security-sensitive details.
+
+## 63. Privacy by design and by default
+
+1. Controllers shall implement technical and organisational measures, both when determining processing and during processing, to give effect to data-protection principles.
+2. Measures shall include, where appropriate, pseudonymisation, encryption, minimisation, separation of identifiers, privacy-preserving analytics, access controls and retention limits.
+3. By default, only data necessary for each specific purpose shall be processed, including as to quantity, extent, retention and accessibility.
+4. Public procurement and material system changes shall include privacy, security, auditability, interoperability and secure deletion requirements.
+
+## 64. Joint controllers, processors and sub-processors
+
+1. Joint controllers shall transparently allocate responsibilities, identify a contact point and make the essential substance of their arrangement available to data subjects.
+2. A processor shall act only on documented instructions, ensure confidentiality and security, assist with rights requests, breach response and DPIAs, permit proportionate audits, and delete or return data at the end of services unless law requires retention.
+3. A processor shall not appoint a sub-processor without prior written authorisation. Under general authorisation, the controller shall receive notice of changes and a reasonable opportunity to object.
+4. Equivalent obligations shall bind each sub-processor; the processor remains responsible to the controller for its sub-processor's performance.
+5. Contracts shall specify subject matter, duration, purposes, data types, data-subject categories, instructions, security, assistance, audits, deletion and transfer conditions.
+
+## 65. Restrictions on rights and safeguards for public-authority access
+
+1. A restriction on a right shall be imposed only by an accessible and sufficiently precise enactment, respect the essence of the right, and be necessary and proportionate to a specified legitimate objective.
+2. A restriction shall be limited as to scope, persons, data, duration and operations. It shall not be general, indiscriminate or indefinite.
+3. The authorising enactment shall specify, as applicable, purposes, data categories, competent authorities, conditions of access, retention, safeguards, independent oversight, review and remedies.
+4. Public-authority access shall rest on a specific legal power and recorded purpose. Prior authorisation by an independent court or tribunal shall be obtained where required by law and, for particularly intrusive access, shall be required by the applicable enabling law.
+5. Bulk access shall not be implied. Any exceptional bulk power must be expressly enacted, strictly necessary and proportionate, time-limited, subject to independent review, targeted selectors, minimisation, retention limits and effective remedies.
+6. Public bodies shall maintain tamper-evident access logs recording official or service identity, time, data accessed, legal authority and purpose. Logs shall be independently auditable.
+7. A data subject shall, subject to a narrow, reasoned and time-limited restriction, be able to obtain information about material access to that person's data and challenge unlawful access before an independent body or court.
+8. The Commission shall have effective access to information needed for supervision, subject only to safeguards for specific and demonstrable risks. Such safeguards shall not remove independent oversight.
+9. Every restriction shall be reviewed periodically and cease when its legal basis or necessity ends.
+
+## 66. Independence and governance of the Commission
+
+1. The Commission shall be independent in law, function and decision-making and shall neither seek nor take instructions from any person or authority in performing its statutory functions.
+2. The Chairperson and members shall be selected through an open, public, merit-based process by an independent selection committee constituted by law, with relevant judicial, parliamentary, professional and civil-society expertise and safeguards against capture.
+3. Published criteria shall include integrity, independence and demonstrated expertise. A shortlist and reasons for appointment shall be published subject to lawful restrictions.
+4. Members shall serve a fixed, preferably single non-renewable term. Removal shall be permitted only for incapacity or serious misconduct established through a fair process, with an opportunity to be heard and independent judicial review.
+5. Members shall disclose interests and shall not hold an office or financial interest likely to compromise impartiality. Cooling-off rules shall be prescribed.
+6. The Commission shall have a separate budget line, adequate and predictable funding, control of allocated resources and merit-based staff. Funding shall not be reduced in retaliation for enforcement decisions.
+7. The Commission shall publish annual audited accounts, reports, enforcement priorities, anonymised decisions and statistics. It is accountable to Parliament and courts for legality and expenditure, but not subject to direction in individual cases.
+8. The Commission shall be empowered to investigate public and private controllers, including federal and provincial public bodies, subject to constitutional competence and narrowly tailored protections for genuinely classified material.
+9. It shall cooperate with foreign supervisory authorities and participate in international regulatory cooperation, subject to confidentiality and due process.
+
+## 67. Complaints handling and effective judicial redress
+
+1. A data subject may complain to the Commission through accessible online and offline channels.
+2. The Commission shall acknowledge and assess complaints, keep complainants informed and investigate to the extent appropriate. Where a complaint remains undecided after six months, it shall give reasons and a timetable, without prejudice to judicial review for unreasonable delay.
+3. A data subject may authorise a non-profit organisation or representative body meeting prescribed independence criteria to lodge a complaint or seek remedies on that person's behalf.
+4. A data subject shall have access to an independent court or tribunal to challenge a binding Commission decision, failure to act, or unlawful processing by a controller or public authority.
+5. Remedies shall be practical and effective and may include injunctions, correction, erasure, restriction, cessation, access history, compensation and costs as permitted by law.
+6. No contract shall exclude or unreasonably restrict statutory rights or access to a competent court.
+
+## 68. Compensation and allocation of liability
+
+1. A person suffering material or non-material damage from an infringement may seek compensation from the responsible controller or processor.
+2. A controller involved in processing shall be liable unless it proves it was not in any way responsible for the event giving rise to the damage.
+3. A processor shall be liable where it breaches obligations specifically directed to processors or acts outside or contrary to lawful instructions.
+4. Where multiple controllers or processors are responsible for the same damage, each shall be liable to ensure effective compensation, with contribution between them according to responsibility.
+5. Compensation does not displace other administrative, constitutional, contractual or judicial remedies.
+
+# CHAPTER XV — INTERNATIONAL TRANSFERS AND REGULATORY COOPERATION
+
+## 69. Conditions for transfers outside Pakistan
+
+1. A controller or processor shall not transfer personal data outside Pakistan unless this section and sections 70–72 are satisfied.
+2. A transfer shall not undermine the protection guaranteed by this Act. The exporter shall assess destination laws and practices, including public-authority access, onward transfers and available remedies, and remains accountable for the transferred data.
+3. A transfer may take place on the basis of a Commission adequacy regulation; appropriate safeguards under section 70; or a specific, limited derogation under section 72.
+4. Applicable sectoral secrecy, cybersecurity, localisation, records-retention and regulator requirements continue to apply. This Act shall not silently displace them.
+5. The controller shall disclose the destination, purpose and safeguards in the privacy information supplied under section 13, subject to lawful restrictions.
+
+## 70. Appropriate safeguards and transfer impact assessment
+
+1. In the absence of an adequacy regulation, a transfer may occur only where appropriate safeguards provide enforceable rights and effective legal remedies.
+2. Safeguards may include Commission-approved standard contractual clauses, binding corporate rules, legally binding public-authority instruments, approved codes or certification with binding commitments, or another safeguard approved by the Commission.
+3. Before transfer, the exporter shall document a transfer impact assessment addressing destination law and practice, public-authority access, practical enforceability, onward transfers, remedies and supplementary technical, organisational or legal measures.
+4. Where safeguards cannot be complied with in practice, the transfer shall not begin or shall be suspended until effective supplementary measures are implemented.
+5. The exporter shall periodically review the assessment and suspend or terminate a transfer where protection is no longer ensured.
+6. The Commission may publish model clauses, assessment methodology and supplementary-measure guidance.
+
+## 71. Onward transfers and foreign government requests
+
+1. A recipient outside Pakistan shall not onward-transfer data unless the original safeguards continue to apply and the onward transfer is authorised and documented.
+2. To the extent legally permitted, a recipient shall notify the exporter of a legally binding foreign public-authority request for access.
+3. The recipient shall assess legality, challenge unlawful or disproportionate requests where reasonable grounds exist, disclose only the minimum legally required data and document its response.
+4. A foreign request shall not by itself create a lawful basis for a Pakistani controller to disclose data contrary to Pakistani law.
+5. The Commission may require suspension, remediation or termination where safeguards fail.
+
+## 72. Derogations for specific situations
+
+1. In the absence of adequacy or appropriate safeguards, a transfer may take place only where strictly necessary and on a limited basis: explicit informed consent after notice of particular risks; necessity for a contract with or in the interest of the data subject; an important public interest expressly recognised by enactment; legal claims; vital interests where the person cannot consent; or access to a legally established public register within statutory conditions.
+2. A derogation shall not be used for repetitive, structural or large-scale transfers where an adequacy regulation or appropriate safeguard is reasonably available.
+3. The controller shall document the exceptional circumstances, necessity, data, recipient and safeguards and provide the information required by the Commission.
+
+# CHAPTER XVI — ENFORCEMENT, PENALTIES AND IMPLEMENTATION
+
+## 73. Administrative penalty framework
+
+1. Penalties shall be effective, proportionate and dissuasive and imposed only after notice, disclosure of the substance of the case and a meaningful opportunity to respond.
+2. The Commission shall publish reasoned penalty-calculation guidance, including aggravating and mitigating factors, cooperation, settlement and treatment of repeat conduct.
+3. Subject to rupee ceilings enacted by Parliament and reviewed periodically:
+   a. infringements of basic principles, lawful grounds, data-subject rights, sensitive-data rules, international-transfer conditions or Commission orders may attract a maximum penalty of up to four per cent of the undertaking's total worldwide annual turnover for the preceding financial year, or the applicable statutory fixed maximum, whichever is higher;
+   b. infringements of controller or processor duties, security, breach notification, DPIA, DPO or record-keeping obligations may attract a maximum penalty of up to two per cent of such turnover, or the applicable statutory fixed maximum, whichever is higher; and
+   c. procedural non-compliance may attract a proportionate fixed penalty within ceilings enacted by Parliament.
+4. Turnover shall be calculated on a consolidated basis for an undertaking, with safeguards against double counting and in accordance with published rules.
+5. The Commission shall consider the size and capacity of micro, small and medium enterprises, without exempting them from core rights, security or accountability duties.
+6. No penalty shall be imposed twice for the same conduct where prohibited by applicable law.
+7. Essential penalty ceilings shall be enacted in primary legislation; delegated rules may clarify calculation but shall not create or enlarge a penalty.
+
+## 74. Public-sector accountability
+
+1. Public bodies are subject to investigation, corrective orders, compliance deadlines, audit, public reporting and judicial review.
+2. Where a monetary penalty against a public body would merely transfer public funds within government, the Commission may instead require a funded remediation plan, independent audit, public finding, disciplinary referral or appropriate judicial remedy.
+3. An officer shall not incur personal liability merely for acting for a public body; personal liability requires the elements of the applicable law, including where relevant knowing, reckless or wilful misconduct.
+4. No public body or official has a general immunity from this Act solely because processing is performed for a public function.
+
+## 75. Limitation periods, records and publication
+
+1. The Commission shall commence investigations within a reasonable period, subject to a limitation period enacted by Parliament that accounts for concealed and continuing infringements.
+2. Compliance records shall be retained only for a proportionate period and shall be distinguished from the retention period for underlying personal data.
+3. Final enforcement decisions shall be published in anonymised or redacted form, subject to fair-trial rights and lawful confidentiality.
+4. The Commission shall maintain a searchable register of approved transfer mechanisms, codes, certifications, guidance and final decisions.
+
+## 76. Regulatory cooperation and consistency
+
+1. The Commission shall establish written cooperation protocols with sectoral regulators and Provincial authorities, identifying lead authority, referrals, information sharing, joint investigations, confidentiality and resolution of overlap.
+2. A referral shall not extinguish the Commission's responsibility to protect rights under this Act.
+3. The Commission shall publish reasoned guidance on overlapping jurisdiction and seek consistent outcomes.
+4. Shared information shall be limited to what is necessary, protected against unauthorised disclosure and used only for the lawful purpose.
+
+## 77. Phased commencement and high-risk systems
+
+1. Within twelve months after commencement, the Commission shall publish standard forms and guidance for breach reports, DPIAs, transfer assessments, processor contracts, rights requests and complaints.
+2. Public bodies and high-risk controllers shall inventory processing and identify legal authority, purposes, recipients, retention, access privileges and data flows within the prescribed period.
+3. Existing biometric identification, large-scale profiling and inter-agency exchange systems shall undergo DPIA and legal-authority review before the end of the transition period.
+4. A transition period shall not authorise manifestly unlawful processing, imminent serious harm or conduct prohibited by a court or regulator.
+
+# SCHEDULE IV — GDPR COMPATIBILITY AND IMPLEMENTATION CROSSWALK
+
+**This schedule is an audit aid, not an EU adequacy decision, legal certification or finding of equivalence.** The Commission should maintain a detailed article-by-article concordance as the Bill and subordinate instruments are settled.
+
+| EU GDPR reference | Subject | Pakistan Bill provisions | Compatibility objective and implementation test |
+|---|---|---|---|
+| Articles 5–6 | Principles and lawful bases | Sections 6–10 | Comparable principles and enumerated lawful grounds; test legal certainty and consistent application. |
+| Article 7 | Consent | Section 9 | Demonstrable, specific, freely given consent and withdrawal. |
+| Articles 9–10 | Special-category and criminal-offence data | Sections 5, 11, 65 | Conditions and safeguards; specify criminal-offence data rules in primary law. |
+| Articles 12–14 | Transparency | Sections 13, 65 | Accessible notices, purposes, rights, sources and transfers. |
+| Articles 15–22 | Individual rights | Sections 14–20, 67–68 | Access, correction, erasure, restriction, portability, objection and automated decisions. |
+| Articles 24–30 | Accountability and processors | Sections 7, 21–26, 64 | Records, contracts, sub-processors and joint-controller arrangements. |
+| Articles 25, 32 | Privacy by design and security | Sections 22–24, 63, Schedule III | Risk-based technical and organisational safeguards. |
+| Articles 33–34 | Breach notification | Section 61 | 72-hour supervisory notice and high-risk individual notice. |
+| Articles 35–36 | DPIA and prior consultation | Sections 25, 62, Schedule II | High-risk assessment and consultation where residual risk remains high. |
+| Articles 37–39 | DPO | Sections 26, 60 | DPO for public bodies and specified high-risk processing, protected independence. |
+| Articles 44–49 | International transfers | Sections 34–35, 69–72 | Adequacy, safeguards, transfer impact assessments and narrow derogations. |
+| Articles 51–59 | Supervisory authority | Sections 36–40, 66, 76 | Independence, resources, powers and cooperation. |
+| Articles 57–58 | Supervisory powers | Sections 38–39, 42, 76 | Investigation, audit and corrective powers with due process. |
+| Articles 77–80 | Complaints and judicial remedy | Sections 41, 45, 67 | Accessible complaints, review of inaction, court access and representation. |
+| Article 82 | Compensation | Sections 44, 68 | Compensation for material and non-material damage. |
+| Articles 83–84 | Fines and penalties | Sections 43, 51–53, 73–75 | Effective, proportionate and dissuasive penalties with clear ceilings. |
+| Article 85 | Expression | Section 46 | Necessary and proportionate reconciliation of privacy and expression. |
+| Article 89 | Research and archiving | Section 47 | Minimisation, pseudonymisation and safeguards. |
+
+## Implementation tests before introduction or commencement
+
+1. Obtain a formal constitutional opinion on legislative competence, provincial application, public bodies and the legal basis for a national supervisory authority.
+2. Enact Commission appointment, tenure, removal, funding, staffing and conflict-of-interest safeguards in primary legislation.
+3. Map statutory powers for intelligence, national security, law enforcement, taxation, immigration and public administration; identify gaps in necessity, proportionality, authorisation, retention, oversight and remedies.
+4. Prepare Commission-approved standard contractual clauses, binding corporate rules, transfer-impact methodology and model public-authority arrangements.
+5. Conduct a penalty impact assessment and enact rupee ceilings, turnover methodology, public-body treatment, limitation periods and appeals in primary legislation.
+6. Publish operational procedures for rights requests, breach reporting, accessible complaints, identity verification and response deadlines.
+7. Establish coordination protocols with SBP, PTA, SECP, NADRA and relevant provincial and sectoral authorities without silently overriding their enabling statutes.
+8. Before commencement, publish an independent readiness assessment of the Commission's staffing, budget, case-management, security and capacity to investigate public authorities.
+9. Seek independent international peer review. Do not describe engagement as an EU adequacy application or approval unless formally initiated.
+10. Update this concordance whenever the Bill, rules or relevant Pakistani or EU law changes.
+
+## X-Road and federated data exchange — mandatory controls
+
+For every X-Road service disclosing or querying personal data, participating institutions shall maintain: (a) documented statutory authority and purpose; (b) a data-sharing agreement meeting Schedule I; (c) a DPIA where required; (d) field-level minimisation and selective disclosure where practicable; (e) mutual authentication, least-privilege access and controlled certificate/key lifecycles; (f) tamper-evident logs recording institution, human or service identity, time, fields, purpose, authority and outcome; (g) retention limits for source data and exchange metadata; (h) rights, access-transparency and complaint procedures; (i) incident escalation without shifting controller responsibility to the transport layer; and (j) periodic access recertification, independent security testing and credential suspension when authority expires or misuse is suspected.
+
+X-Road membership or technical connectivity does not establish a lawful purpose or authority. Each participating controller remains responsible for necessity, proportionality, legal basis and accountability for its processing.
+
+---
+
+**Legal-status reminder:** These clauses are model amendments only and do not amend Pakistani law unless enacted through the constitutionally required process. The Ministry of IT and Telecommunication Year Book 2024–25 records that a Personal Data Protection Bill 2026 had been drafted, initially consulted upon and vetted by the Law and Justice Division, with further stakeholder consultation recorded. The latest official Bill, Gazette and parliamentary record must be checked before this project draft is described as aligned with or commenting on the Government's current proposal.
