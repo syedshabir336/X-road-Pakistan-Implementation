@@ -2,6 +2,7 @@
 import hashlib,hmac,json,os,sqlite3,uuid
 from contextlib import asynccontextmanager
 from datetime import date,datetime,timezone
+from secrets import compare_digest
 from pathlib import Path
 from fastapi import FastAPI,Header,HTTPException,Depends
 from pydantic import BaseModel,Field
@@ -26,7 +27,10 @@ def init():
   d.execute("INSERT OR IGNORE INTO visa_assertions VALUES(?,?,?,?,?,?)",(fp("VISA:DEMO-VISA-001"),p,"BUSINESS","2035-12-31","VALID","VISA-DEMO-0001"))
   d.execute("INSERT OR IGNORE INTO border_movements VALUES(?,?,?,?,?)",("MOVE-DEMO-001",p,"ENTRY","2026-01-10","KHI"))
   d.execute("INSERT OR IGNORE INTO provincial_assertions VALUES(?,?,?,?,?)",(fp("PROV:SD:DEMO-REGISTERED"),p,"SD","ACTIVE","REG-DEMO-SD-001"))
-def caller_context(xroad_client:str|None=Header(default=None,alias="X-Road-Client"),request_id:str|None=Header(default=None,alias="X-Request-ID")):
+def caller_context(xroad_client:str|None=Header(default=None,alias="X-Road-Client"),request_id:str|None=Header(default=None,alias="X-Request-ID"),ingress_token:str|None=Header(default=None,alias="X-Trusted-Ingress-Token")):
+ expected=os.getenv("FOREIGN_REGISTRY_INGRESS_TOKEN","")
+ if not expected or not ingress_token or not compare_digest(expected,ingress_token):
+  raise HTTPException(403,detail="Request did not pass the authenticated X-Road ingress.")
  if not xroad_client or xroad_client not in ALLOWED: raise HTTPException(403,detail="Caller is not on the foreign-national registry X-Road allow-list.")
  return {"caller":xroad_client,"request_id":request_id or str(uuid.uuid4())}
 def audit(ctx,service,decision):
@@ -43,8 +47,6 @@ class VisaQuery(BaseModel):
  issuing_country:str=Field(min_length=2,max_length=3)
 class ProvinceQuery(BaseModel):
  registration_reference:str=Field(min_length=5,max_length=80)
- passport_number:str=Field(min_length=6,max_length=40)
- issuing_country:str=Field(min_length=2,max_length=3)
  province_code:str=Field(pattern=r"^[A-Z]{2,3}$")
 @app.get("/health/ready")
 def ready():
@@ -70,8 +72,7 @@ def verify_visa(p:VisaQuery,ctx=Depends(caller_context)):
  return result
 @app.post("/api/v1/provincial-registrations/verify")
 def verify_province(p:ProvinceQuery,ctx=Depends(caller_context)):
- passport_fp=fp("PASSPORT:"+p.issuing_country+":"+p.passport_number)
- with connect() as d: row=d.execute("SELECT status FROM provincial_assertions WHERE reference_fp=? AND passport_fp=? AND province_code=?",(fp("PROV:"+p.province_code+":"+p.registration_reference),passport_fp,p.province_code)).fetchone()
+ with connect() as d: row=d.execute("SELECT status FROM provincial_assertions WHERE reference_fp=? AND province_code=?",(fp("PROV:"+p.province_code+":"+p.registration_reference),p.province_code)).fetchone()
  status=row["status"] if row else "NOT_FOUND"
  audit(ctx,"ProvincialForeignerRegistration",status)
  return {"province_code":p.province_code,"registration_status":status,"assertion_source":"SYNTHETIC_PROVINCIAL_REGISTRATION_REGISTRY","data_classification":"SYNTHETIC"}
