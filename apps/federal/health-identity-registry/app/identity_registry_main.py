@@ -61,14 +61,14 @@ async def lifespan(_): init(); yield
 app=FastAPI(title="Pakistan National Health Identity Registry (Synthetic)",version="0.1.0",description="Synthetic NPI registry with mock NADRA, FIA IBMS and provincial foreigner-registration adapters. No live government integration.",lifespan=lifespan)
 class CitizenIn(BaseModel):
     full_name:str=Field(min_length=2,max_length=160)
-    date_of_birth:str=Field(pattern=r"^\\d{4}-\\d{2}-\\d{2}$")
+    date_of_birth:str=Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     document_type:str
     document_number:str=Field(min_length=8,max_length=40)
     issuing_country:str="PK"
     document_expiry:str|None=None
 class ForeignerIn(BaseModel):
     full_name:str=Field(min_length=2,max_length=160)
-    date_of_birth:str|None=Field(default=None,pattern=r"^\\d{4}-\\d{2}-\\d{2}$")
+    date_of_birth:str|None=Field(default=None,pattern=r"^\d{4}-\d{2}-\d{2}$")
     passport_number:str=Field(min_length=6,max_length=40)
     passport_country:str=Field(min_length=2,max_length=3)
     passport_expiry:str
@@ -118,7 +118,7 @@ def verify(npi:str,actor:str=Depends(registrar)):
         if not doc: raise HTTPException(409,detail="Temporary identity has no document to verify.")
         # Deterministic mock only. It never calls NADRA, FIA, DGIP or a provincial police database.
         # DEMO-VERIFIED prefix is a test fixture, not evidence of a real identity.
-        verified=doc["last_four"].upper()=="FIED" or doc["fingerprint"]==fingerprint(doc["document_type"]+":"+doc["issuing_country"]+":DEMO-VERIFIED")
+        verified=doc["fingerprint"]==fingerprint(doc["document_type"]+":"+doc["issuing_country"]+":DEMO-VERIFIED")
         status="VERIFIED" if verified else "FAILED"
         d.execute("UPDATE documents SET verification_status=?,verified_at=? WHERE document_id=?",(status,iso(),doc["document_id"]))
         d.execute("UPDATE identities SET identity_status=? WHERE npi=?",(status,npi))
