@@ -139,7 +139,7 @@ async def token(request:Request):
             scope=old["scope"]; nonce=None
         else: raise HTTPException(400,"unsupported_grant_type")
         claims=json.loads(user["claims"]); roles=json.loads(user["roles"])
-        access=sign({"iss":ISSUER,"sub":user["sub"],"iat":now,"nbf":now-2,"exp":now+TTL,"jti":str(uuid.uuid4()),"aud":AUDIENCE,"scope":scope,"roles":roles,**claims})
+        access=sign({**claims,"iss":ISSUER,"sub":user["sub"],"iat":now,"nbf":now-2,"exp":now+TTL,"jti":str(uuid.uuid4()),"aud":AUDIENCE,"scope":scope,"roles":roles})
         idc={"iss":ISSUER,"sub":user["sub"],"aud":CLIENT_ID,"iat":now,"exp":now+TTL,"name":user["name"],"preferred_username":user["username"]}
         if nonce: idc["nonce"]=nonce
         ident=sign(idc); refresh=random_token()
