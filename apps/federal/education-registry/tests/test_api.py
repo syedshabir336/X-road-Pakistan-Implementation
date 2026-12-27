@@ -5,6 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from app.main import Base, app, db_session
+from app.xroad_access import SERVICE_ID, XRoadCallerContext, trusted_xroad_context
 
 TOKENS = {
  "admin":{"actor_id":"admin-1","role":"NATIONAL_ADMIN"},
@@ -38,6 +39,9 @@ def client(monkeypatch):
   try: yield db
   finally: db.close()
  app.dependency_overrides[db_session]=override_db
+ app.dependency_overrides[trusted_xroad_context]=lambda: XRoadCallerContext(
+  "PAKISTAN-FUTURE/PROV/EDUCATION-SINDH/EDUCATION", SERVICE_ID, True, "test-correlation"
+ )
  with TestClient(app) as c: yield c
  app.dependency_overrides.clear()
  Base.metadata.drop_all(engine)
@@ -98,7 +102,7 @@ def test_full_school_bise_ibcc_university_hec_flow(client):
   assert history.json()["history"][0]["institution_id"]==expected
  all_history=client.get(f"/api/v1/education/students/{student['student_ref']}/history",headers=h("admin"))
  assert len(all_history.json()["history"])==3
- public=client.get(f"/api/v1/education/credentials/{degree.json()['credential_id']}/public-verification")
+ public=client.get(f"/api/v1/education/credentials/{degree.json()['credential_id']}/public-verification,headers={"X-Road-Purpose":"Synthetic credential status check for a user-requested education workflow."})
  assert public.status_code==200 and "student_ref" not in public.json()
 
 def test_university_enrollment_requires_hec_program_approval(client):
@@ -265,7 +269,7 @@ def test_issuing_board_can_revoke_credential_and_public_status_updates(client):
  assert client.post(f"/api/v1/education/credentials/{cid}/revoke",headers=h("uni"),json={"reason":"Not issuer"}).status_code==403
  revoked=client.post(f"/api/v1/education/credentials/{cid}/revoke",headers=h("board"),json={"reason":"Synthetic source record correction required"})
  assert revoked.status_code==200 and revoked.json()["verification_status"]=="REVOKED"
- assert client.get(f"/api/v1/education/credentials/{cid}/public-verification").json()["verification_status"]=="REVOKED"
+ assert client.get(f"/api/v1/education/credentials/{cid}/public-verification,headers={"X-Road-Purpose":"Synthetic credential status check for a user-requested education workflow."}).json()["verification_status"]=="REVOKED"
  applications=client.get("/api/v1/education/ibcc/applications",headers=h("student")).json()
  assert next(item for item in applications if item["application_id"]==aid)["status"]=="CREDENTIAL_REVOKED"
  assert client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("board"),json={"decision":"VERIFIED","reason":"Attempt to restore revoked credential"}).status_code==409
