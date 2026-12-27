@@ -298,3 +298,115 @@ def scholarship_audit(actor: Actor = Depends(require("HEC_OFFICER")), db: Sessio
         "resource_type": row.resource_type, "resource_id": row.resource_id,
         "details": json.loads(row.details), "occurred_at": row.occurred_at,
     } for row in rows]
+
+
+# Shared discovery layer. Authorities publish announcements with their own role-bound
+# credentials; this feed never accepts or processes applications on their behalf.
+from datetime import datetime as _datetime
+from pydantic import field_validator
+
+
+class AdmissionsAnnouncement(Base):
+    __tablename__ = "education_admissions_announcements"
+    announcement_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    category: Mapped[str] = mapped_column(String(32), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    summary: Mapped[str] = mapped_column(Text)
+    details: Mapped[str] = mapped_column(Text, default="")
+    opens_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    closes_at: Mapped[datetime | None] = mapped_column(nullable=True, index=True)
+    application_url: Mapped[str] = mapped_column(String(500), default="")
+    source_url: Mapped[str] = mapped_column(String(500), default="")
+    owner_role: Mapped[str] = mapped_column(String(48), index=True)
+    owner_ref: Mapped[str] = mapped_column(String(100), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="PUBLISHED", index=True)
+    created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc))
+
+
+class AdmissionsAnnouncementCreate(BaseModel):
+    category: str = Field(pattern="^(HEC_SCHOLARSHIP|UNIVERSITY_ADMISSION|DIRECTORATE_ADMISSION|BISE_REGISTRATION|MDCAT|HEC_TEST)$")
+    title: str = Field(min_length=4, max_length=200)
+    summary: str = Field(min_length=10, max_length=2000)
+    details: str = Field(default="", max_length=8000)
+    opens_at: datetime | None = None
+    closes_at: datetime | None = None
+    application_url: str = Field(default="", max_length=500)
+    source_url: str = Field(default="", max_length=500)
+
+    @field_validator("application_url", "source_url")
+    @classmethod
+    def safe_portal_url(cls, value: str) -> str:
+        if value and not (value.startswith("/") or value.startswith("https://")):
+            raise ValueError("Links must be HTTPS URLs or local absolute paths.")
+        return value
+
+
+ANNOUNCEMENT_OWNERS = {
+    "HEC_OFFICER": {"HEC_SCHOLARSHIP", "HEC_TEST"},
+    "UNIVERSITY_REGISTRAR": {"UNIVERSITY_ADMISSION"},
+    "BALOCHISTAN_DIRECTORATE": {"DIRECTORATE_ADMISSION"},
+    "DIRECTORATE_OFFICER": {"DIRECTORATE_ADMISSION"},
+    "BOARD_OFFICER": {"BISE_REGISTRATION"},
+    "MDCAT_AUTHORITY": {"MDCAT"},
+    "HEC_TEST_OFFICER": {"HEC_TEST"},
+}
+
+
+@router.get("/public-feed")
+def public_admissions_feed(db: Session = Depends(db_session)):
+    """Public, announcement-only feed; excludes drafts, applications and student records."""
+    now = datetime.now(timezone.utc)
+    items = []
+    rows = db.scalars(select(AdmissionsAnnouncement).where(
+        AdmissionsAnnouncement.status == "PUBLISHED"
+    ).order_by(AdmissionsAnnouncement.created_at.desc()).limit(500)).all()
+    for row in rows:
+        closes = _utc(row.closes_at) if row.closes_at else None
+        if closes and closes < now:
+            continue
+        items.append({
+            "id": row.announcement_id, "category": row.category, "title": row.title,
+            "summary": row.summary, "details": row.details, "opens_at": row.opens_at,
+            "closes_at": row.closes_at, "application_url": row.application_url,
+            "source_url": row.source_url, "owner": row.owner_ref,
+            "published_at": row.created_at,
+        })
+    scholarships = db.scalars(select(ScholarshipAnnouncement).where(
+        ScholarshipAnnouncement.status == "PUBLISHED",
+        ScholarshipAnnouncement.closes_at > now
+    ).order_by(ScholarshipAnnouncement.published_at.desc()).limit(250)).all()
+    for row in scholarships:
+        items.append({
+            "id": row.scholarship_id, "category": "HEC_SCHOLARSHIP",
+            "title": row.title, "summary": row.eligibility_summary or row.description,
+            "details": row.description, "opens_at": row.published_at,
+            "closes_at": row.closes_at, "application_url": "/scholarships/",
+            "source_url": "https://www.hec.gov.pk/", "owner": "Higher Education Commission",
+            "published_at": row.published_at or row.created_at,
+        })
+    items.sort(key=lambda item: str(item.get("published_at") or ""), reverse=True)
+    return {"announcements": items, "count": len(items), "data_classification": "PUBLIC_ANNOUNCEMENTS_ONLY"}
+
+
+@router.post("/announcements", status_code=201)
+def publish_admissions_announcement(payload: AdmissionsAnnouncementCreate,
+        actor: Actor = Depends(require(*ANNOUNCEMENT_OWNERS.keys())),
+        db: Session = Depends(db_session)):
+    allowed = ANNOUNCEMENT_OWNERS.get(actor.role, set())
+    if payload.category not in allowed:
+        raise HTTPException(status_code=403, detail="This authority account cannot publish this announcement category.")
+    if payload.opens_at and payload.closes_at and _utc(payload.closes_at) <= _utc(payload.opens_at):
+        raise HTTPException(status_code=422, detail="Closing time must be later than opening time.")
+    row = AdmissionsAnnouncement(
+        announcement_id=str(uuid.uuid4()), category=payload.category,
+        title=payload.title, summary=payload.summary, details=payload.details,
+        opens_at=payload.opens_at, closes_at=payload.closes_at,
+        application_url=payload.application_url, source_url=payload.source_url,
+        owner_role=actor.role, owner_ref=actor.actor_id, status="PUBLISHED",
+    )
+    db.add(row)
+    audit(db, actor, "ADMISSIONS_ANNOUNCEMENT_PUBLISHED", "ADMISSIONS_ANNOUNCEMENT",
+          row.announcement_id, {"category": row.category, "title": row.title})
+    db.commit()
+    return {"announcement_id": row.announcement_id, "status": row.status,
+            "category": row.category, "owner_role": row.owner_role}
