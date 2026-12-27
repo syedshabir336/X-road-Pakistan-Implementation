@@ -264,7 +264,7 @@ def accept_biometric_event(ref: str, body: BiometricAssertion, x_biometric_provi
         except sqlite3.IntegrityError:
             raise HTTPException(409, "Biometric event has already been recorded")
         record_event(con, ref, "biometric_provider", "BIOMETRIC_" + body.outcome, {"party_reference": body.party_reference, "provider_reference": body.provider_reference, "event_id": body.event_id})
-        events = con.execute("SELECT party_reference,outcome FROM biometric_events WHERE application_id=? ORDER BY received_at,id", (ref,)).fetchall()
+        events = con.execute("SELECT party_reference,outcome FROM biometric_events WHERE application_id=? ORDER BY received_at,event_id", (ref,)).fetchall()
         latest = {}
         for event in events:
             latest[event["party_reference"]] = event["outcome"]
