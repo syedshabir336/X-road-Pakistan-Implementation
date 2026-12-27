@@ -71,7 +71,7 @@ The legacy backend's remaining contents, migration ownership, and deletion gates
 
 - Docker Engine and Docker Compose plugin
 - 4+ vCPU, 16 GB RAM recommended for the complete X-Road test topology
-- Ports available: 4000, 1000, 2000, 3000, 8888, 8000, 8100, 8200, 8300, 8400, 8500, 5432 (civil API port 8600 only with developer override)
+- Ports available: 4000, 1000, 2000, 3000, 8888, 8000, 8100, 8200, 8300, 8400, 8500, 5432, 8800 (civil API port 8600 only with developer override)
 
 ## Start
 
@@ -173,7 +173,7 @@ The UK GDPR is included as a comparative reference; its applicability to this Pa
 
 ### National health information exchange
 
-The proposed national health-record and e-prescription domain is specified in [the Pakistan National Health Information Exchange architecture](docs/national-health-information-exchange.md). It uses federated provider-held records, a minimal patient-linking index, FHIR R4 exchange contracts, explicit consent and purpose-based authorization, and an auditable e-prescription lifecycle. This is a design milestone only; no real patient data, national identity integration, participating hospitals, or production clinical services are connected.
+The proposed national health-record and e-prescription domain is specified in [the Pakistan National Health Information Exchange architecture](docs/national-health-information-exchange.md). A first synthetic sandbox API now demonstrates provider record submission, citizen record retrieval, consent grants/revocation, clinician access checks, audit history, and an unsigned e-prescription/pharmacy workflow. Start it with `docker compose up --build -d health-exchange-api` and open `http://localhost:8800/docs`. This remains a local demonstrator: no real patient data, national identity integration, participating hospitals, or production clinical services are connected. See [the health-exchange app guide](apps/federal/health-information-exchange/README.md).
 
 ### Education domain demonstrator
 
