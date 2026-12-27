@@ -34,3 +34,9 @@ def test_education_actor_rejects_role_not_present_in_signed_roles(oidc):
         api.actor_from_header(authorization="Bearer "+oidc(education_role="HEC_OFFICER"))
     with pytest.raises(HTTPException):
         api.actor_from_header(authorization="Bearer "+oidc(aud="wrong-api"))
+
+
+def test_education_registry_rejects_revoked_oidc_session(oidc, monkeypatch):
+    monkeypatch.setattr(api, "oidc_session_is_active", lambda raw: False)
+    with pytest.raises(HTTPException):
+        api.actor_from_header(authorization="Bearer " + oidc())
