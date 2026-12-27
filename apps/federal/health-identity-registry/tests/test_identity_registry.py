@@ -63,10 +63,21 @@ def test_non_synthetic_documents_and_unauthorized_registration_rejected(client):
     assert client.post("/api/v1/identities/citizens",headers=H,json=payload).status_code==422
     assert client.post("/api/v1/identities/citizens",json=payload).status_code==401
 
-def test_crosswalk_is_unique_and_audited(client):
+def test_crosswalk_is_unique_and_audited(client,monkeypatch):
+    monkeypatch.setenv("NHI_HEALTH_EXCHANGE_LINK_URL","http://health-exchange-api:8000/api/v1/identity-links")
+    monkeypatch.setenv("NHI_HEALTH_EXCHANGE_LINK_TOKEN","link-secret")
+    class Response:
+        def raise_for_status(self): pass
+        def json(self): return {"status":"LINKED"}
+    calls=[]
+    def fake_post(url,**kwargs):
+        calls.append((url,kwargs))
+        return Response()
+    monkeypatch.setattr(api.httpx,"post",fake_post)
     npi=client.post("/api/v1/identities/temporary",headers=H,json={"full_name":"Demo","reason":"Emergency registration"}).json()["npi"]
     payload={"system":"HEALTH_EXCHANGE","external_subject":"demo-patient-1234"}
     assert client.post(f"/api/v1/identities/{npi}/crosswalks",headers=H,json=payload).status_code==201
+    assert calls and calls[0][1]["json"]=={"npi":npi,"patient_key":"demo-patient-1234"}
     assert client.post(f"/api/v1/identities/{npi}/crosswalks",headers=H,json=payload).status_code==409
     assert client.get(f"/api/v1/identities/{npi}/audit",headers=H).json()["events"]
 
