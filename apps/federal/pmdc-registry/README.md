@@ -21,6 +21,9 @@ Open `/`; API docs at `/docs`; health at `/health`.
 - `POST /api/v1/staff/applications/{application_id}/decision` — council decision; `X-Council-Token` required.
 - `GET /api/v1/register?q=...` — public, minimal active register search.
 - `GET /api/v1/register/verify/{registration_no}` — public number verification.
+- `POST /api/v1/staff/register/{registration_no}/status?status=SUSPENDED|ACTIVE|CANCELLED` — council-authorised lifecycle status change; reason required.
+- `POST /api/v1/staff/register/{registration_no}/renew` — update future validity date for an active record; reason required.
+- `GET /api/v1/staff/register/{registration_no}/audit` — council-only application and register audit history.
 
 ## Production requirements
 This is an intake and workflow demonstrator, not an official council register. No registration number is issued until a council staff account approves the application. Production must use council-controlled identity and RBAC/MFA, encrypted managed database and document storage, malware scanning, audit retention, payment integration approved by the council, verified institution/qualification data, legally approved data-sharing and public-register fields, security assessment, disaster recovery and council-authorised migration/cutover. Do not import or publish synthetic people as real practitioners. Do not accept CNIC, passport numbers or document uploads through this demo.
