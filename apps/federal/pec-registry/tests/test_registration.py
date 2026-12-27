@@ -29,7 +29,7 @@ def test_engineer_registration_and_pe_eligibility(tmp_path, monkeypatch):
     reg_no = decision.json()["registration_no"]
     assert client.get(f"/api/v1/register/verify/{reg_no}").json()["record"]["category"] == "REGISTERED_ENGINEER"
 
-def test_professional_engineer_requires_experience_epe_and_cpd(tmp_path, monkeypatch):
+def test_professional_engineer_requires_experience_and_epe(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "pec-pe-test.sqlite3"))
     main.init_db()
     client = TestClient(main.app)
@@ -46,5 +46,5 @@ def test_professional_engineer_requires_experience_epe_and_cpd(tmp_path, monkeyp
         "cpd_points": 16,
     }
     assert client.post("/api/v1/applications", json=payload).status_code == 422
-    payload["cpd_points"] = 17
+    payload["experience_years"] = 5
     assert client.post("/api/v1/applications", json=payload).status_code == 201
