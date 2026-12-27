@@ -17,6 +17,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.staticfiles import StaticFiles
+from app.xroad_access import XRoadCallerContext, authorize_credential_verification, trusted_xroad_context
 from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
@@ -1212,11 +1213,41 @@ def student_history(student_ref: str, actor: Actor = Depends(require("NATIONAL_A
 
 
 @app.get("/api/v1/education/credentials/{credential_id}/public-verification")
-def public_verification(credential_id: str, db: Session = Depends(db_session)):
+def public_verification(
+    credential_id: str,
+    xroad_context: XRoadCallerContext = Depends(trusted_xroad_context),
+    purpose: str | None = Header(default=None, alias="X-Road-Purpose"),
+    db: Session = Depends(db_session),
+):
+    # The caller identity comes only from trusted_xroad_context; X-Road-Client
+    # request headers are intentionally ignored and cannot authenticate callers.
+    decision = authorize_credential_verification(xroad_context, purpose, credential_id)
+    audit_actor = Actor(
+        actor_id=f"xroad:{xroad_context.client_id}",
+        role="XROAD_SERVICE_CONSUMER",
+        institution_id=None,
+    )
+    audit(db, audit_actor, "XROAD_CREDENTIAL_LOOKUP_" + decision.decision,
+          "credential", credential_id, {
+              "xroad_client_id": decision.client_id,
+              "xroad_service_id": decision.service_id,
+              "operation_id": decision.operation_id,
+              "purpose": decision.purpose,
+              "correlation_id": decision.correlation_id,
+              "resource_ref": decision.resource_ref,
+              "decision": decision.decision,
+              "occurred_at": decision.occurred_at,
+              "reason": decision.reason,
+          })
+    if not decision.allowed:
+        db.commit()
+        raise HTTPException(status_code=403, detail="X-Road consumer is not authorized for this credential lookup")
     credential = db.get(Credential, credential_id)
-    if not credential:
-        raise HTTPException(status_code=404, detail="Credential not found")
+    if not credential or credential.data_classification != "SYNTHETIC":
+        db.commit()
+        raise HTTPException(status_code=404, detail="Synthetic credential not found")
     issuer = db.get(Institution, credential.issuer_institution_id)
+    db.commit()
     return {"credential_id": credential.credential_id, "credential_type": credential.credential_type,
             "title": credential.title, "issuer": issuer.name if issuer else "Unknown",
             "award_date": credential.award_date, "verification_status": credential.verification_status,
