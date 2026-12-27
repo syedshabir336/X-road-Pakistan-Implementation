@@ -1,10 +1,10 @@
 # National health information exchange
 
-<badge> Synthetic sandbox — not for real patient data
+**Status: synthetic sandbox — not for real patient data.**
 
 The first executable API slice is now implemented. It is a local proof-of-concept only: demo tokens are configured by the operator, provider/clinician/pharmacy credentials are not issued by real authorities, prescription records are unsigned, and no live hospitals or pharmacies are connected.
 
-Architecture and governance requirements: [national health exchange specification](../../../../docs/national-health-information-exchange.md).
+Architecture and governance requirements: [national health exchange specification](../../../docs/national-health-information-exchange.md).
 
 ## Local run
 
