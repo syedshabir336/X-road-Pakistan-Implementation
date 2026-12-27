@@ -1,0 +1,43 @@
+contract_version: "1.0"
+service: "court-efiling"
+provider_authority: "High Court of Balochistan / authorised court registry"
+consumer: "Citizen portal and approved court case-management clients"
+integration_state: "PROPOSED_ONLY"
+legal_effect: "No legal filing is created by this pilot. Only the authorised court registry may accept a filing and issue its official case number."
+transport:
+  approved_gateway: "To be selected by the court IT authority; X-Road only if separately approved"
+  authentication: "Mutual TLS plus agency-issued OAuth2 client credentials"
+  message_integrity: "JWS signature over canonical request body"
+  idempotency: "Required Idempotency-Key; duplicate keys return the original result"
+  correlation: "Required X-Correlation-ID on every request and response"
+  retries: "Retry only idempotent requests with exponential backoff"
+  network: "Private allow-listed routes; no direct citizen-to-registry connection"
+resources:
+  filing_intake:
+    direction: "portal-to-court-adapter"
+    required_fields: [client_reference, court_code, registry_location, case_category, filing_type, party_reference_tokens, advocate_enrolment_reference, document_manifest, declaration_timestamp]
+    excluded_fields: [raw_cnic, passwords, biometric_templates, payment_card_data]
+    response_fields: [client_reference, intake_state, official_case_number]
+    official_case_number: "May be populated only from an authenticated court registry response"
+  scrutiny_events:
+    direction: "court-to-portal"
+    event_types: [RECEIVED_BY_REGISTRY, DEFICIENCY_RAISED, ACCEPTED_FOR_FILING, RETURNED]
+    required_fields: [event_id, client_reference, event_type, event_time, registry_reference, schema_version]
+  case_status:
+    direction: "court-to-portal"
+    scope: "Minimum public case status authorised for disclosure by court rules"
+  court_fees:
+    direction: "future separate integration"
+    guard: "No fee amount or paid status may be asserted without an authorised treasury/payment-provider receipt"
+state_mapping:
+  local_draft: "DRAFT"
+  portal_submitted: "SUBMITTED_TO_ADAPTER"
+  court_received: "RECEIVED_BY_REGISTRY"
+  registry_accepted: "ACCEPTED_FOR_FILING"
+  returned: "RETURNED"
+approval_gates:
+  - "Written judiciary and registry authorisation"
+  - "Court-approved filing rules, signatures, document formats, fees and retention"
+  - "Approved case-management API and data-sharing agreement"
+  - "Court security, privacy, accessibility and disaster-recovery sign-off"
+  - "Court-controlled production credentials and key rotation"
