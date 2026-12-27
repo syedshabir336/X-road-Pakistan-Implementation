@@ -295,7 +295,8 @@ def decide_visa_case(case_id:str,payload:VisaDecision,actor:RegistryActor=Depend
 @app.post("/api/v1/registry/provincial-registrations",status_code=201)
 def create_provincial_registration(payload:ProvincialRegistrationCreate,actor:RegistryActor=Depends(require_registry_role("PROVINCIAL_REGISTRATION_OFFICER"))):
  if payload.valid_from<date.today() or payload.valid_until<=payload.valid_from: raise HTTPException(422,detail="Registration validity dates are invalid.")
- passport_fp,_=active_person_passport(payload.person_ref,payload.passport_number,payload.issuing_country)
+ passport_fp,passport=active_person_passport(payload.person_ref,payload.passport_number,payload.issuing_country)
+ if payload.valid_until>date.fromisoformat(passport["expiry"]): raise HTTPException(422,detail="Registration cannot extend beyond passport expiry.")
  registration_ref="SYN-REG-"+uuid.uuid4().hex[:16].upper(); registration_fp=fp("PROV:"+payload.province_code+":"+registration_ref); now=datetime.now(timezone.utc).isoformat()
  with connect() as d:
   existing=d.execute("SELECT 1 FROM foreign_provincial_records WHERE person_ref=? AND province_code=? AND status IN ('ACTIVE','SUSPENDED') AND valid_until>=? LIMIT 1",(payload.person_ref,payload.province_code,date.today().isoformat())).fetchone()
