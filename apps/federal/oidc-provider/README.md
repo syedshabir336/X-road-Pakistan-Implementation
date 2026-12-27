@@ -34,7 +34,7 @@ Open http://localhost:8088. The provider is reverse-proxied under /oidc; do not 
 
 The patient portal now uses this provider with Authorization Code + PKCE. When the OIDC Compose overlay is enabled, the National Health Identity patient/registrar routes and Health Information Exchange patient/clinician/pharmacy routes independently validate the access-token signature through the provider JWKS, issuer, audience and time claims, then enforce their own role and domain checks. The exchange preserves patient ownership and active-consent enforcement.
 
-The OIDC overlay also enables NADRA citizen/centre-staff routes, the federal Business Registry, the education registry, and Balochistan Civil Registry human-user authorization. Business-registry tokens need authority, province and role claims; education tokens need an explicit education_role and relevant institution/student claims; civil-registry tokens must map to an active local civil-user account and still pass the X-Road consumer-identity check. Public read-only provincial directories and X-Road-protected service-to-service adapters retain their current trust controls; machine-to-machine OAuth client credentials and remaining departmental adapters are follow-on work. A successful login does not itself authorize access to any service or dataset.
+The OIDC overlay also enables NADRA citizen/centre-staff routes, the federal identity-verification consumer, the federal Business Registry, the education registry, and Balochistan Civil Registry human-user authorization. Business-registry tokens need authority, province and role claims; education tokens need an explicit education_role and relevant institution/student claims; civil-registry tokens must map to an active local civil-user account and still pass the X-Road consumer-identity check. Public read-only provincial directories and X-Road-protected service-to-service adapters retain their current trust controls; machine-to-machine OAuth client credentials and remaining departmental adapters are follow-on work. A successful login does not itself authorize access to any service or dataset.
 
 ## Security boundary
 
@@ -81,6 +81,7 @@ Provision only the claims required by the account's role. The APIs make authoriz
 | Education staff/student | education_role included in roles; institution_id for institution staff; student_ref for STUDENT |
 | Balochistan civil registry | civil_subject matching the pre-provisioned CivilUser.subject; the local account's roles and office/district scope remain authoritative |
 | NADRA centre staff | CENTRE_SUPERVISOR or NADRA_ADMIN role, staff_id, centre_id |
+| Federal identity verification | IDENTITY_VERIFIER or NADRA_ADMIN role |
 | NADRA citizen | CITIZEN role, citizen_id matching an active synthetic citizen identity |
 
 Do not put CNICs, real patient identifiers, passwords, or unnecessary personal data in claims. Use synthetic identifiers only. Keep identity crosswalks in their authoritative registries rather than copying them into tokens.
