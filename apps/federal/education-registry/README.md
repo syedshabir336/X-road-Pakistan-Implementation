@@ -117,6 +117,16 @@ The issuing board or university may revoke its own credential with a mandatory r
 | POST | `/api/v1/education/institutions/{id}/status` | HEC_OFFICER (`SUSPEND` / `REINSTATE`, universities only) |
 | POST | `/api/v1/education/credentials/{id}/revoke` | Issuing BOARD_OFFICER or UNIVERSITY_REGISTRAR |
 
+## X-Road provider integration
+
+The service joins the repository's X-Road network in Compose and exposes a narrow OpenAPI 3 description at `/xroad/openapi.json`. The descriptor publishes only `GET /api/v1/education/credentials/{credential_id}/public-verification`; private student, enrollment, credential issuance, HEC, IBCC, and audit operations are deliberately excluded.
+
+Suggested local provider subsystem: `TEST/GOV/PK-DEMO-FEDERAL/EDUCATION-REGISTRY`, hosted on SS1 with service code `EducationRegistry`. Import `http://pakgov-synthetic-education-registry:8000/xroad/openapi.json` in SS1. The service URL defaults to `http://pakgov-synthetic-education-registry:8000` and can be overridden with `EDUCATION_XROAD_SERVICE_URL`. The local API remains available at `http://localhost:8800` for isolated development.
+
+After the X-Road administrator registers the member/subsystem, completes certificates and trust configuration, imports/enables the service, and approves the consumer ACL, consumers can call the public verification operation through SS2. See [`docs/xroad-bootstrap.md`](../../../docs/xroad-bootstrap.md) for the exact onboarding sequence and client-proxy example.
+
+This is transport/service-description wiring only. It does not auto-register X-Road members, create certificates, configure ACLs, or establish a production trust domain. X-Road access controls apply to the published public verification operation; private registry operations continue to require the local demo bearer-key authentication. All data remains synthetic.
+
 ## Production gates — not implemented
 
 This service is a starting demonstrator, not production-ready. Before real data or government connectivity: formal legal mandate and data-sharing agreements; privacy impact assessment and retention policy; institution onboarding and authoritative recognition registries; robust OIDC/mTLS service identity and X-Road member/service ACL integration; per-institution database isolation or row-level authorization; student/guardian consent and access delegation; immutable/WORM audit storage; cryptographic issuer signatures and key rotation; formal credential schemas and revocation/correction workflows; Alembic migrations; backups, monitoring, incident response, penetration testing, and independent security review. The current `create_all` startup is demo-only and must be replaced by reviewed migrations. The API-key header mechanism is a local development shim, not production authentication.
