@@ -111,19 +111,19 @@ def revoke(patient_key:str,consent_id:str,owner:str=Depends(patient)):
     audit(patient_key,"patient:"+patient_key,None,"CONSENT_REVOKED","SUCCESS","PATIENT_CONTROL")
     return {"consent_id":consent_id,"status":"REVOKED"}
 def get_records(key,types=None):
-    sql="SELECT * FROM locators WHERE patient_key=?"; args=[key]
+    sql="SELECT * FROM locators WHERE patient_key=? ORDER BY created_at ASC, provider_id ASC, resource_id ASC"; args=[key]
     if types: sql+=" AND resource_type IN ("+",".join("?" for _ in types)+")"; args.extend(types)
     with dbopen(EXCHANGE_DB) as d: locs=d.execute(sql,args).fetchall()
     out=[]
     for loc in locs:
         with dbopen(PROVIDER_DB) as d:r=d.execute("SELECT payload FROM clinical_resources WHERE provider_id=? AND resource_id=? AND patient_key=?",(loc["provider_id"],loc["resource_id"],key)).fetchone()
-        if r: out.append({"provider_id":loc["provider_id"],"resource_type":loc["resource_type"],"resource_id":loc["resource_id"],"category":loc["category"],"resource":json.loads(r["payload"]),"data_classification":"SYNTHETIC"})
+        if r: out.append({"provider_id":loc["provider_id"],"resource_type":loc["resource_type"],"resource_id":loc["resource_id"],"category":loc["category"],"recorded_at":loc["created_at"],"resource":json.loads(r["payload"]),"data_classification":"SYNTHETIC"})
     return out
 @app.get("/api/v1/patients/{patient_key}/records")
 def own_records(patient_key:str,owner:str=Depends(patient)):
     if owner!=patient_key: raise HTTPException(403,detail="Cannot view another patient's records.")
     records=get_records(patient_key); audit(patient_key,"patient:"+patient_key,None,"RECORDS_READ","SUCCESS","PATIENT_ACCESS")
-    return {"patient_key":patient_key,"records":records,"record_count":len(records),"coverage_note":"Only records from connected providers are shown.","data_classification":"SYNTHETIC"}
+    return {"patient_key":patient_key,"records":records,"record_count":len(records),"source_providers":sorted({r["provider_id"] for r in records}),"coverage_note":"Only records from connected providers are shown.","data_classification":"SYNTHETIC"}
 @app.get("/api/v1/clinicians/patients/{patient_key}/records")
 def clinician_records(patient_key:str,actor:dict=Depends(clinician)):
     with dbopen(EXCHANGE_DB) as d: grants=d.execute("SELECT resource_types,expires_at FROM consents WHERE patient_key=? AND organization_id=? AND revoked_at IS NULL",(patient_key,actor["organization_id"])).fetchall()
@@ -135,7 +135,7 @@ def clinician_records(patient_key:str,actor:dict=Depends(clinician)):
         audit(patient_key,actor["actor_id"],actor["organization_id"],"RECORDS_READ","DENIED","TREATMENT")
         raise HTTPException(403,detail="No active patient consent for this organization.")
     records=get_records(patient_key,sorted(allowed)); audit(patient_key,actor["actor_id"],actor["organization_id"],"RECORDS_READ","SUCCESS","TREATMENT")
-    return {"patient_key":patient_key,"records":records,"record_count":len(records),"data_classification":"SYNTHETIC"}
+    return {"patient_key":patient_key,"records":records,"record_count":len(records),"source_providers":sorted({r["provider_id"] for r in records}),"data_classification":"SYNTHETIC"}
 @app.post("/api/v1/providers/{provider_id}/prescriptions",status_code=201)
 def create_rx(provider_id:str,p:RxIn,actor:dict=Depends(clinician)):
     if actor["organization_id"]!=provider_id: raise HTTPException(403,detail="Prescriber organization mismatch.")
