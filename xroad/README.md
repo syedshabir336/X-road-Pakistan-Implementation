@@ -8,6 +8,7 @@ This directory is the source of truth for the proposed Pakistan X-Road member ca
 - `contracts/education-credential-verification.openapi.json`: proposed REST provider contract for one-record synthetic credential verification.
 - `policies/education-provider-access.json`: deny-by-default consumer allow-list and purpose/record-scope controls.
 - `../scripts/validate_xroad_contracts.py`: offline consistency checks used by CI.
+- `deployment/education-provider-onboarding.md`: staged operator checklist for standalone trust-domain onboarding and synthetic acceptance testing.
 
 ## X-Road identifier structure
 
