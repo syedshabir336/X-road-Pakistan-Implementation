@@ -114,6 +114,8 @@ def test_civil_openapi_descriptor(api):
     spec = client.get("/xroad/openapi.json").json()
     assert spec["openapi"] == "3.0.3"
     assert "/api/v1/balochistan/civil-registrations" in spec["paths"]
+    assert "/api/v1/balochistan/domicile/applications" in spec["paths"]
+    assert "/api/v1/balochistan/domicile/verify/{token}" in spec["paths"]
 
 
 def test_local_government_office_hierarchy_is_demo_labelled(api):
