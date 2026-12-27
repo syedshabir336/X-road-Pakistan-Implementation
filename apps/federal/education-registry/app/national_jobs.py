@@ -376,6 +376,8 @@ def list_vacancies(province: str | None = None, quota_type: str | None = None, d
         employer = db.get(JobEmployer, row.employer_id)
         if not employer or employer.status != "APPROVED":
             continue
+        if employer.employer_type == "PRIVATE_COMPANY" and not _private_employers_enabled(db):
+            continue
         if province and row.location_province and row.location_province != province:
             continue
         if quota_type and not any(q.get("quota_type") == quota_type for q in _json(row.quota_rules_json)):
@@ -390,7 +392,7 @@ def get_vacancy(job_id: str, db: Session = Depends(db_session)):
     if not row or row.status != "PUBLISHED" or utc(row.closes_at) <= datetime.now(timezone.utc):
         raise HTTPException(status_code=404, detail="Open published vacancy not found.")
     employer = db.get(JobEmployer, row.employer_id)
-    if not employer or employer.status != "APPROVED":
+    if not employer or employer.status != "APPROVED" or (employer.employer_type == "PRIVATE_COMPANY" and not _private_employers_enabled(db)):
         raise HTTPException(status_code=404, detail="Open published vacancy not found.")
     return _vacancy(row, employer)
 
