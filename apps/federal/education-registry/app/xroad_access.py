@@ -14,7 +14,7 @@ from typing import Any
 
 from fastapi import HTTPException, Request
 
-POLICY_PATH = Path(__file__).resolve().parents[2] / "xroad" / "policies" / "education-provider-access.json"
+POLICY_PATH = Path(__file__).resolve().parents[3] / "xroad" / "policies" / "education-provider-access.json"
 SERVICE_ID = "PAKISTAN-FUTURE/GOV/EDUCATION-FEDERAL/EDUCATION/EDUCATION-CREDENTIAL-VERIFICATION/v1"
 OPERATION_ID = "getPublicEducationCredentialVerification"
 
