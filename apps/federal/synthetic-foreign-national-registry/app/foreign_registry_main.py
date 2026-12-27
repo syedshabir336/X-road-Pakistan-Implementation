@@ -314,12 +314,14 @@ def list_registry_audit(limit:int=100,offset:int=0,actor:RegistryActor=Depends(r
 
 
 class PassportStatusChange(BaseModel):
+ passport_number:str=Field(pattern=r"^SYN-PASSPORT-[A-Z0-9-]{4,32}$")
+ issuing_country:str=Field(pattern=r"^[A-Z]{2,3}$")
  action:str=Field(pattern=r"^(SUSPEND|REINSTATE|REVOKE)$")
  reason:str=Field(min_length=8,max_length=500)
 
 @app.post("/api/v1/registry/persons/{person_ref}/passports/status")
-def change_passport_status(person_ref:str,payload:PassportStatusChange,passport_number:str,issuing_country:str,actor:RegistryActor=Depends(require_registry_role("FOREIGN_REGISTRY_OFFICER"))):
- key=passport_fingerprint(passport_number,issuing_country)
+def change_passport_status(person_ref:str,payload:PassportStatusChange,actor:RegistryActor=Depends(require_registry_role("FOREIGN_REGISTRY_OFFICER"))):
+ key=passport_fingerprint(payload.passport_number,payload.issuing_country)
  with connect() as d:
   person=d.execute("SELECT status FROM foreign_persons WHERE person_ref=?",(person_ref,)).fetchone()
   row=d.execute("SELECT status,expiry FROM foreign_passport_records WHERE passport_fp=? AND person_ref=?",(key,person_ref)).fetchone()
