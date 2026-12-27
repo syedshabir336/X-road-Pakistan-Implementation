@@ -27,3 +27,11 @@ Set a distinct `DB_PATH` per deployment. Staff actions fail closed unless a sepa
 This is a citizen-led proof of concept, not an official government portal. It uses no live agency APIs, registry databases, court CMS, biometric service or real identity data. All party, parcel, deed, case and vehicle references must be synthetic. The services do not issue legal filings, advocate licences, land title/mutations, or vehicle ownership certificates.
 
 No cross-agency shared database or shared staff identity is introduced. Any future X-Road integration must use separately approved provider/consumer contracts, agency-controlled credentials, data minimisation, purpose limitation, security review and written authorisation from each competent authority. Production use is NO-GO until those approvals and legal/security gates are evidenced.
+
+## Citizen portals
+
+Each service now has a small responsive HTML citizen-facing pilot form at `/`, with a reference-status lookup and link to `/docs`. These pages explicitly warn against real personal data and distinguish sandbox receipts from legal/official outcomes. Public reference lookups return only reference, status and timestamps; they no longer return submitted application payloads.
+
+## Proposed agency integration contracts
+
+See [integration contract proposals](integration-contracts/README.md) and the four separate judiciary, Bar Council, Board of Revenue and Excise contract files. These are negotiation templates only. No agency endpoint, live credential or biometric provider has been configured. An agency-signed response—not a transport acknowledgement—must determine authoritative status.
