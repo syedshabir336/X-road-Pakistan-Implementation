@@ -1413,6 +1413,10 @@ HEC_APPROVED_DEENI_INSTITUTIONS = {
     "board of islamic education",
     "kanz-ul-madaris",
 }
+HEC_DARS_E_NIZAMI_INSTITUTIONS = HEC_APPROVED_DEENI_INSTITUTIONS - {
+    "jamia islamia minhaj-ul-quran lahore",
+    "darul uloom mohammadia ghousia bhera sargodha",
+}
 HEC_FORMAL_MODE_INSTITUTIONS = {
     "wafaq ul madaris wal jamiaat al-deeniya al-bakistania",
     "majma ul uloom al-islamia",
@@ -1462,8 +1466,11 @@ def submit_hec_deeni_equivalence(payload: HECDeeniEquivalenceIn,
     normalized_issuer = " ".join(issuer.name.casefold().replace(",", " ").replace(".", " ").replace("-", " ").split())
     approved_names = {" ".join(name.replace("-", " ").split()) for name in HEC_APPROVED_DEENI_INSTITUTIONS}
     formal_mode_names = {" ".join(name.replace("-", " ").split()) for name in HEC_FORMAL_MODE_INSTITUTIONS}
+    dars_mode_names = {" ".join(name.replace("-", " ").split()) for name in HEC_DARS_E_NIZAMI_INSTITUTIONS}
     if normalized_issuer not in approved_names:
         raise HTTPException(status_code=422, detail="Issuing Wafaq/Deeni institution is not on HEC's published approved-institution list")
+    if payload.mode_of_study == "DARS_E_NIZAMI" and normalized_issuer not in dars_mode_names:
+        raise HTTPException(status_code=422, detail="HEC's Dars-e-Nizami mode is not listed for this Deeni institution; use its published formal-study mode where applicable")
     if credential.verification_status != "VERIFIED":
         raise HTTPException(status_code=409, detail="The issuing Wafaq must verify its sanad before HEC application")
     expected_types = {
