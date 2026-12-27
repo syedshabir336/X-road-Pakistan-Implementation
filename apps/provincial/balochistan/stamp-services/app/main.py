@@ -140,11 +140,11 @@ class OfficerSession(Base):
 class OfficerLogin(BaseModel):
     username: str = Field(min_length=3, max_length=80)
     password: str = Field(min_length=1, max_length=256)
-    totp_code: str | None = Field(default=None, pattern=r"^\\d{6}$")
+    totp_code: str | None = Field(default=None, pattern=r"^\d{6}$")
 
 
 class OfficerMfaCode(BaseModel):
-    totp_code: str = Field(pattern=r"^\\d{6}$")
+    totp_code: str = Field(pattern=r"^\d{6}$")
 
 
 class OfficerBootstrap(BaseModel):
