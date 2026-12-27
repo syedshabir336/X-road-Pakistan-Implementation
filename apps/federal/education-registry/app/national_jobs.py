@@ -20,14 +20,14 @@ from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from app.main import Actor, AuditEvent, Base, Student, audit, db_session, require
+from app.main import Actor, AuditEvent, Base, audit, db_session, require
 
 router = APIRouter(prefix="/api/v1/national-jobs", tags=["national-jobs"])
 
 
 @router.get("/session")
-def portal_session(actor: Actor = Depends(require("JOB_EMPLOYER", "STUDENT", "NATIONAL_ADMIN"))):
-    return {"actor_id": actor.actor_id, "role": actor.role, "student_ref": actor.student_ref}
+def portal_session(actor: Actor = Depends(require("JOB_EMPLOYER", "CITIZEN", "NATIONAL_ADMIN"))):
+    return {"actor_id": actor.actor_id, "role": actor.role, "identity_subject_ref": actor.identity_subject_ref}
 
 EMPLOYER_TYPES = {"GOVERNMENT_DEPARTMENT", "MINISTRY", "AUTHORITY", "STATUTORY_BODY", "PRIVATE_COMPANY"}
 QUOTA_TYPES = {"OPEN_MERIT", "PROVINCE", "DISTRICT", "LOCAL", "DOMICILE", "WOMEN", "MINORITY", "DISABILITY"}
@@ -84,10 +84,10 @@ class JobVacancy(Base):
 
 class JobApplication(Base):
     __tablename__ = "national_job_applications"
-    __table_args__ = (UniqueConstraint("job_id", "student_ref", name="uq_national_job_student"),)
+    __table_args__ = (UniqueConstraint("job_id", "applicant_subject_ref", name="uq_national_job_applicant"),)
     application_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     job_id: Mapped[str] = mapped_column(ForeignKey("national_job_vacancies.job_id"), index=True)
-    student_ref: Mapped[str] = mapped_column(ForeignKey("education_students.student_ref"), index=True)
+    applicant_subject_ref: Mapped[str] = mapped_column(String(128), index=True)
     cover_letter: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(24), default="SUBMITTED", index=True)
     education_verification_status: Mapped[str] = mapped_column(String(24), default="NOT_REQUESTED")
@@ -213,7 +213,7 @@ def _validate_quota(rule: QuotaRule):
         raise HTTPException(status_code=422, detail="Local and domicile quotas must explicitly name their certificate type.")
 
 
-def _provider_call(authority: str, student: Student, credential_refs: list[str], consent_reference: str) -> dict:
+def _provider_call(authority: str, identity_subject_ref: str, credential_refs: list[str], consent_reference: str) -> dict:
     try:
         providers = json.loads(os.getenv("JOB_EDUCATION_XROAD_PROVIDERS", "{}"))
     except json.JSONDecodeError as exc:
@@ -224,7 +224,7 @@ def _provider_call(authority: str, student: Student, credential_refs: list[str],
     parsed = urllib.parse.urlparse(provider["url"])
     if parsed.scheme != "https" or not parsed.netloc:
         return {"verified": False, "status": "INVALID_PROVIDER_CONFIGURATION", "credentials": []}
-    payload = json.dumps({"student_identity_ref": student.identity_subject_ref,
+    payload = json.dumps({"citizen_identity_ref": identity_subject_ref,
                           "credential_refs": credential_refs, "purpose": "NATIONAL_JOB_APPLICATION",
                           "consent_reference": consent_reference, "requesting_service": "NATIONAL_JOBS_PORTAL"}).encode()
     request = urllib.request.Request(provider["url"], data=payload, method="POST",
@@ -401,16 +401,13 @@ def get_vacancy(job_id: str, db: Session = Depends(db_session)):
 
 
 @router.post("/jobs/{job_id}/applications", status_code=201)
-def apply_to_vacancy(job_id: str, payload: ApplyRequest, actor: Actor = Depends(require("STUDENT")), db: Session = Depends(db_session)):
-    if not actor.student_ref:
-        raise HTTPException(status_code=403, detail="Authenticated student identity is required.")
-    student = db.get(Student, actor.student_ref)
-    if not student:
-        raise HTTPException(status_code=404, detail="Student education profile not found.")
+def apply_to_vacancy(job_id: str, payload: ApplyRequest, actor: Actor = Depends(require("CITIZEN")), db: Session = Depends(db_session)):
+    if not actor.identity_subject_ref:
+        raise HTTPException(status_code=403, detail="Authenticated citizen X-Road identity is required.")
     job = db.get(JobVacancy, job_id)
     if not job or job.status != "PUBLISHED" or utc(job.closes_at) <= datetime.now(timezone.utc):
         raise HTTPException(status_code=404, detail="Open published vacancy not found.")
-    row = JobApplication(application_id=str(uuid.uuid4()), job_id=job_id, student_ref=student.student_ref,
+    row = JobApplication(application_id=str(uuid.uuid4()), job_id=job_id, applicant_subject_ref=actor.identity_subject_ref,
                          cover_letter=payload.cover_letter)
     db.add(row)
     audit(db, actor, "NATIONAL_JOB_APPLICATION_SUBMITTED", "JOB_APPLICATION", row.application_id, {"job_id": job_id})
@@ -423,26 +420,23 @@ def apply_to_vacancy(job_id: str, payload: ApplyRequest, actor: Actor = Depends(
 
 
 @router.get("/applications/mine")
-def my_applications(actor: Actor = Depends(require("STUDENT")), db: Session = Depends(db_session)):
-    rows = db.scalars(select(JobApplication).where(JobApplication.student_ref == actor.student_ref)
+def my_applications(actor: Actor = Depends(require("CITIZEN")), db: Session = Depends(db_session)):
+    rows = db.scalars(select(JobApplication).where(JobApplication.applicant_subject_ref == actor.identity_subject_ref)
                       .order_by(JobApplication.created_at.desc()).limit(500)).all()
     return [_application(row) for row in rows]
 
 
 @router.post("/applications/{application_id}/verify-education")
-def verify_education(application_id: str, payload: EducationConsent, actor: Actor = Depends(require("STUDENT")), db: Session = Depends(db_session)):
+def verify_education(application_id: str, payload: EducationConsent, actor: Actor = Depends(require("CITIZEN")), db: Session = Depends(db_session)):
     if not payload.consent:
         raise HTTPException(status_code=422, detail="Explicit consent is required for IBCC and HEC verification.")
     row = db.get(JobApplication, application_id)
-    if not row or row.student_ref != actor.student_ref:
+    if not row or row.applicant_subject_ref != actor.identity_subject_ref:
         raise HTTPException(status_code=404, detail="Application not found.")
-    student = db.get(Student, actor.student_ref)
-    if not student:
-        raise HTTPException(status_code=404, detail="Student education profile not found.")
     if row.education_verification_status == "VERIFIED":
         return _application(row)
-    ibcc = _provider_call("IBCC", student, payload.credential_refs, payload.consent_reference)
-    hec = _provider_call("HEC", student, payload.credential_refs, payload.consent_reference)
+    ibcc = _provider_call("IBCC", actor.identity_subject_ref, payload.credential_refs, payload.consent_reference)
+    hec = _provider_call("HEC", actor.identity_subject_ref, payload.credential_refs, payload.consent_reference)
     row.ibcc_result_json, row.hec_result_json = json.dumps(ibcc), json.dumps(hec)
     row.consent_reference = payload.consent_reference
     row.consent_policy_version = payload.policy_version
@@ -467,7 +461,7 @@ def employer_applications(job_id: str, actor: Actor = Depends(require("JOB_EMPLO
         raise HTTPException(status_code=404, detail="Vacancy not found.")
     rows = db.scalars(select(JobApplication).where(JobApplication.job_id == job_id)
                       .order_by(JobApplication.created_at.desc()).limit(1000)).all()
-    return [{"application_id": row.application_id, "student_ref": row.student_ref, "status": row.status,
+    return [{"application_id": row.application_id, "applicant_ref": row.applicant_subject_ref, "status": row.status,
              "education_verification_status": row.education_verification_status,
              "ibcc": _json(row.ibcc_result_json), "hec": _json(row.hec_result_json),
              "created_at": row.created_at} for row in rows]
