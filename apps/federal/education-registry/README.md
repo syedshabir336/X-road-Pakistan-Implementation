@@ -35,12 +35,22 @@ The API starts with an isolated SQLite database by default. Configure `EDUCATION
 | POST | `/api/v1/education/institutions` | NATIONAL_ADMIN |
 | POST | `/api/v1/education/students` | SCHOOL_REGISTRAR, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/enrollments` | SCHOOL_REGISTRAR, BOARD_OFFICER, UNIVERSITY_REGISTRAR |
-| POST | `/api/v1/education/enrollments/{id}/events` | Owning school/university |
+| POST | `/api/v1/education/enrollments/{id}/events` | Owning school/university |\n| POST/GET | `/api/v1/education/enrollments/{id}/semesters` | Owning university; HEC; owning student (GET) |\n| POST | `/api/v1/education/enrollments/{id}/graduation-assessment` | Owning university |
 | POST | `/api/v1/education/credentials` | BOARD_OFFICER, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/credentials/{id}/verify` | IBCC_OFFICER or HEC_OFFICER, according to issuer |
 | GET | `/api/v1/education/students/{ref}/history` | NATIONAL_ADMIN (all); institution registrars (their own institution only) |
 | GET | `/api/v1/education/credentials/{id}/public-verification` | Public, minimal response |
 | GET | `/api/v1/education/audit` | NATIONAL_ADMIN |
+
+## University semester and graduation workflow
+
+University registrars can record one result per academic period with attempted/earned credits, GPA (0–4), and academic standing. A graduation assessment computes earned credits and credit-weighted cumulative GPA against institution-supplied thresholds (defaults: 120 credits and 2.0 CGPA). A degree credential cannot be issued until a current assessment is ELIGIBLE. Recording a later semester result supersedes previous graduation assessments; the university must reassess before degree issuance. These thresholds are configurable demo rules, not a claim about every HEC program or university policy.
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | /api/v1/education/enrollments/{id}/semesters | Owning UNIVERSITY_REGISTRAR |
+| GET | /api/v1/education/enrollments/{id}/semesters | Owning UNIVERSITY_REGISTRAR; HEC_OFFICER; owning STUDENT |
+| POST | /api/v1/education/enrollments/{id}/graduation-assessment | Owning UNIVERSITY_REGISTRAR |
 
 ## IBCC equivalence workflow
 
