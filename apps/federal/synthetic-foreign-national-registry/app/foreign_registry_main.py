@@ -62,8 +62,8 @@ def init():
   p=fp("PASSPORT:US:DEMO-VERIFIED")
   d.execute("INSERT INTO passport_assertions VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",(p,"US","2035-12-31","ACTIVE","FOREIGN-DEMO-0001"))
   d.execute("INSERT INTO visa_assertions VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",(fp("VISA:DEMO-VISA-001"),p,"BUSINESS","2035-12-31","VALID","VISA-DEMO-0001"))
-  d.execute("INSERT INTO visa_assertions VALUES(?,?,?,?,?,?)",(fp("VISA:DEMO-VISA-002"),p,"VISIT","2020-01-01","VALID","VISA-DEMO-0002"))
-  d.execute("INSERT INTO provincial_assertions VALUES(?,?,?,?,?)",(fp("PROV:SD:DEMO-REGISTERED"),p,"SD","ACTIVE","REG-DEMO-SD-001"))
+  d.execute("INSERT INTO visa_assertions VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",(fp("VISA:DEMO-VISA-002"),p,"VISIT","2020-01-01","VALID","VISA-DEMO-0002"))
+  d.execute("INSERT INTO provincial_assertions VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",(fp("PROV:SD:DEMO-REGISTERED"),p,"SD","ACTIVE","REG-DEMO-SD-001"))
 def caller_context(xroad_client:str|None=Header(default=None,alias="X-Road-Client"),request_id:str|None=Header(default=None,alias="X-Request-ID"),ingress_token:str|None=Header(default=None,alias="X-Trusted-Ingress-Token")):
  expected=os.getenv("FOREIGN_REGISTRY_INGRESS_TOKEN","")
  if not expected or not ingress_token or not compare_digest(expected,ingress_token):
