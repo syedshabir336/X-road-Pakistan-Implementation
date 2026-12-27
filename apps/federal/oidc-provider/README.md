@@ -30,9 +30,11 @@ Example .env entry (replace the password; never commit .env):
 
 Open http://localhost:8088. The provider is reverse-proxied under /oidc; do not expose its container port directly. The issuer must match the browser-visible issuer exactly.
 
-## Integration status
+## Current integration status
 
-This is the provider foundation slice. Existing NHI and HIE API authorization still needs migration from their static token maps to strict issuer/audience/signature/scope validation before the portal can use OIDC end-to-end. Until that API migration is complete, this provider is not a replacement for all prototype authentication. A successful login does not itself authorize patient-record access.
+The patient portal now uses this provider with Authorization Code + PKCE. When the OIDC Compose overlay is enabled, the National Health Identity patient/registrar routes and Health Information Exchange patient/clinician/pharmacy routes independently validate the access-token signature through the provider JWKS, issuer, audience and time claims, then enforce their own role and domain checks. The exchange preserves patient ownership and active-consent enforcement.
+
+The rest of the prototype is not yet migrated: provincial services, education, business registry, civil registration, other departmental APIs, and machine-to-machine provider credentials still use their existing service-specific authentication. The overlay intentionally does not silently claim those systems are OIDC-protected. A successful login does not itself authorize access to any service or dataset.
 
 ## Security boundary
 
