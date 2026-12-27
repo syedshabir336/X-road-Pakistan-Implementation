@@ -985,6 +985,55 @@ def audit_log(actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = D
 
 
 
+
+@app.get("/api/v1/education/school/students")
+def list_school_students(actor: Actor = Depends(require("SCHOOL_REGISTRAR")), db: Session = Depends(db_session)):
+    """Return only synthetic students with enrolments at the authenticated school."""
+    institution = owned_institution(db, actor, {"SCHOOL"})
+    rows = db.execute(select(Student, Enrollment).join(
+        Enrollment, Enrollment.student_ref == Student.student_ref
+    ).where(Enrollment.institution_id == institution.institution_id)
+      .order_by(Student.display_name, Enrollment.start_date.desc())).all()
+    result = {}
+    for student, enrollment in rows:
+        item = result.setdefault(student.student_ref, {
+            "student_ref": student.student_ref,
+            "display_name": student.display_name,
+            "data_classification": "SYNTHETIC",
+            "enrolments": [],
+        })
+        item["enrolments"].append({
+            "enrollment_id": enrollment.enrollment_id,
+            "program": enrollment.program,
+            "level": enrollment.level,
+            "start_date": enrollment.start_date,
+            "end_date": enrollment.end_date,
+            "status": enrollment.status,
+        })
+    return list(result.values())
+
+
+@app.get("/api/v1/education/school/enrollments")
+def list_school_enrollments(actor: Actor = Depends(require("SCHOOL_REGISTRAR")), db: Session = Depends(db_session)):
+    """Return enrolments owned by the authenticated, recognized school only."""
+    institution = owned_institution(db, actor, {"SCHOOL"})
+    rows = db.execute(select(Enrollment, Student.display_name).join(
+        Student, Student.student_ref == Enrollment.student_ref
+    ).where(Enrollment.institution_id == institution.institution_id)
+      .order_by(Enrollment.start_date.desc()).limit(500)).all()
+    return [{
+        "enrollment_id": enrollment.enrollment_id,
+        "student_ref": enrollment.student_ref,
+        "display_name": display_name,
+        "program": enrollment.program,
+        "level": enrollment.level,
+        "start_date": enrollment.start_date,
+        "end_date": enrollment.end_date,
+        "status": enrollment.status,
+        "data_classification": "SYNTHETIC",
+    } for enrollment, display_name in rows]
+
+
 @app.get("/api/v1/education/board/enrollments")
 def list_board_enrollments(actor: Actor = Depends(require("BOARD_OFFICER")), db: Session = Depends(db_session)):
     """List only examination enrollments owned by the authenticated BISE."""
