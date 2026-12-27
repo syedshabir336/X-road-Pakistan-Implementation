@@ -3,11 +3,14 @@
 No fee rates are assumed. No payment is marked paid without a verified treasury
 callback. No document is legally issued or notarized by this prototype.
 """
+import base64
 import hashlib
 import hmac
 import json
 import os
 import secrets
+import struct
+import time
 from datetime import date, datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 from enum import Enum
@@ -15,6 +18,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
+from cryptography.fernet import Fernet, InvalidToken
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import Boolean, DateTime, Integer, String, Text, create_engine, select, or_, inspect as sqlalchemy_inspect, text as sql_text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
@@ -120,6 +124,8 @@ class OfficerAccount(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    mfa_secret_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class OfficerSession(Base):
@@ -134,6 +140,11 @@ class OfficerSession(Base):
 class OfficerLogin(BaseModel):
     username: str = Field(min_length=3, max_length=80)
     password: str = Field(min_length=1, max_length=256)
+    totp_code: str | None = Field(default=None, pattern=r"^\\d{6}$")
+
+
+class OfficerMfaCode(BaseModel):
+    totp_code: str = Field(pattern=r"^\\d{6}$")
 
 
 class OfficerBootstrap(BaseModel):
@@ -228,14 +239,17 @@ AUDIT_GENESIS_HASH = "0" * 64
 
 
 OFFICER_ROLES = {
-    "provincial_admin": {"officers.manage", "applications.audit", "applications.review", "fee_schedules.write", "documents.issue"},
-    "district_officer": {"applications.audit", "applications.review"},
-    "reviewer": {"applications.review"},
-    "fee_manager": {"fee_schedules.write"},
-    "issuer": {"documents.issue"},
+    "provincial_admin": {"officers.manage", "applications.audit", "applications.review", "fee_schedules.write", "documents.issue", "mfa.enroll"},
+    "district_officer": {"applications.audit", "applications.review", "mfa.enroll"},
+    "reviewer": {"applications.review", "mfa.enroll"},
+    "fee_manager": {"fee_schedules.write", "mfa.enroll"},
+    "issuer": {"documents.issue", "mfa.enroll"},
 }
 PASSWORD_ITERATIONS = 310_000
 OFFICER_SESSION_HOURS = 8
+LOGIN_FAILURE_LIMIT = 5
+LOGIN_WINDOW_MINUTES = 15
+LOGIN_LOCKOUT_MINUTES = 15
 
 
 def _password_hash(password: str, salt: bytes | None = None) -> str:
