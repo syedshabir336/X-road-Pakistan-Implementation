@@ -72,7 +72,6 @@ class ScholarshipApply(BaseModel):
     certificate_type: str = Field(pattern="^(LOCAL|DOMICILE)$")
     certificate_number: str = Field(min_length=5, max_length=100)
     issuing_province: str = Field(pattern="^(BALOCHISTAN|PUNJAB|SINDH|KHYBER_PAKHTUNKHWA|ISLAMABAD_CAPITAL_TERRITORY|GILGIT_BALTISTAN|AZAD_JAMMU_KASHMIR)$")
-    cnic_last4: str = Field(pattern="^[0-9]{4}$")
     consent: bool
     consent_reference: str = Field(min_length=12, max_length=100)
 
@@ -107,7 +106,7 @@ def _application(row: ScholarshipApplication) -> dict:
     }
 
 
-def _verify_with_province(province: str, payload: ScholarshipApply) -> dict:
+def _verify_with_province(province: str, payload: ScholarshipApply, identity_subject_ref: str) -> dict:
     """Call the configured provincial provider through the X-Road client endpoint.
 
     The X-Road Security Server URL and consumer subsystem identity are operator
@@ -123,7 +122,7 @@ def _verify_with_province(province: str, payload: ScholarshipApply) -> dict:
     body = json.dumps({
         "certificate_type": payload.certificate_type,
         "certificate_number": payload.certificate_number,
-        "cnic_last4": payload.cnic_last4,
+        "identity_subject_ref": identity_subject_ref,
         "consent_reference": payload.consent_reference,
     }).encode("utf-8")
     request = urllib.request.Request(
@@ -223,7 +222,7 @@ def apply_for_scholarship(scholarship_id: str, payload: ScholarshipApply, actor:
         raise HTTPException(status_code=422, detail="This scholarship does not accept the selected certificate type.")
     if payload.issuing_province not in _json_list(scholarship.eligible_provinces_json) and _json_list(scholarship.eligible_provinces_json):
         raise HTTPException(status_code=422, detail="The issuing province is outside this scholarship's published scope.")
-    verification = _verify_with_province(payload.issuing_province, payload)
+    verification = _verify_with_province(payload.issuing_province, payload, student.identity_subject_ref)
     if verification.get("verified") is not True or verification.get("status") != "VALID":
         raise HTTPException(status_code=422, detail="The provincial authority could not validate this Local/Domicile certificate.")
     verified_province = verification.get("province")
