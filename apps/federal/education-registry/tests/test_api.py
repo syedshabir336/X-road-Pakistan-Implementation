@@ -269,7 +269,7 @@ def test_issuing_board_can_revoke_credential_and_public_status_updates(client):
  assert client.post(f"/api/v1/education/credentials/{cid}/revoke",headers=h("uni"),json={"reason":"Not issuer"}).status_code==403
  revoked=client.post(f"/api/v1/education/credentials/{cid}/revoke",headers=h("board"),json={"reason":"Synthetic source record correction required"})
  assert revoked.status_code==200 and revoked.json()["verification_status"]=="REVOKED"
- assert client.get(f"/api/v1/education/credentials/{cid}/public-verification,headers={"X-Road-Purpose":"Synthetic credential status check for a user-requested education workflow."}).json()["verification_status"]=="REVOKED"
+ assert client.get(f"/api/v1/education/credentials/{cid}/public-verification",headers={"X-Road-Purpose":"Synthetic credential status check for a user-requested education workflow."}).json()["verification_status"]=="REVOKED"
  applications=client.get("/api/v1/education/ibcc/applications",headers=h("student")).json()
  assert next(item for item in applications if item["application_id"]==aid)["status"]=="CREDENTIAL_REVOKED"
  assert client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("board"),json={"decision":"VERIFIED","reason":"Attempt to restore revoked credential"}).status_code==409
