@@ -46,14 +46,15 @@ def get_record(con, app_id):
     return row
 
 def public_record(row):
-    return {"reference": row["id"], "status": row["status"], "created_at": row["created_at"],
-            "updated_at": row["updated_at"], "application": json.loads(row["payload"])}
+    return {"reference": row["id"], "status": row["status"], "created_at": row["created_at"], "updated_at": row["updated_at"]}
 
 @app.get("/", response_class=HTMLResponse)
 def portal():
-    return """<!doctype html><html><head><meta charset='utf-8'><title>Balochistan Land Transfer Application Sandbox</title></head>
-    <body><h1>Balochistan Land Transfer Application Sandbox</h1><p>Independent proof-of-concept portal. Synthetic data only; not an official agency service.</p>
-    <p>Use the API documentation at <a href='/docs'>/docs</a>. Public status lookup is available by reference.</p></body></html>"""
+    return """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Land transfer pilot</title><style>body{font:16px system-ui;max-width:820px;margin:2rem auto;padding:0 1rem}label{display:block;margin:.7rem 0}input,button{font:inherit;padding:.5rem;max-width:100%;box-sizing:border-box}input{width:100%}fieldset{margin:1rem 0;padding:1rem}pre{white-space:pre-wrap;background:#eee;padding:1rem}.warning{background:#fff3d6;padding:1rem}</style></head><body>
+<h1>Land transfer — pilot portal</h1><p class="warning"><b>Not a land registry or title service.</b> Use synthetic parcel and party references only. Do not enter CNICs, live khasra/khata numbers, property addresses or deed details. This receipt does not register a deed, transfer title or attest mutation.</p>
+<form id="f"><fieldset><legend>Transfer application</legend><label>District<input name="district" required></label><label>Tehsil<input name="tehsil" required></label><label>Mouza<input name="mouza" required></label><label>Synthetic parcel reference<input name="parcel_reference" required placeholder="SYNTH-PARCEL-001"></label><label>Synthetic deed reference<input name="deed_reference" required placeholder="SYNTH-DEED-001"></label><label>Seller reference<input name="seller_reference" required placeholder="SYNTH-SELLER-001"></label><label>Buyer reference<input name="buyer_reference" required placeholder="SYNTH-BUYER-001"></label><button>Create pilot request</button></fieldset></form>
+<fieldset><legend>Check reference</legend><label>Reference<input id="ref" placeholder="LAND-..."></label><button id="check" type="button">Check status</button></fieldset><pre id="out" aria-live="polite">Results appear here.</pre><a href="/docs">API documentation</a>
+<script>const out=document.getElementById('out'),show=x=>out.textContent=JSON.stringify(x,null,2);document.getElementById('f').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=Object.fromEntries(['district','tehsil','mouza','parcel_reference','deed_reference','seller_reference','buyer_reference'].map(k=>[k,f.get(k)]));try{const r=await fetch('/api/v1/transfers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json();show(j);if(r.ok)document.getElementById('ref').value=j.reference}catch(_){show({error:'Request failed'})}};document.getElementById('check').onclick=async()=>{const x=document.getElementById('ref').value.trim();if(!x)return show({error:'Enter a reference'});const r=await fetch('/api/v1/transfers/'+encodeURIComponent(x));show(await r.json())};</script></body></html>"""
 
 @app.get("/health")
 def health(): return {"service": "balochistan-land-transfer", "status": "sandbox", "official_integration": False}
