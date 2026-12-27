@@ -67,7 +67,10 @@ def ready():
  return {"status":"ready","classification":"SYNTHETIC","xroad_provider":"PK-DEMO-FOREIGN-REGISTRY"}
 @app.get("/xroad/openapi.json",include_in_schema=False)
 def xroad_openapi():
- return app.openapi()
+ schema=app.openapi()
+ allowed={"/api/v1/passports/verify","/api/v1/visas/verify","/api/v1/provincial-registrations/verify"}
+ schema["paths"]={path:operation for path,operation in schema.get("paths",{}).items() if path in allowed}
+ return schema
 @app.post("/api/v1/passports/verify")
 def verify_passport(p:PassportQuery,ctx=Depends(caller_context)):
  key=fp("PASSPORT:"+p.issuing_country+":"+p.passport_number)
