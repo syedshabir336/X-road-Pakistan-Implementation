@@ -1,5 +1,5 @@
 """Independent synthetic foreign-national authority provider for X-Road PoC."""
-import base64,copy,hashlib,hmac,json,os,sqlite3,uuid,urllib.parse,urllib.request,re
+import base64,copy,hashlib,hmac,json,os,sqlite3,uuid,urllib.parse,urllib.request
 from contextlib import asynccontextmanager
 from datetime import date,datetime,timezone
 from secrets import compare_digest
@@ -33,9 +33,12 @@ class PostgresCompatConnection:
   finally:
    self.connection.close()
  def execute(self,sql,parameters=()):
+  ignore_insert=sql.lstrip().upper().startswith("INSERT OR IGNORE INTO")
   statement=sql.replace("?","%s")
-  statement=re.sub(r"^\\s*INSERT\\s+OR\\s+IGNORE\\s+INTO","INSERT INTO",statement,flags=re.IGNORECASE)
-  if re.match(r"^\\s*INSERT\\s+INTO",statement,flags=re.IGNORECASE) and re.search(r"INSERT\\s+OR\\s+IGNORE",sql,flags=re.IGNORECASE):
+  if ignore_insert:
+   marker="INSERT OR IGNORE INTO"
+   position=statement.upper().find(marker)
+   statement=statement[:position]+"INSERT INTO"+statement[position+len(marker):]
    statement=statement.rstrip().rstrip(";")+" ON CONFLICT DO NOTHING"
   if statement.strip().upper()=="BEGIN IMMEDIATE":
    statement="BEGIN"
