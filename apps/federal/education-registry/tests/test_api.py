@@ -261,3 +261,16 @@ def test_issuing_board_can_revoke_credential_and_public_status_updates(client):
  assert client.post("/api/v1/education/ibcc/applications",headers=h("student"),json={"credential_id":cid,"requested_equivalence":"SSC"}).status_code==409
  audit=client.get("/api/v1/education/audit",headers=h("admin")).json()
  assert any(item["action"]=="CREDENTIAL_REVOKED" and item["resource_id"]==cid for item in audit)
+
+
+def test_xroad_openapi_publishes_only_public_credential_verification(client):
+ descriptor=client.get("/xroad/openapi.json")
+ assert descriptor.status_code==200
+ spec=descriptor.json()
+ assert spec["openapi"]=="3.0.3"
+ assert spec["servers"][0]["url"]=="http://pakgov-synthetic-education-registry:8000"
+ assert list(spec["paths"])==["/api/v1/education/credentials/{credential_id}/public-verification"]
+ operation=spec["paths"]["/api/v1/education/credentials/{credential_id}/public-verification"]["get"]
+ assert operation["operationId"]=="getPublicEducationCredentialVerification"
+ assert "student_ref" not in json.dumps(spec)
+ assert "Authorization" not in json.dumps(spec)
