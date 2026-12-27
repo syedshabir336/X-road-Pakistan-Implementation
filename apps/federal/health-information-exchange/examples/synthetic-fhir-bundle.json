@@ -1,0 +1,174 @@
+{
+  "resourceType": "Bundle",
+  "id": "synthetic-health-record-bundle-0001",
+  "type": "collection",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/StructureDefinition/Bundle"
+    ],
+    "tag": [
+      {
+        "system": "https://example.invalid/fhir/data-classification",
+        "code": "SYNTHETIC",
+        "display": "Fictional demonstration data only"
+      }
+    ]
+  },
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:11111111-1111-4111-8111-111111111111",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "patient-demo-0001",
+        "identifier": [
+          {
+            "system": "https://example.invalid/identifier/exchange-patient-key",
+            "value": "demo-patient-0001"
+          }
+        ],
+        "active": true,
+        "name": [
+          {
+            "use": "usual",
+            "family": "Demo",
+            "given": [
+              "Amina"
+            ]
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1990-01-01"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:22222222-2222-4222-8222-222222222222",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "hospital-demo-001",
+        "active": true,
+        "type": [
+          {
+            "text": "Synthetic participating hospital"
+          }
+        ],
+        "name": "Example Teaching Hospital (Synthetic)"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:33333333-3333-4333-8333-333333333333",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "practitioner-demo-001",
+        "active": true,
+        "name": [
+          {
+            "family": "Clinician",
+            "given": [
+              "Demo"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:44444444-4444-4444-8444-444444444444",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "encounter-demo-001",
+        "status": "finished",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
+        },
+        "serviceProvider": {
+          "reference": "urn:uuid:22222222-2222-4222-8222-222222222222"
+        },
+        "period": {
+          "start": "2026-01-10T09:00:00Z",
+          "end": "2026-01-10T09:30:00Z"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:55555555-5555-4555-8555-555555555555",
+      "resource": {
+        "resourceType": "Condition",
+        "id": "condition-demo-001",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+              "code": "active"
+            }
+          ]
+        },
+        "verificationStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+              "code": "confirmed"
+            }
+          ]
+        },
+        "code": {
+          "text": "Synthetic example condition; not a real diagnosis"
+        },
+        "subject": {
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
+        },
+        "encounter": {
+          "reference": "urn:uuid:44444444-4444-4444-8444-444444444444"
+        },
+        "recordedDate": "2026-01-10"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:66666666-6666-4666-8666-666666666666",
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "prescription-demo-001",
+        "identifier": [
+          {
+            "system": "https://example.invalid/identifier/prescription",
+            "value": "RX-DEMO-000001"
+          }
+        ],
+        "status": "active",
+        "intent": "order",
+        "medicationCodeableConcept": {
+          "text": "Synthetic demonstration medication; not for clinical use"
+        },
+        "subject": {
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
+        },
+        "encounter": {
+          "reference": "urn:uuid:44444444-4444-4444-8444-444444444444"
+        },
+        "authoredOn": "2026-01-10",
+        "requester": {
+          "reference": "urn:uuid:33333333-3333-4333-8333-333333333333"
+        },
+        "dosageInstruction": [
+          {
+            "text": "Demonstration only. No real dosage or treatment instructions."
+          }
+        ],
+        "dispenseRequest": {
+          "validityPeriod": {
+            "start": "2026-01-10",
+            "end": "2026-01-20"
+          },
+          "quantity": {
+            "value": 1,
+            "unit": "demo pack"
+          },
+          "numberOfRepeatsAllowed": 0
+        }
+      }
+    }
+  ]
+}
