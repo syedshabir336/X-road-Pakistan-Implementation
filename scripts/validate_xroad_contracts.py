@@ -66,6 +66,8 @@ def main() -> int:
     }
     assert schema["properties"]["data_classification"]["enum"] == ["SYNTHETIC"]
     assert "example.invalid" in contract["servers"][0]["url"]
+    assert next(iter(paths)).startswith("/api/v1/education/")
+    assert "issuer" in schema["properties"] and "issuer_ref" not in schema["properties"]
 
     consumers = policy["consumers"]
     assert consumers, "At least one explicitly allow-listed consumer is required"
