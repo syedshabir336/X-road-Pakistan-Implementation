@@ -1,5 +1,5 @@
 """National Business Registry API; synthetic implementation, not a statutory registrar."""
-import os,re,json,hmac,hashlib,secrets
+import os,re,json,hmac,hashlib,secrets,jwt
 from datetime import datetime,timezone
 from contextlib import asynccontextmanager
 from uuid import uuid4
@@ -17,11 +17,32 @@ ENTITY_AUTHORITIES={"PRIVATE_LIMITED":"FEDERAL_SECP","SINGLE_MEMBER_COMPANY":"FE
 PROVINCES={"PUNJAB","SINDH","KHYBER_PAKHTUNKHWA","BALOCHISTAN","ISLAMABAD_CAPITAL_TERRITORY","GILGIT_BALTISTAN","AZAD_JAMMU_AND_KASHMIR"}
 TRANSITIONS={"SUBMITTED":{"UNDER_REVIEW","REJECTED"},"UNDER_REVIEW":{"ACTIVE","REJECTED"},"ACTIVE":{"SUSPENDED","DISSOLVED"},"SUSPENDED":{"ACTIVE","DISSOLVED"}}
 PREFIX={"FEDERAL_SECP":"PK-FBR","PROVINCIAL_REGISTRAR":"PK-PBR"}
+OIDC_REQUIRED=os.getenv("OIDC_REQUIRED","false").lower()=="true"
+OIDC_ISSUER=os.getenv("OIDC_ISSUER","http://localhost:8088/oidc")
+OIDC_AUDIENCE=os.getenv("OIDC_API_AUDIENCE","pakistan-xroad-apis")
+OIDC_JWKS_URL=os.getenv("OIDC_JWKS_URL","http://oidc-provider:8000/.well-known/jwks.json")
+OIDC_JWKS=jwt.PyJWKClient(OIDC_JWKS_URL,cache_keys=True,lifespan=300)
+def verified_oidc(authorization:str|None):
+    if not authorization or not authorization.startswith("Bearer "): raise HTTPException(status_code=401,detail="OIDC bearer token required.")
+    try:
+        raw=authorization[7:]
+        key=OIDC_JWKS.get_signing_key_from_jwt(raw).key
+        return jwt.decode(raw,key,algorithms=["RS256"],issuer=OIDC_ISSUER,audience=OIDC_AUDIENCE,options={"require":["exp","iat","sub","iss","aud"]})
+    except Exception as exc:
+        raise HTTPException(status_code=401,detail="OIDC access token validation failed.") from exc
 def get_db():
     db=SessionLocal()
     try: yield db
     finally: db.close()
-def require_registrar_key(x_registry_admin_key:str|None=Header(default=None),db:Session=Depends(get_db)):
+def require_registrar_key(x_registry_admin_key:str|None=Header(default=None),authorization:str|None=Header(default=None),db:Session=Depends(get_db)):
+    if OIDC_REQUIRED:
+        claims=verified_oidc(authorization)
+        roles=claims.get("roles",[]); authority=claims.get("authority"); province=claims.get("province")
+        if not isinstance(roles,list) or not set(roles).intersection({"REGISTRAR","SUPERVISOR","AUDITOR"}): raise HTTPException(status_code=403,detail="Business-registry registrar role required.")
+        if authority not in {"FEDERAL_SECP","PROVINCIAL_REGISTRAR"}: raise HTTPException(status_code=403,detail="Business-registry authority claim required.")
+        if authority=="PROVINCIAL_REGISTRAR" and province not in PROVINCES: raise HTTPException(status_code=403,detail="Valid provincial jurisdiction claim required.")
+        if authority=="FEDERAL_SECP" and province is not None: raise HTTPException(status_code=403,detail="Federal registrar cannot carry a provincial scope.")
+        return {"registrar_id":claims.get("registrar_id") or claims.get("actor_id") or claims["sub"],"authority":authority,"province":province,"roles":roles,"legacy":False}
     if x_registry_admin_key:
         # Managed credentials are checked first so a broken transitional JSON setting
         # cannot prevent a valid database-issued credential from authenticating.
@@ -96,7 +117,11 @@ async def lifespan(_:FastAPI):
     yield
 app=FastAPI(title="Pakistan National Business Registry (Synthetic)",version="0.1.0",description="Federal and provincial business registry demonstrator. Not an official government or SECP service; no legally valid registration is issued.",lifespan=lifespan)
 
-def require_provisioning_key(x_registry_provisioning_key:str|None=Header(default=None)):
+def require_provisioning_key(x_registry_provisioning_key:str|None=Header(default=None),authorization:str|None=Header(default=None)):
+    if OIDC_REQUIRED:
+        claims=verified_oidc(authorization)
+        if "CREDENTIAL_ADMIN" not in claims.get("roles",[]): raise HTTPException(status_code=403,detail="Credential administration role required.")
+        return claims.get("operator_id") or claims.get("actor_id") or claims["sub"]
     if not x_registry_provisioning_key:
         raise HTTPException(status_code=401,detail="Credential provisioning authorization required.")
     configured=os.getenv("BUSINESS_REGISTRY_PROVISIONERS","[]")
