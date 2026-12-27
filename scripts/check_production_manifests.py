@@ -37,7 +37,7 @@ def check_manifest(path: Path) -> list[str]:
             errors.append(f"{display_path}: forbidden {label}")
 
     for number, line in enumerate(text.splitlines(), start=1):
-        match = re.match(r"^\s*image\s*:\s*['\"]?([^\s'"]+)", line)
+        match = re.match(r"""^\s*image\s*:\s*['"]?([^\s'"]+)""", line)
         if match and not re.search(r"@sha256:[0-9a-fA-F]{64}$", match.group(1)):
             errors.append(
                 f"{path.relative_to(ROOT)}:{number}: image must be pinned by sha256 digest"
