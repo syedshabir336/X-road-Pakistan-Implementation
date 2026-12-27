@@ -125,7 +125,7 @@ def workflow(application_id: str, payload: WorkflowIn, user: dict = Depends(auth
     if user.get("subject") == record.applicant_subject:
         raise HTTPException(status_code=403, detail="Applicants cannot review or decide their own applications.")
     roles = set(user.get("roles", []))
-    if payload.action == "START_REVIEW" and not roles & {"REGISTRAR", "DISTRICT_ADMIN", "PROVINCIAL_ADMIN"}:
+    if payload.action == "START_REVIEW" and not roles & {"DISTRICT_ADMIN", "PROVINCIAL_ADMIN"}:
         raise HTTPException(status_code=403, detail="Registrar or district authority role required.")
     if payload.action in {"FIELD_VERIFY", "APPROVE", "REJECT", "ISSUE", "REVOKE"} and "DISTRICT_ADMIN" not in roles and "PROVINCIAL_ADMIN" not in roles:
         raise HTTPException(status_code=403, detail="District authority role required.")
@@ -154,8 +154,8 @@ def workflow(application_id: str, payload: WorkflowIn, user: dict = Depends(auth
             raise HTTPException(status_code=422, detail="A reason for rejection is required.")
         record.rejection_reason = payload.note
     if payload.action == "ISSUE":
-        if record.approved_by == user["subject"]:
-            raise HTTPException(status_code=403, detail="A different officer must issue after approval.")
+        if record.approved_by == user["subject"] or record.verified_by == user["subject"]:
+            raise HTTPException(status_code=403, detail="The issuer must be different from both verifier and approving officer.")
         if payload.expires_at and payload.expires_at <= datetime.now(timezone.utc):
             raise HTTPException(status_code=422, detail="Expiry must be in the future.")
         record.certificate_number = f"BA-{record.certificate_type}-{uuid4().hex[:12].upper()}"
