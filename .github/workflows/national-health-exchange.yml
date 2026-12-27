@@ -11,6 +11,8 @@ on:
     paths:
       - "apps/federal/health-information-exchange/**"
       - "apps/federal/health-identity-registry/**"
+      - "apps/federal/synthetic-foreign-national-registry/**"
+      - "xroad/contracts/foreign-national-registry.openapi.json"
       - ".github/workflows/national-health-exchange.yml"
 jobs:
   health-exchange:
