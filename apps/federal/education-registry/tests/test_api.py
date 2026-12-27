@@ -530,6 +530,9 @@ def test_wifaq_madrasa_qualification_ibcc_attestation_and_equivalence(client):
   "credential_id":credential.json()["credential_id"],"requested_equivalence":"SSC",
   "additional_subjects_passed":["Urdu","English","Pakistan Studies"]})
  assert application.status_code==201,application.text
+ own_applications=client.get("/api/v1/education/ibcc/applications",headers=h("student_madrasa"))
+ assert own_applications.status_code==200
+ assert own_applications.json()[0]["additional_subjects_passed"]==["ENGLISH","PAKISTAN_STUDIES","URDU"]
  # Wifaq's Aama credential is not allowed to be submitted as HSSC equivalence.
  wrong_equivalence=client.post("/api/v1/education/ibcc/applications",headers=h("student_madrasa"),json={
   "credential_id":credential.json()["credential_id"],"requested_equivalence":"HSSC",
