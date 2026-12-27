@@ -17,7 +17,6 @@ def init():
   d.executescript("""
   CREATE TABLE IF NOT EXISTS passport_assertions(passport_fp TEXT PRIMARY KEY,country TEXT NOT NULL,expiry TEXT NOT NULL,status TEXT NOT NULL,subject_ref TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS visa_assertions(visa_fp TEXT PRIMARY KEY,passport_fp TEXT NOT NULL,category TEXT NOT NULL,expiry TEXT NOT NULL,status TEXT NOT NULL,visa_ref TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS border_movements(movement_id TEXT PRIMARY KEY,passport_fp TEXT NOT NULL,movement TEXT NOT NULL,occurred_on TEXT NOT NULL,port_code TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS provincial_assertions(reference_fp TEXT PRIMARY KEY,passport_fp TEXT NOT NULL,province_code TEXT NOT NULL,status TEXT NOT NULL,reference TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS xroad_audit(event_id TEXT PRIMARY KEY,caller TEXT NOT NULL,service TEXT NOT NULL,request_id TEXT NOT NULL,decision TEXT NOT NULL,occurred_at TEXT NOT NULL);
   """)
@@ -26,7 +25,6 @@ def init():
   d.execute("INSERT OR IGNORE INTO passport_assertions VALUES(?,?,?,?,?)",(p,"US","2035-12-31","ACTIVE","FOREIGN-DEMO-0001"))
   d.execute("INSERT OR IGNORE INTO visa_assertions VALUES(?,?,?,?,?,?)",(fp("VISA:DEMO-VISA-001"),p,"BUSINESS","2035-12-31","VALID","VISA-DEMO-0001"))
   d.execute("INSERT OR IGNORE INTO visa_assertions VALUES(?,?,?,?,?,?)",(fp("VISA:DEMO-VISA-002"),p,"VISIT","2020-01-01","VALID","VISA-DEMO-0002"))
-  d.execute("INSERT OR IGNORE INTO border_movements VALUES(?,?,?,?,?)",("MOVE-DEMO-001",p,"ENTRY","2026-01-10","KHI"))
   d.execute("INSERT OR IGNORE INTO provincial_assertions VALUES(?,?,?,?,?)",(fp("PROV:SD:DEMO-REGISTERED"),p,"SD","ACTIVE","REG-DEMO-SD-001"))
 def caller_context(xroad_client:str|None=Header(default=None,alias="X-Road-Client"),request_id:str|None=Header(default=None,alias="X-Request-ID"),ingress_token:str|None=Header(default=None,alias="X-Trusted-Ingress-Token")):
  expected=os.getenv("FOREIGN_REGISTRY_INGRESS_TOKEN","")
@@ -77,9 +75,3 @@ def verify_province(p:ProvinceQuery,ctx=Depends(caller_context)):
  status=row["status"] if row else "NOT_FOUND"
  audit(ctx,"ProvincialForeignerRegistration",status)
  return {"province_code":p.province_code,"registration_status":status,"assertion_source":"SYNTHETIC_PROVINCIAL_REGISTRATION_REGISTRY","data_classification":"SYNTHETIC"}
-@app.get("/api/v1/border-movements")
-def movements(passport_number:str,issuing_country:str,ctx=Depends(caller_context)):
- key=fp("PASSPORT:"+issuing_country+":"+passport_number)
- with connect() as d: rows=d.execute("SELECT movement,occurred_on,port_code FROM border_movements WHERE passport_fp=? ORDER BY occurred_on DESC LIMIT 20",(key,)).fetchall()
- audit(ctx,"BorderMovementHistory","ALLOW")
- return {"movements":[dict(r) for r in rows],"data_classification":"SYNTHETIC"}
