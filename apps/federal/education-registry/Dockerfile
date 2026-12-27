@@ -8,5 +8,6 @@ COPY portal ./portal
 COPY national-portal ./national-portal
 COPY university-portal ./university-portal
 COPY ibcc-portal ./ibcc-portal
+COPY board-portal ./board-portal
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
