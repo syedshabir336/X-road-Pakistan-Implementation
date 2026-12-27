@@ -83,7 +83,7 @@ The private token is not an X-Road credential. It binds the authenticated Securi
 SQLite remains the default local/demo backend. To run the provider against PostgreSQL, install the pinned dependencies and set `FOREIGN_REGISTRY_DATABASE_URL` to a PostgreSQL connection URL, for example:
 
 ```bash
-FOREIGN_REGISTRY_DATABASE_URL=postgresql://registry_app:CHANGE_ME@postgres:5432/foreign_registry
+FOREIGN_REGISTRY_DATABASE_URL=postgresql://pakistan_gov:CHANGE_ME@db:5432/pakistan_gov
 ```
 
 When `FOREIGN_REGISTRY_DATABASE_URL` is set, it takes precedence over `FOREIGN_REGISTRY_DATABASE`. The PostgreSQL adapter preserves the provider's parameterized query interface and transaction boundaries; `INSERT OR IGNORE` seed operations are translated to PostgreSQL conflict handling. Keep the database on a private network, use TLS where traffic crosses hosts, and provision credentials through the deployment secret manager rather than committing them to `.env` files.
