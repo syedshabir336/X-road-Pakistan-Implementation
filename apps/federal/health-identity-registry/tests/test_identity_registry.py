@@ -10,7 +10,13 @@ def client(tmp_path,monkeypatch):
     monkeypatch.setattr(api,"PEPPER","test-only-pepper")
     monkeypatch.setenv("NHI_REGISTRAR_TOKENS",json.dumps({"registrar-secret":{"actor_id":"registrar-demo","roles":["REGISTRAR"]}}))
     monkeypatch.setenv("NHI_PATIENT_TOKENS",json.dumps({"patient-secret":"npi-demo-patient1"}))
-    monkeypatch.setattr(api,"xroad_post",lambda env,payload: ({"identity_status":"VERIFIED"} if "PASSPORT" in env else ({"visa_status":"VALID","visa_category":"BUSINESS","visa_expiry":future()} if "VISA" in env else {"registration_status":"VERIFIED"})))
+    def mock_xroad(env,payload):
+        if "PASSPORT" in env: return {"identity_status":"VERIFIED"}
+        if "VISA" in env:
+            expired=payload.get("visa_reference")=="DEMO-VISA-002"
+            return {"visa_status":"EXPIRED" if expired else "VALID","visa_category":"VISIT" if expired else "BUSINESS","visa_expiry":"2020-01-01" if expired else future()}
+        return {"registration_status":"VERIFIED"}
+    monkeypatch.setattr(api,"xroad_post",mock_xroad)
     with TestClient(api.app) as c: yield c
 
 H={"Authorization":"Bearer registrar-secret"}
@@ -33,7 +39,7 @@ def test_foreigner_has_separate_identity_and_visa_status(client):
 
 def test_expired_foreigner_visa_does_not_change_identity_status(client):
     past=(date.today()-timedelta(days=1)).isoformat()
-    r=client.post("/api/v1/identities/foreigners",headers=H,json={"full_name":"Expired Demo","passport_number":"DEMO-VERIFIED","passport_country":"GB","passport_expiry":future(),"visa_reference":"DEMO-VISA-002","visa_category":"VISIT","visa_expiry":past})
+    r=client.post("/api/v1/identities/foreigners",headers=H,json={"full_name":"Expired Demo","passport_number":"DEMO-VERIFIED","passport_country":"US","passport_expiry":future(),"visa_reference":"DEMO-VISA-002","visa_category":"VISIT","visa_expiry":past})
     npi=r.json()["npi"]
     result=client.post(f"/api/v1/identities/{npi}/verify",headers=H).json()
     assert result["identity_status"]=="VERIFIED"
