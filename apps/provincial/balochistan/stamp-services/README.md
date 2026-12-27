@@ -9,7 +9,7 @@ Standalone sandbox-first pilot for the Government of Balochistan workflow. This 
 - Province/district capture and configurable instrument codes.
 - Fee schedules are empty by default. No stamp duty rates are guessed or embedded. An authorized provincial treasury / Board of Revenue notification must be loaded with its effective dates, instrument mapping, authority reference and approval before quoting a fee. Effective-date checks use the Pakistan civil date (`Asia/Karachi`), and impossible calendar dates are rejected.
 - Treasury payment is deliberately unavailable until an approved payment provider and treasury reconciliation contract are implemented. An application cannot be marked paid by a browser action. The signed treasury webhook verifies an HMAC callback, currency and exact assessed amount, rejects receipt/payment-reference reuse across applications, and accepts only an exact repeat callback as idempotent.
-- Officers can retrieve a bounded application event history through a protected audit endpoint. New events use a per-application SHA-256 hash chain; the endpoint verifies the full chain before returning a page and flags older unsealed events. This detects accidental or partial record alteration, but is not a tamper-proof ledger against a database administrator who can rewrite the whole chain. Production should anchor signed chain heads in independently controlled immutable storage. Officer approval and document issuance are disabled until a secret is configured. Issuance requires approval and a treasury receipt. Notarization is never auto-issued: a licensed notary must verify identity, witness execution and make the legally required register/seal entry.
+- Officers can retrieve a bounded application event history through a protected audit endpoint. New events use a per-application SHA-256 hash chain; the endpoint verifies the full chain before returning a page and flags older unsealed events. This detects accidental or partial record alteration, but is not a tamper-proof ledger against a database administrator who can rewrite the whole chain. Production should anchor signed chain heads in independently controlled immutable storage. Officer review and document issuance require individually authenticated officer accounts with role permissions and (where applicable) district scope. Issuance requires approval and a treasury receipt. Notarization is never auto-issued: a licensed notary must verify identity, witness execution and make the legally required register/seal entry.
 - Appointment requests require a valid ISO 8601 date/time with an explicit UTC offset and reject past times. The portal explicitly separates an appointment from legal notarization. Remote notarization and electronic signatures must not be enabled until the applicable Balochistan law, rules and government policy expressly permit them.
 
 ## Run locally
@@ -24,13 +24,17 @@ python -m pytest -q
 
 The test suite creates a fresh temporary SQLite database for each test and does not use or clear the default local sandbox database.
 
-Open http://127.0.0.1:8000 for the portal and /docs for the API. The officer-only event history is available at `GET /api/v1/balochistan/stamp-services/applications/{reference}/audit` with the `X-Officer-Key` header.
+Open http://127.0.0.1:8000 for the portal and /docs for the API. The officer-only event history is available at `GET /api/v1/balochistan/stamp-services/applications/{reference}/audit` with an `Authorization: Bearer <token>` header.
 
 ## Configuration
 
 - `BALOCHISTAN_STAMP_DATABASE_URL`: isolated database (defaults to local SQLite).
 - `BALOCHISTAN_TREASURY_WEBHOOK_SECRET`: secret shared only with the authenticated treasury callback integration; unset means callback disabled.
-- `BALOCHISTAN_STAMP_OFFICER_API_KEY`: provincial officer API credential; unset means review and issuance disabled.
+- `BALOCHISTAN_OFFICER_BOOTSTRAP_SECRET`: one-time secret required to create the first provincial administrator through `POST /api/v1/balochistan/stamp-services/officers/bootstrap`. Configure it through a secret manager, perform bootstrap over TLS, then remove the secret from the runtime environment.
+
+Officer authentication is independent of a government identity provider in this pilot. Passwords are stored as PBKDF2-HMAC-SHA256 hashes; successful login issues a random opaque bearer token whose SHA-256 hash alone is stored server-side. Sessions expire after eight hours and can be revoked on logout or immediately when an account is revoked. The provincial administrator can provision and list accounts and revoke accounts. Roles are `district_officer` (review and audit within the assigned district), `reviewer` (review across districts), `fee_manager` (fee-schedule writes), and `issuer` (document issuance); `provincial_admin` manages accounts and has all pilot permissions. Account provisioning enforces district assignment for district officers. The shared `X-Officer-Key` mechanism has been removed.
+
+This standalone authentication is a pilot control, not production-grade identity proofing. Before production, add MFA, login throttling/lockout, password reset and rotation, security event monitoring, TLS-only deployment, secret rotation, independent penetration testing and a documented officer offboarding process.
 
 Never expose the officer key or webhook secret to a browser. Production requires managed secrets, TLS, role-based officer identity, MFA, secure document storage, retention controls, rate limits, CSRF/CORS policy, monitoring, backups, independent security testing, signed treasury integration and independently anchored audit-chain checkpoints.
 
