@@ -457,9 +457,8 @@ def submit_program_recognition(payload: ProgramRecognitionIn,
         RecognizedProgram.status.in_({"PENDING", "APPROVED"}))).all()
     duplicate = next((candidate for candidate in duplicate_candidates
                       if candidate.status == "PENDING" or
-                      (datetime.strptime(candidate.valid_from, "%Y-%m-%d").date() <= today and
-                       (candidate.valid_until is None or
-                        today <= datetime.strptime(candidate.valid_until, "%Y-%m-%d").date()))), None)
+                      candidate.valid_until is None or
+                      datetime.strptime(candidate.valid_until, "%Y-%m-%d").date() >= today), None)
     if duplicate:
         raise HTTPException(status_code=409, detail="A pending or approved record already exists for this campus and program")
     row = RecognizedProgram(recognition_id=str(uuid.uuid4()), institution_id=institution.institution_id,
