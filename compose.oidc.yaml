@@ -1,0 +1,25 @@
+services:
+  oidc-provider:
+    build: ./apps/federal/oidc-provider
+    container_name: pakgov-oidc-provider
+    environment:
+      OIDC_DATABASE: /data/oidc.db
+      OIDC_SIGNING_KEY: /data/signing-key.pem
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-sehat-portal}
+      OIDC_API_AUDIENCE: ${OIDC_API_AUDIENCE:-pakistan-xroad-apis}
+      OIDC_REDIRECT_URIS: ${OIDC_REDIRECT_URIS:-http://localhost:8088/callback,http://127.0.0.1:8088/callback}
+      OIDC_BOOTSTRAP_USERS: ${OIDC_BOOTSTRAP_USERS:-}
+    volumes:
+      - oidc-data:/data
+    networks: [xroad-network]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  oidc-data:
