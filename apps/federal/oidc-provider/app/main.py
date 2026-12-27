@@ -1,7 +1,7 @@
 """OIDC provider."""
 import os, sqlite3, json, time, uuid, secrets, hashlib, base64
 from pathlib import Path
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from urllib.parse import parse_qs, urlencode
 import jwt
 from fastapi import FastAPI, Request, HTTPException
@@ -17,10 +17,14 @@ AUDIENCE=os.getenv("OIDC_API_AUDIENCE","pakistan-xroad-apis")
 TTL=600
 PRIVATE=PUBLIC=KID=None
 
+@contextmanager
 def connect():
     Path(DB).parent.mkdir(parents=True,exist_ok=True)
-    c=sqlite3.connect(DB,timeout=10); c.row_factory=sqlite3.Row
-    return c
+    c=sqlite3.connect(DB,timeout=10,isolation_level=None); c.row_factory=sqlite3.Row
+    try:
+        yield c
+    finally:
+        c.close()
 
 def b64u(x): return base64.urlsafe_b64encode(x).rstrip(b"=").decode()
 def digest(x): return hashlib.sha256(x.encode()).hexdigest()
