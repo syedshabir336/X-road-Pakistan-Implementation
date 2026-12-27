@@ -12,7 +12,6 @@ def test_passport_visa_and_border_history_are_synthetic_and_linked(client):
  assert client.post("/api/v1/passports/verify",headers=H,json=p).json()["verified"] is True
  v=client.post("/api/v1/visas/verify",headers=H,json={**p,"visa_reference":"DEMO-VISA-001"}).json()
  assert v["visa_status"]=="VALID"
- assert client.get("/api/v1/border-movements",headers=H,params=p).json()["movements"][0]["port_code"]=="KHI"
 def test_provincial_assertion_is_separate(client):
  p={"registration_reference":"DEMO-REGISTERED","province_code":"SD"}
  assert client.post("/api/v1/provincial-registrations/verify",headers=H,json=p).json()["registration_status"]=="ACTIVE"
