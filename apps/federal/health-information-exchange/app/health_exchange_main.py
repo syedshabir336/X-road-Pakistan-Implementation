@@ -23,6 +23,7 @@ def initialize():
         CREATE TABLE IF NOT EXISTS consents(consent_id TEXT PRIMARY KEY,patient_key TEXT NOT NULL,organization_id TEXT NOT NULL,resource_types TEXT NOT NULL,expires_at TEXT NOT NULL,revoked_at TEXT,created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS audit(event_id TEXT PRIMARY KEY,patient_key TEXT NOT NULL,actor_id TEXT NOT NULL,organization_id TEXT,action TEXT NOT NULL,outcome TEXT NOT NULL,purpose TEXT NOT NULL,occurred_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS prescriptions(prescription_id TEXT PRIMARY KEY,patient_key TEXT NOT NULL,provider_id TEXT NOT NULL,prescriber_id TEXT NOT NULL,medication_label TEXT NOT NULL,dosage_text TEXT NOT NULL,valid_until TEXT NOT NULL,status TEXT NOT NULL,created_at TEXT NOT NULL,dispensed_at TEXT,pharmacy_id TEXT,idempotency_key TEXT UNIQUE);
+        CREATE TABLE IF NOT EXISTS identity_links(npi TEXT PRIMARY KEY,patient_key TEXT NOT NULL UNIQUE,linked_at TEXT NOT NULL);
         """)
     with dbopen(PROVIDER_DB) as d:
         d.executescript("""CREATE TABLE IF NOT EXISTS clinical_resources(provider_id TEXT NOT NULL,resource_id TEXT NOT NULL,patient_key TEXT NOT NULL,resource_type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(provider_id,resource_id)); CREATE INDEX IF NOT EXISTS ix_provider_patient ON clinical_resources(provider_id,patient_key);""")
@@ -35,10 +36,18 @@ def mapping(name):
 def token(auth):
     if not auth or not auth.startswith("Bearer "): raise HTTPException(401,detail="Bearer authentication required.")
     return auth[7:]
+def canonical_patient_key(value):
+    if isinstance(value,str) and value.startswith("npi-demo-"):
+        with dbopen(EXCHANGE_DB) as d:
+            row=d.execute("SELECT patient_key FROM identity_links WHERE npi=?",(value,)).fetchone()
+        if not row: raise HTTPException(404,detail="NPI is not linked to a health-exchange patient.")
+        return row["patient_key"]
+    if not isinstance(value,str) or not value.startswith("demo-"): raise HTTPException(422,detail="Unsupported synthetic patient identifier.")
+    return value
 def patient(authorization:str|None=Header(default=None)):
     key=mapping("HEALTH_PATIENT_TOKENS").get(token(authorization))
-    if not isinstance(key,str) or not key.startswith("demo-"): raise HTTPException(401,detail="Patient authentication failed.")
-    return key
+    if not isinstance(key,str) or not (key.startswith("demo-") or key.startswith("npi-demo-")): raise HTTPException(401,detail="Patient authentication failed.")
+    return canonical_patient_key(key)
 def clinician(authorization:str|None=Header(default=None)):
     actor=mapping("HEALTH_CLINICIAN_TOKENS").get(token(authorization))
     if not isinstance(actor,dict) or "CLINICIAN" not in actor.get("roles",[]) or not actor.get("actor_id") or not actor.get("organization_id"): raise HTTPException(401,detail="Clinician authentication failed.")
@@ -76,6 +85,23 @@ def ready():
         with dbopen(PROVIDER_DB) as d:d.execute("SELECT 1")
     except sqlite3.Error: raise HTTPException(503,detail="Database unavailable.")
     return {"status":"ready","data_classification":"SYNTHETIC"}
+class IdentityLinkIn(BaseModel):
+    npi:str=Field(pattern=r"^npi-demo-[a-f0-9]{32}$")
+    patient_key:str=Field(pattern=r"^demo-[A-Za-z0-9-]{3,80}$")
+@app.post("/api/v1/identity-links",status_code=201)
+def create_identity_link(p:IdentityLinkIn,x_identity_link_key:str|None=Header(default=None)):
+    import hmac
+    expected=os.getenv("HEALTH_IDENTITY_LINK_TOKEN","")
+    if not expected or not x_identity_link_key or not hmac.compare_digest(expected,x_identity_link_key):
+        raise HTTPException(401,detail="Authorized identity-link service required.")
+    with dbopen(EXCHANGE_DB) as d:
+        existing=d.execute("SELECT npi,patient_key FROM identity_links WHERE npi=? OR patient_key=?",(p.npi,p.patient_key)).fetchone()
+        if existing:
+            if existing["npi"]==p.npi and existing["patient_key"]==p.patient_key:
+                return {"status":"LINKED","npi":p.npi,"data_classification":"SYNTHETIC"}
+            raise HTTPException(409,detail="NPI or health-exchange patient key is already linked.")
+        d.execute("INSERT INTO identity_links VALUES(?,?,?)",(p.npi,p.patient_key,iso()))
+    return {"status":"LINKED","npi":p.npi,"data_classification":"SYNTHETIC"}
 @app.post("/api/v1/providers/{provider_id}/patients/{patient_key}/records",status_code=201)
 def submit_record(provider_id:str,patient_key:str,payload:RecordIn,actor:str=Depends(provider)):
     if actor!=provider_id: raise HTTPException(403,detail="Provider identity mismatch.")
@@ -95,6 +121,7 @@ def submit_record(provider_id:str,patient_key:str,payload:RecordIn,actor:str=Dep
     return {"status":"accepted","provider_id":provider_id,"resource_id":rid,"resource_type":kind,"data_classification":"SYNTHETIC"}
 @app.post("/api/v1/patients/{patient_key}/consents",status_code=201)
 def grant(patient_key:str,p:ConsentIn,owner:str=Depends(patient)):
+    patient_key=canonical_patient_key(patient_key)
     if owner!=patient_key: raise HTTPException(403,detail="Cannot grant consent for another patient.")
     if any(x not in RESOURCE_TYPES for x in p.resource_types): raise HTTPException(422,detail="Unsupported resource type.")
     if p.expires_at.tzinfo is None or p.expires_at<=now(): raise HTTPException(422,detail="Consent expiry must be future-dated and timezone-aware.")
@@ -104,6 +131,7 @@ def grant(patient_key:str,p:ConsentIn,owner:str=Depends(patient)):
     return {"consent_id":cid,"status":"ACTIVE","expires_at":p.expires_at.isoformat()}
 @app.post("/api/v1/patients/{patient_key}/consents/{consent_id}/revoke")
 def revoke(patient_key:str,consent_id:str,owner:str=Depends(patient)):
+    patient_key=canonical_patient_key(patient_key)
     if owner!=patient_key: raise HTTPException(403,detail="Cannot revoke another patient's consent.")
     with dbopen(EXCHANGE_DB) as d:
         cur=d.execute("UPDATE consents SET revoked_at=? WHERE consent_id=? AND patient_key=? AND revoked_at IS NULL",(iso(),consent_id,patient_key))
@@ -122,11 +150,13 @@ def get_records(key,types=None):
     return out
 @app.get("/api/v1/patients/{patient_key}/records")
 def own_records(patient_key:str,owner:str=Depends(patient)):
+    patient_key=canonical_patient_key(patient_key)
     if owner!=patient_key: raise HTTPException(403,detail="Cannot view another patient's records.")
     records=get_records(patient_key); audit(patient_key,"patient:"+patient_key,None,"RECORDS_READ","SUCCESS","PATIENT_ACCESS")
     return {"patient_key":patient_key,"records":records,"record_count":len(records),"source_providers":sorted({r["provider_id"] for r in records}),"coverage_note":"Only records from connected providers are shown.","data_classification":"SYNTHETIC"}
 @app.get("/api/v1/clinicians/patients/{patient_key}/records")
 def clinician_records(patient_key:str,actor:dict=Depends(clinician)):
+    patient_key=canonical_patient_key(patient_key)
     with dbopen(EXCHANGE_DB) as d: grants=d.execute("SELECT resource_types,expires_at FROM consents WHERE patient_key=? AND organization_id=? AND revoked_at IS NULL",(patient_key,actor["organization_id"])).fetchall()
     allowed=set()
     for g in grants:
@@ -165,6 +195,7 @@ def dispense_rx(prescription_id:str,p:DispenseIn,pharmacy_id:str=Depends(pharmac
     return {"prescription_id":prescription_id,"status":"DISPENSED_DEMO","pharmacy_id":pharmacy_id}
 @app.get("/api/v1/patients/{patient_key}/access-history")
 def access_history(patient_key:str,owner:str=Depends(patient)):
+    patient_key=canonical_patient_key(patient_key)
     if owner!=patient_key: raise HTTPException(403,detail="Cannot view another patient's history.")
     with dbopen(EXCHANGE_DB) as d: rows=d.execute("SELECT actor_id,organization_id,action,outcome,purpose,occurred_at FROM audit WHERE patient_key=? ORDER BY occurred_at DESC LIMIT 200",(patient_key,)).fetchall()
     return {"patient_key":patient_key,"events":[dict(r) for r in rows],"data_classification":"SYNTHETIC"}
