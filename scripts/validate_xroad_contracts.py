@@ -95,7 +95,19 @@ def main() -> int:
     assert foreign_contract["info"]["title"].startswith("Synthetic Foreign National Registry")
     assert "not an official" in foreign_contract["info"]["description"].lower()
 
-    print(f"Validated {len(known)} proposed member/subsystem identifiers, {len(consumers)} education allow-listed consumers, 1 education operation and {len(foreign_paths)} synthetic foreign-national operations.")
+    foreign_policy = load(XROAD / "policies" / "foreign-national-registry-access.json")
+    foreign_consumer = foreign_policy["consumers"][0]
+    foreign_consumer_id = client_id(foreign_consumer["x_road_instance"], foreign_consumer["member_class"], foreign_consumer["member_code"], foreign_consumer["subsystem_code"])
+    assert foreign_consumer_id in known
+    assert foreign_policy["status"] == "DRAFT_SYNTHETIC_ONLY"
+    assert foreign_policy["controls"]["deny_by_default"] is True
+    assert foreign_policy["controls"]["require_provider_mtls_ingress"] is True
+    assert foreign_policy["controls"]["prohibit_bulk_export"] is True
+    assert foreign_policy["controls"]["prohibit_border_movement_disclosure_to_health_consumers"] is True
+    assert set(foreign_consumer["allowed_operations"]) == {"verifyPassport", "verifyVisa", "verifyProvincialRegistration"}
+    assert foreign_consumer["bulk_access"] is False
+
+    print(f"Validated {len(known)} proposed member/subsystem identifiers, education policy and service, and {len(foreign_paths)} least-privilege foreign-national operations.")
     print("No member registration, live endpoint, external integration, or production trust is implied.")
     return 0
 
