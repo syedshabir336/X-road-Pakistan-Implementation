@@ -30,9 +30,13 @@ Configure the health identity service to call the SS2 client proxy, never the pr
 
 The consumer sends its own X-Road client identifier and a correlation ID. The Security Server provides the transport identity and message integrity. Provider-side caller allow-list is an additional application control, not a substitute for Security Server registration, certificates and service ACLs.
 
-## mTLS ingress\n\nThe profile refuses to start without `FOREIGN_REGISTRY_INGRESS_TOKEN` and the three files in `secrets/foreign-registry-xroad-ingress/`. Follow [the ingress certificate and trust instructions](../../deploy/xroad-foreign-registry-ingress/README.md). The backend is not attached to the X-Road network.\n\n## Local synthetic fixture
+## mTLS ingress
 
-The provider seeds a fictional US passport `DEMO-VERIFIED`, a linked `DEMO-VISA-001`, one fictional entry movement at KHI, and one Sindh registration `DEMO-REGISTERED`. The fixture has no connection to a real traveller or government record.
+The profile refuses to start without `FOREIGN_REGISTRY_INGRESS_TOKEN` and the three files in `secrets/foreign-registry-xroad-ingress/`. Follow [the ingress certificate and trust instructions](../../deploy/xroad-foreign-registry-ingress/README.md). The backend is not attached to the X-Road network.
+
+## Local synthetic fixture
+
+The provider seeds a fictional US passport `DEMO-VERIFIED`, a linked valid visa `DEMO-VISA-001`, an expired visa `DEMO-VISA-002`, and one Sindh registration `DEMO-REGISTERED`. The fixture has no connection to a real traveller or government record.
 
 ## Operator activation gates
 
