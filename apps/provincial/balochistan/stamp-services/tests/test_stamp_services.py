@@ -26,6 +26,28 @@ def client(tmp_path, monkeypatch):
         test_engine.dispose()
 
 
+
+def officer_headers(client, monkeypatch):
+    monkeypatch.setenv("BALOCHISTAN_OFFICER_BOOTSTRAP_SECRET", "test-bootstrap-secret")
+    login = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
+        "username": "provincial-admin", "password": "test-admin-password-123"
+    })
+    if login.status_code != 200:
+        bootstrapped = client.post(
+            "/api/v1/balochistan/stamp-services/officers/bootstrap",
+            headers={"X-Bootstrap-Secret": "test-bootstrap-secret"},
+            json={"username": "provincial-admin", "display_name": "Test Provincial Admin",
+                  "password": "test-admin-password-123"},
+        )
+        assert bootstrapped.status_code == 201
+        login = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
+            "username": "provincial-admin", "password": "test-admin-password-123"
+        })
+    assert login.status_code == 200
+    return {"Authorization": "Bearer " + login.json()["access_token"]}
+
+
+
 def create_application(client, service_type="AFFIDAVIT"):
     return client.post("/api/v1/balochistan/stamp-services/applications", json={
         "service_type": service_type,
@@ -118,9 +140,9 @@ def test_officer_issuance_disabled_without_credentials(client):
 
 def test_authorized_officer_can_publish_a_notified_fee_schedule(client, monkeypatch):
     import app.main as service
-    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    headers = officer_headers(client, monkeypatch)
     response = client.post("/api/v1/balochistan/stamp-services/fee-schedules", headers={
-        "X-Officer-Key": "test-officer-secret"
+        "Authorization": headers["Authorization"]
     }, json={
         "service_type": "STAMP_PAPER",
         "instrument_code": "TEST_INSTRUMENT",
@@ -140,7 +162,7 @@ def test_authorized_officer_can_publish_a_notified_fee_schedule(client, monkeypa
 
 def test_officer_review_handles_requested_appointment_without_fake_notarization(client, monkeypatch):
     import app.main as service
-    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    headers = officer_headers(client, monkeypatch)
     created = create_application(client, "NOTARIZATION")
     ref = created.json()["reference"]
     client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/submit")
@@ -150,13 +172,13 @@ def test_officer_review_handles_requested_appointment_without_fake_notarization(
     })
     reviewed = client.post(
         f"/api/v1/balochistan/stamp-services/applications/{ref}/officer-review?decision=APPROVE",
-        headers={"X-Officer-Key": "test-officer-secret"},
+        headers=headers,
     )
     assert reviewed.status_code == 200
     assert reviewed.json()["status"] == "APPROVED"
     issued = client.post(
         f"/api/v1/balochistan/stamp-services/applications/{ref}/issue?document_reference=TEST-REF-001",
-        headers={"X-Officer-Key": "test-officer-secret"},
+        headers=headers,
     )
     assert issued.status_code == 409
     assert "Notarization cannot be self-issued" in issued.json()["detail"]
@@ -177,10 +199,10 @@ def _fee_payload(instrument_code, effective_from, effective_to=None):
 
 def test_fee_schedule_rejects_inverted_effective_dates(client, monkeypatch):
     import app.main as service
-    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    headers = officer_headers(client, monkeypatch)
     response = client.post(
         "/api/v1/balochistan/stamp-services/fee-schedules",
-        headers={"X-Officer-Key": "test-officer-secret"},
+        headers=headers,
         json=_fee_payload("DATE_ORDER_TEST", "2026-12-31", "2026-01-01"),
     )
     assert response.status_code == 422
@@ -189,11 +211,11 @@ def test_fee_schedule_rejects_inverted_effective_dates(client, monkeypatch):
 def test_fee_schedule_rejects_overlapping_active_periods(client, monkeypatch):
     from datetime import timedelta
     import app.main as service
-    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    headers = officer_headers(client, monkeypatch)
     start_date = service.pakistan_today()
     start = start_date.isoformat()
     end = (start_date + timedelta(days=30)).isoformat()
-    headers = {"X-Officer-Key": "test-officer-secret"}
+    headers = officer_headers(client, monkeypatch)
     first = client.post(
         "/api/v1/balochistan/stamp-services/fee-schedules",
         headers=headers, json=_fee_payload("OVERLAP_TEST", start, end),
@@ -209,11 +231,11 @@ def test_fee_schedule_rejects_overlapping_active_periods(client, monkeypatch):
 def test_future_fee_schedule_is_not_quoted_before_effective_date(client, monkeypatch):
     from datetime import timedelta
     import app.main as service
-    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    headers = officer_headers(client, monkeypatch)
     future = (service.pakistan_today() + timedelta(days=10)).isoformat()
     response = client.post(
         "/api/v1/balochistan/stamp-services/fee-schedules",
-        headers={"X-Officer-Key": "test-officer-secret"},
+        headers=headers,
         json=_fee_payload("FUTURE_FEE_TEST", future),
     )
     assert response.status_code == 201
@@ -337,10 +359,10 @@ def test_treasury_webhook_rejects_payment_reference_reuse_on_another_application
 
 def test_fee_schedule_rejects_impossible_calendar_date(client, monkeypatch):
     import app.main as service
-    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    headers = officer_headers(client, monkeypatch)
     response = client.post(
         "/api/v1/balochistan/stamp-services/fee-schedules",
-        headers={"X-Officer-Key": "test-officer-secret"},
+        headers=headers,
         json=_fee_payload("INVALID_CALENDAR_TEST", "2026-02-30"),
     )
     assert response.status_code == 422
@@ -350,10 +372,10 @@ def test_fee_validity_uses_pakistan_civil_date(client, monkeypatch):
     from datetime import date
     import app.main as service
     monkeypatch.setattr(service, "pakistan_today", lambda: date(2026, 12, 27))
-    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    headers = officer_headers(client, monkeypatch)
     response = client.post(
         "/api/v1/balochistan/stamp-services/fee-schedules",
-        headers={"X-Officer-Key": "test-officer-secret"},
+        headers=headers,
         json=_fee_payload("PAKISTAN_DATE_TEST", "2026-12-28"),
     )
     assert response.status_code == 201
@@ -367,11 +389,11 @@ def test_application_audit_history_requires_officer_and_returns_events(client, m
     created = create_application(client)
     ref = created.json()["reference"]
     denied = client.get(f"/api/v1/balochistan/stamp-services/applications/{ref}/audit")
-    assert denied.status_code == 503
-    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    assert denied.status_code == 401
+    headers = officer_headers(client, monkeypatch)
     response = client.get(
         f"/api/v1/balochistan/stamp-services/applications/{ref}/audit?limit=10",
-        headers={"X-Officer-Key": "test-officer-secret"},
+        headers=headers,
     )
     assert response.status_code == 200
     events = response.json()["events"]
@@ -384,12 +406,12 @@ def test_application_audit_history_requires_officer_and_returns_events(client, m
 
 def test_application_audit_history_rejects_invalid_limit(client, monkeypatch):
     import app.main as service
-    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    headers = officer_headers(client, monkeypatch)
     created = create_application(client)
     ref = created.json()["reference"]
     response = client.get(
         f"/api/v1/balochistan/stamp-services/applications/{ref}/audit?limit=500",
-        headers={"X-Officer-Key": "test-officer-secret"},
+        headers=headers,
     )
     assert response.status_code == 422
 
@@ -397,7 +419,7 @@ def test_application_audit_history_rejects_invalid_limit(client, monkeypatch):
 
 def test_audit_hash_chain_links_events_and_detects_tampering(client, monkeypatch):
     import app.main as service
-    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    headers = officer_headers(client, monkeypatch)
     created = create_application(client)
     ref = created.json()["reference"]
     submitted = client.post(
@@ -405,7 +427,7 @@ def test_audit_hash_chain_links_events_and_detects_tampering(client, monkeypatch
     )
     assert submitted.status_code == 200
     url = f"/api/v1/balochistan/stamp-services/applications/{ref}/audit"
-    headers = {"X-Officer-Key": "test-officer-secret"}
+    headers = officer_headers(client, monkeypatch)
     response = client.get(url, headers=headers)
     assert response.status_code == 200
     body = response.json()
@@ -427,3 +449,88 @@ def test_audit_hash_chain_links_events_and_detects_tampering(client, monkeypatch
     assert tampered.status_code == 200
     assert tampered.json()["integrity"]["valid"] is False
     assert tampered.json()["integrity"]["failed_event_id"] is not None
+
+
+def test_officer_roles_district_scope_and_revocation(client, monkeypatch):
+    admin_headers = officer_headers(client, monkeypatch)
+    created = client.post("/api/v1/balochistan/stamp-services/officers", headers=admin_headers, json={
+        "username": "quetta-reviewer", "display_name": "Quetta Reviewer",
+        "password": "reviewer-password-123", "role": "district_officer", "district": "Quetta",
+    })
+    assert created.status_code == 201
+    login = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
+        "username": "quetta-reviewer", "password": "reviewer-password-123",
+    })
+    assert login.status_code == 200
+    district_headers = {"Authorization": "Bearer " + login.json()["access_token"]}
+
+    quetta = create_application(client)
+    quetta_ref = quetta.json()["reference"]
+    review = client.post(
+        f"/api/v1/balochistan/stamp-services/applications/{quetta_ref}/officer-review?decision=REVIEW",
+        headers=district_headers,
+    )
+    assert review.status_code == 200
+
+    gwadar_payload = {
+        "service_type": "AFFIDAVIT", "instrument_code": "AFFIDAVIT_GENERAL",
+        "district": "Gwadar", "applicant_ref": "synthetic-subject-002",
+        "applicant_name": "Demo Applicant", "contact": "demo@example.invalid",
+        "purpose": "Synthetic test declaration",
+        "document_text": "I declare this is a synthetic document for testing only.",
+    }
+    gwadar = client.post("/api/v1/balochistan/stamp-services/applications", json=gwadar_payload)
+    denied = client.post(
+        f"/api/v1/balochistan/stamp-services/applications/{gwadar.json()['reference']}/officer-review?decision=REVIEW",
+        headers=district_headers,
+    )
+    assert denied.status_code == 403
+
+    forbidden_fee = client.post(
+        "/api/v1/balochistan/stamp-services/fee-schedules", headers=district_headers,
+        json=_fee_payload("RBAC_DENIED", "2026-01-01"),
+    )
+    assert forbidden_fee.status_code == 403
+
+    revoked = client.delete(
+        "/api/v1/balochistan/stamp-services/officers/quetta-reviewer", headers=admin_headers,
+    )
+    assert revoked.status_code == 200
+    after_revoke = client.post(
+        f"/api/v1/balochistan/stamp-services/applications/{quetta_ref}/officer-review?decision=REVIEW",
+        headers=district_headers,
+    )
+    assert after_revoke.status_code == 401
+
+
+def test_officer_bootstrap_is_one_time_and_passwords_are_not_returned(client, monkeypatch):
+    monkeypatch.setenv("BALOCHISTAN_OFFICER_BOOTSTRAP_SECRET", "test-bootstrap-secret")
+    payload = {"username": "root-admin", "display_name": "Root Admin", "password": "strong-password-123"}
+    first = client.post("/api/v1/balochistan/stamp-services/officers/bootstrap",
+        headers={"X-Bootstrap-Secret": "test-bootstrap-secret"}, json=payload)
+    assert first.status_code == 201
+    second = client.post("/api/v1/balochistan/stamp-services/officers/bootstrap",
+        headers={"X-Bootstrap-Secret": "test-bootstrap-secret"}, json=payload)
+    assert second.status_code == 409
+    login = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
+        "username": "root-admin", "password": "strong-password-123",
+    })
+    assert login.status_code == 200
+    listed = client.get("/api/v1/balochistan/stamp-services/officers",
+        headers={"Authorization": "Bearer " + login.json()["access_token"]})
+    assert listed.status_code == 200
+    assert "password_hash" not in listed.text
+    assert "strong-password-123" not in listed.text
+
+
+def test_officer_logout_revokes_session(client, monkeypatch):
+    headers = officer_headers(client, monkeypatch)
+    logout = client.delete("/api/v1/balochistan/stamp-services/officer-session", headers=headers)
+    assert logout.status_code == 200
+    created = create_application(client)
+    response = client.get(
+        f"/api/v1/balochistan/stamp-services/applications/{created.json()['reference']}/audit",
+        headers=headers,
+    )
+    assert response.status_code == 401
+
