@@ -1,8 +1,3 @@
-@router.get("/session")
-def portal_session(actor: Actor = Depends(require("JOB_EMPLOYER", "STUDENT", "NATIONAL_ADMIN"))):
-    return {"actor_id": actor.actor_id, "role": actor.role, "student_ref": actor.student_ref}
-
-
 """National Jobs Portal workflow for the synthetic Pakistan X-Road demonstrator.
 
 Employer onboarding, vacancy publication, quota declarations and citizen applications.
@@ -28,6 +23,11 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from app.main import Actor, AuditEvent, Base, Student, audit, db_session, require
 
 router = APIRouter(prefix="/api/v1/national-jobs", tags=["national-jobs"])
+
+
+@router.get("/session")
+def portal_session(actor: Actor = Depends(require("JOB_EMPLOYER", "STUDENT", "NATIONAL_ADMIN"))):
+    return {"actor_id": actor.actor_id, "role": actor.role, "student_ref": actor.student_ref}
 
 EMPLOYER_TYPES = {"GOVERNMENT_DEPARTMENT", "MINISTRY", "AUTHORITY", "STATUTORY_BODY", "PRIVATE_COMPANY"}
 QUOTA_TYPES = {"OPEN_MERIT", "PROVINCE", "DISTRICT", "LOCAL", "DOMICILE", "WOMEN", "MINORITY", "DISABILITY"}
