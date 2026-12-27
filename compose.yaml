@@ -399,16 +399,17 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # Independent fictional foreign-national registry provider, reachable via SS3 on X-Road.
+  # Independent fictional foreign-national registry API; reachable only through the mTLS ingress.
   foreign-national-registry-api:
     build: ./apps/federal/synthetic-foreign-national-registry
     container_name: pakgov-synthetic-foreign-registry
     environment:
       FOREIGN_REGISTRY_DATABASE: /data/foreign-registry.db
       FOREIGN_REGISTRY_FINGERPRINT_SECRET: ${FOREIGN_REGISTRY_FINGERPRINT_SECRET:-local-demo-only-change-me}
+      FOREIGN_REGISTRY_INGRESS_TOKEN: ${FOREIGN_REGISTRY_INGRESS_TOKEN:-}
     volumes:
       - foreign-national-registry-data:/data
-    networks: [xroad-network]
+    networks: [foreign-registry-backend]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
       interval: 15s
@@ -417,11 +418,28 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  foreign-national-xroad-ingress:
+    image: nginx:1.28-alpine
+    container_name: pakgov-foreign-national-xroad-ingress
+    profiles: ["xroad-foreign-registry"]
+    environment:
+      FOREIGN_REGISTRY_INGRESS_TOKEN: ${FOREIGN_REGISTRY_INGRESS_TOKEN:-}
+    volumes:
+      - ./deploy/xroad-foreign-registry-ingress/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./secrets/foreign-registry-xroad-ingress:/etc/nginx/certs:ro
+    command: ["sh", "-c", "test -n \"$$FOREIGN_REGISTRY_INGRESS_TOKEN\" && test -s /etc/nginx/certs/foreign-registry-provider.crt && test -s /etc/nginx/certs/foreign-registry-provider.key && test -s /etc/nginx/certs/security-server-client-ca.pem && exec nginx -g 'daemon off;'"]
+    networks: [xroad-network, foreign-registry-backend]
+    depends_on:
+      foreign-national-registry-api:
+        condition: service_healthy
+    restart: unless-stopped
+
   # SS3: dedicated provider Security Server for the synthetic foreign-national registry.
   ss3:
     image: niis/xroad-security-server-sidecar:7.8.3
     container_name: pakgov-xroad-ss3-foreign-registry
     hostname: ss3
+    profiles: ["xroad-foreign-registry"]
     environment:
       XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
     ports:
@@ -438,26 +456,8 @@ services:
         condition: service_started
       ca:
         condition: service_started
-      foreign-national-registry-api:
-        condition: service_healthy
-    restart: unless-stopped
-
-  ss3:
-    image: niis/xroad-security-server-sidecar:7.8.3
-    container_name: pakgov-xroad-ss3
-    hostname: ss3
-    environment:
-      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
-    ports:
-      - "127.0.0.1:3000:4000"
-      - "127.0.0.1:3080:8080"
-      - "127.0.0.1:3443:8443"
-    volumes:
-      - ss3-db-data:/var/lib/postgresql/16/main
-      - ss3-conf-data:/etc/xroad
-      - ss3-archive-data:/var/lib/xroad
-    networks: [xroad-network]
-    depends_on: [cs, ca]
+      foreign-national-xroad-ingress:
+        condition: service_started
     restart: unless-stopped
 
 volumes:
@@ -505,5 +505,9 @@ networks:
     internal: true
   education-provider-backend:
     name: pakgov-education-provider-backend
+    driver: bridge
+    internal: true
+  foreign-registry-backend:
+    name: pakgov-foreign-registry-backend
     driver: bridge
     internal: true
