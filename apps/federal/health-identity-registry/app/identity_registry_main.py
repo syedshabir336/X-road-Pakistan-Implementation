@@ -167,7 +167,7 @@ def add_provincial_registration(npi:str,p:ProvincialRegistrationIn,actor:str=Dep
         if person["person_type"]!="FOREIGN_NATIONAL": raise HTTPException(422,detail="Provincial foreigner registration applies only to foreign-national profiles.")
         try:d.execute("INSERT INTO provincial_registrations VALUES(?,?,?,?,?,?)",(npi,p.province_code,fingerprint(p.province_code+":"+p.registration_reference),registration_status,iso(),"XROAD_SYNTHETIC_PROVINCIAL_REGISTRY"))
         except sqlite3.IntegrityError: raise HTTPException(409,detail="A provincial registration for this province already exists.")
-    audit(npi,actor,"PROVINCIAL_FOREIGNER_REGISTRATION_ADDED")
+    audit(npi,actor,"PROVINCIAL_REGISTRATION_"+registration_status)
     return {"npi":npi,"province_code":p.province_code,"registration_status":registration_status,"verification_source":"INTERNAL_XROAD_SYNTHETIC_PROVINCIAL_REGISTRY","data_classification":"SYNTHETIC"}
 @app.get("/api/v1/me")
 def me(npi:str=Depends(patient)):
