@@ -1,0 +1,93 @@
+"""Pakistan Medical & Dental Council National Register national professional registration service.
+
+Development implementation. The statutory council remains the sole authority for
+qualification recognition, licensing decisions, register publication and discipline.
+"""
+import os, sqlite3, uuid, hmac
+from datetime import datetime, timezone
+from pathlib import Path
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+ROOT=Path(__file__).resolve().parent
+DB_PATH=os.getenv("DB_PATH",str(ROOT/"pmdc.sqlite3"))
+STAFF_TOKEN=os.getenv("STAFF_TOKEN","")
+app=FastAPI(title="Pakistan Medical & Dental Council National Register",version="0.1.0",description="Council-owned national registration workflow and public register verification.")
+app.mount("/assets",StaticFiles(directory=ROOT/"portal"),name="assets")
+def now(): return datetime.now(timezone.utc).isoformat()
+def db():
+ c=sqlite3.connect(DB_PATH,timeout=20); c.row_factory=sqlite3.Row; c.execute("PRAGMA foreign_keys=ON"); return c
+@app.on_event("startup")
+def init_db():
+ with db() as c:
+  c.execute("""CREATE TABLE IF NOT EXISTS applications(id TEXT PRIMARY KEY, full_name TEXT NOT NULL,email TEXT NOT NULL,qualification TEXT NOT NULL,institution TEXT NOT NULL,graduation_year INTEGER NOT NULL,category TEXT NOT NULL,details TEXT NOT NULL, evidence_refs TEXT NOT NULL,status TEXT NOT NULL,decision_note TEXT NOT NULL DEFAULT '', registration_no TEXT UNIQUE, submitted_at TEXT NOT NULL, updated_at TEXT NOT NULL)""")
+  c.execute("""CREATE TABLE IF NOT EXISTS register(registration_no TEXT PRIMARY KEY,application_id TEXT NOT NULL UNIQUE,full_name TEXT NOT NULL,qualification TEXT NOT NULL,institution TEXT NOT NULL,category TEXT NOT NULL,status TEXT NOT NULL,issued_at TEXT NOT NULL,valid_until TEXT,FOREIGN KEY(application_id) REFERENCES applications(id))""")
+  c.execute("""CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,actor TEXT NOT NULL,action TEXT NOT NULL,application_id TEXT NOT NULL,detail TEXT NOT NULL,created_at TEXT NOT NULL)""")
+def staff_auth(token):
+ if not STAFF_TOKEN: raise HTTPException(503,"Council staff actions are disabled until STAFF_TOKEN is configured.")
+ if not token or not hmac.compare_digest(token,STAFF_TOKEN): raise HTTPException(401,"Council staff credential invalid.")
+class ApplicationIn(BaseModel):
+ full_name:str=Field(min_length=3,max_length=160)
+ email:str=Field(min_length=5,max_length=254)
+ qualification:str=Field(min_length=2,max_length=180)
+ institution:str=Field(min_length=2,max_length=180)
+ graduation_year:int=Field(ge=1950,le=2100)
+ category:str=Field(pattern="^(MEDICAL|DENTAL)$")
+ registration_pathway:str=Field(pattern="^(PROVISIONAL_LOCAL|PROVISIONAL_FOREIGN|FULL_LOCAL|FULL_FOREIGN|TEMPORARY|RENEWAL)$")
+ practitioner_type:str=Field(pattern="^(MEDICAL|DENTAL)$")
+ nre_neb_status:str=Field(default="NOT_APPLICABLE",pattern="^(NOT_APPLICABLE|PENDING|PASSED|EXEMPTED)$")
+ house_job_completed:bool=False
+ evidence_refs:list[str]=Field(default_factory=list,max_length=20)
+class DecisionIn(BaseModel):
+ decision:str=Field(pattern="^(APPROVE|REJECT|REQUEST_INFORMATION)$")
+ note:str=Field(default="",max_length=2000)
+ valid_until:str|None=None
+@app.get("/")
+def portal(): return FileResponse(ROOT/"portal"/"index.html")
+@app.get("/health")
+def health(): return {"service":"pmdc-national-register","status":"ok","mode":"development"}
+@app.post("/api/v1/applications",status_code=201)
+def submit(payload:ApplicationIn):
+ if payload.category not in {"MEDICAL","DENTAL"}: raise HTTPException(422,"Choose medical or dental register.")
+ aid=str(uuid.uuid4()); stamp=now()
+ with db() as c:
+  c.execute("INSERT INTO applications(id,full_name,email,qualification,institution,graduation_year,category,details,evidence_refs,status,submitted_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(aid,payload.full_name,payload.email,payload.qualification,payload.institution,payload.graduation_year,payload.category,str({"pathway":payload.registration_pathway,"practitioner_type":payload.practitioner_type,"nre_neb_status":payload.nre_neb_status,"house_job_completed":payload.house_job_completed}), "|".join(payload.evidence_refs),"SUBMITTED",stamp,stamp))
+  c.execute("INSERT INTO audit(actor,action,application_id,detail,created_at) VALUES(?,?,?,?,?)",("APPLICANT","APPLICATION_SUBMITTED",aid,payload.category,stamp))
+ return {"application_id":aid,"status":"SUBMITTED","message":"Application received for council review. Submission is not a registration or licence."}
+@app.get("/api/v1/applications/{application_id}")
+def application_status(application_id:str,email:str):
+ with db() as c: row=c.execute("SELECT id,status,category,submitted_at,updated_at,decision_note,registration_no FROM applications WHERE id=? AND lower(email)=lower(?)",(application_id,email)).fetchone()
+ if not row: raise HTTPException(404,"Application not found.")
+ return dict(row)
+@app.get("/api/v1/staff/applications")
+def list_applications(x_council_token:str|None=Header(default=None)):
+ staff_auth(x_council_token)
+ with db() as c: rows=c.execute("SELECT id,full_name,email,qualification,institution,graduation_year,category,details,evidence_refs,status,submitted_at FROM applications ORDER BY submitted_at DESC LIMIT 500").fetchall()
+ return {"applications":[dict(r) for r in rows]}
+@app.post("/api/v1/staff/applications/{application_id}/decision")
+def decide(application_id:str,payload:DecisionIn,x_council_token:str|None=Header(default=None)):
+ staff_auth(x_council_token)
+ with db() as c:
+  row=c.execute("SELECT * FROM applications WHERE id=?",(application_id,)).fetchone()
+  if not row: raise HTTPException(404,"Application not found.")
+  if row["status"] in ("APPROVED","REJECTED"): raise HTTPException(409,"Finalised applications cannot be changed through this endpoint.")
+  status={"APPROVE":"APPROVED","REJECT":"REJECTED","REQUEST_INFORMATION":"INFORMATION_REQUIRED"}[payload.decision]
+  reg=None
+  if payload.decision=="APPROVE":
+   reg="PMDC-"+datetime.now(timezone.utc).strftime("%Y")+"-"+uuid.uuid4().hex[:8].upper()
+   c.execute("INSERT INTO register(registration_no,application_id,full_name,qualification,institution,category,status,issued_at,valid_until) VALUES(?,?,?,?,?,?,?,?,?)",(reg,application_id,row["full_name"],row["qualification"],row["institution"],row["category"],"ACTIVE",now(),payload.valid_until))
+  c.execute("UPDATE applications SET status=?,decision_note=?,registration_no=?,updated_at=? WHERE id=?",(status,payload.note,reg,now(),application_id))
+  c.execute("INSERT INTO audit(actor,action,application_id,detail,created_at) VALUES(?,?,?,?,?)",("COUNCIL_STAFF",status,application_id,payload.note,now()))
+ return {"application_id":application_id,"status":status,"registration_no":reg}
+@app.get("/api/v1/register/verify/{registration_no}")
+def verify(registration_no:str):
+ with db() as c: row=c.execute("SELECT registration_no,full_name,qualification,institution,category,status,issued_at,valid_until FROM register WHERE registration_no=?",(registration_no.upper(),)).fetchone()
+ if not row: raise HTTPException(404,"No matching entry in this development register.")
+ return {"record":dict(row),"verification_source":"Pakistan Medical & Dental Council National Register development register","legal_notice":"Verify against the council's official register. This demonstrator is not the statutory register."}
+@app.get("/api/v1/register")
+def public_register(q:str="",category:str=""):
+ with db() as c:
+  rows=c.execute("SELECT registration_no,full_name,qualification,institution,category,status,valid_until FROM register WHERE status='ACTIVE' AND (full_name LIKE ? OR registration_no LIKE ?) AND (?='' OR category=?) ORDER BY full_name LIMIT 100",("%"+q+"%","%"+q+"%",category,category)).fetchall()
+ return {"records":[dict(r) for r in rows],"count":len(rows),"notice":"Public verification fields only; no CNIC, contact details, documents or private application data."}
