@@ -1,12 +1,14 @@
-name: National health exchange sandbox
+name: National health exchange and identity sandboxes
 on:
   push:
     paths:
       - "apps/federal/health-information-exchange/**"
+      - "apps/federal/health-identity-registry/**"
       - ".github/workflows/national-health-exchange.yml"
   pull_request:
     paths:
       - "apps/federal/health-information-exchange/**"
+      - "apps/federal/health-identity-registry/**"
       - ".github/workflows/national-health-exchange.yml"
 jobs:
   health-exchange:
@@ -14,6 +16,18 @@ jobs:
     defaults:
       run:
         working-directory: apps/federal/health-information-exchange
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+  health-identity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/federal/health-identity-registry
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
