@@ -1154,6 +1154,8 @@ def student_self_service(actor: Actor = Depends(require("STUDENT")), db: Session
     }
 
 
+app.mount("/student", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "student-portal"), html=True), name="student-portal")
+
 app.mount("/school", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "school-portal"), html=True), name="school-portal")
 
 app.mount("/board", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "board-portal"), html=True), name="board-portal")
