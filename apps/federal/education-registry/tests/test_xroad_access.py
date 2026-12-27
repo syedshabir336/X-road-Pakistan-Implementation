@@ -75,3 +75,36 @@ def test_client_supplied_xroad_header_cannot_authenticate_request():
         )
     assert response.status_code == 503
     assert response.json()["detail"] == "Trusted X-Road ingress is not configured"
+
+
+def test_private_ingress_token_binds_forwarded_xroad_identity(monkeypatch):
+    monkeypatch.setenv("EDUCATION_XROAD_INGRESS_TOKEN", "test-only-ingress-secret")
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/education/credentials/synthetic-credential-001/public-verification",
+            headers={
+                "X-Trusted-Ingress-Token": "test-only-ingress-secret",
+                "X-Road-Client": CLIENT,
+                "X-Road-Service": SERVICE_ID,
+                "X-Road-Id": "test-correlation-001",
+                "X-Road-Purpose": PURPOSE,
+            },
+        )
+    # The trusted context passed authorization; this synthetic fixture has no
+    # matching credential, so the provider correctly returns 404, not 503/403.
+    assert response.status_code == 404
+
+
+def test_untrusted_ingress_token_cannot_bind_xroad_identity(monkeypatch):
+    monkeypatch.setenv("EDUCATION_XROAD_INGRESS_TOKEN", "expected-secret")
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/education/credentials/synthetic-credential-001/public-verification",
+            headers={
+                "X-Trusted-Ingress-Token": "attacker-supplied",
+                "X-Road-Client": CLIENT,
+                "X-Road-Service": SERVICE_ID,
+                "X-Road-Purpose": PURPOSE,
+            },
+        )
+    assert response.status_code == 503
