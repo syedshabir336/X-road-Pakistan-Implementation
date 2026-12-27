@@ -44,7 +44,7 @@ Empty credential maps fail closed. Tokens are local demo mappings, not governmen
 | POST | `/api/v1/identities/foreigners` | Register synthetic foreign national |
 | POST | `/api/v1/identities/temporary` | Emergency/unknown patient registration |
 | POST | `/api/v1/identities/{npi}/verify` | Verify identity and read X-Road passport/visa assertions |
-| GET | `/api/v1/me` | Patient reads their own identity profile |
+| GET | `/api/v1/me` | Patient reads their own identity profile and linked health systems (without raw document numbers) |
 | POST | `/api/v1/identities/{npi}/provincial-registrations` | Add a synthetic provincial foreigner-registration assertion |
 | POST | `/api/v1/identities/{npi}/provincial-registrations/{province_code}/verify` | Run the mock provincial Home Department/police adapter |
 | POST | `/api/v1/identities/{npi}/crosswalks` | Registrar links a synthetic health-exchange/EHR subject and registers the HEALTH_EXCHANGE mapping |
@@ -68,6 +68,7 @@ These are separate authorities and datasets. This project has no access to their
 - NPI is an internal random opaque identifier; CNIC/passport numbers are not database primary keys.
 - Duplicate detection uses a keyed fingerprint for the same document type/country/document combination. It does not automatically merge people based on name or date of birth.
 - Temporary identities can later be reconciled only through an authorized, audited human workflow; automated merge is not implemented.
+- Patients can inspect their NPI, identity/visa status, document metadata and linked health systems through `GET /api/v1/me`; raw document and visa reference values are not returned. The patient portal can review and revoke health-exchange consent through the exchange's patient-authenticated consent APIs.
 - A registrar-created HEALTH_EXCHANGE crosswalk is synchronously registered in the health exchange using a separate shared service secret. The exchange stores only the NPI-to-synthetic-patient-key mapping; clinical payloads remain in provider stores.
 - The NHI callback uses the private Compose network in this sandbox, not X-Road. A production deployment should expose this operation through an authenticated, least-privilege X-Road service contract rather than reuse the local callback.
 - The mock verification route is not cryptographic proof and does not contact NADRA, FIA, DGIP, Ministry of Interior or provincial police.
