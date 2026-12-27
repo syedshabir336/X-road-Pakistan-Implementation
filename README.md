@@ -204,8 +204,6 @@ python -m pytest -q
 cd ../../..
 ```
 
-```
-
 Run the retained legacy compatibility regression suite separately:
 
 ```bash
