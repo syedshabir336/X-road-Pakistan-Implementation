@@ -77,7 +77,26 @@ def main() -> int:
         assert consumer["allowed_operations"] == ["getPublicEducationCredentialVerification"]
         assert consumer["purpose"]
 
-    print(f"Validated {len(known)} proposed member/subsystem identifiers, {len(consumers)} allow-listed consumers, and 1 synthetic service operation.")
+    foreign_contract = load(XROAD / "contracts" / "foreign-national-registry.openapi.json")
+    foreign_provider = next(
+        item for item in members["members"]
+        if item["member_code"] == "PK-DEMO-FOREIGN-REGISTRY"
+    )
+    foreign_provider_id = client_id(INSTANCE, foreign_provider["member_class"], foreign_provider["member_code"], "FOREIGN-NATIONALS")
+    assert foreign_provider_id in known
+    foreign_paths = foreign_contract["paths"]
+    assert set(foreign_paths) == {
+        "/api/v1/passports/verify", "/api/v1/visas/verify",
+        "/api/v1/provincial-registrations/verify", "/api/v1/border-movements"
+    }
+    assert foreign_paths["/api/v1/passports/verify"]["post"]["operationId"] == "verifyPassport"
+    assert foreign_paths["/api/v1/visas/verify"]["post"]["operationId"] == "verifyVisa"
+    assert foreign_paths["/api/v1/provincial-registrations/verify"]["post"]["operationId"] == "verifyProvincialRegistration"
+    assert foreign_paths["/api/v1/border-movements"]["get"]["operationId"] == "listBorderMovements"
+    assert foreign_contract["info"]["title"].startswith("Synthetic Foreign National Registry")
+    assert "not an official" in foreign_contract["info"]["description"].lower()
+
+    print(f"Validated {len(known)} proposed member/subsystem identifiers, {len(consumers)} education allow-listed consumers, 1 education operation and {len(foreign_paths)} synthetic foreign-national operations.")
     print("No member registration, live endpoint, external integration, or production trust is implied.")
     return 0
 
