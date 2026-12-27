@@ -56,8 +56,8 @@ class PassportQuery(BaseModel):
  issuing_country:str=Field(min_length=2,max_length=3)
 class VisaQuery(BaseModel):
  visa_reference:str=Field(min_length=4,max_length=80,pattern=r"^(DEMO-VISA-[A-Z0-9-]{3,20}|SYN-VISA-[A-Z0-9-]{4,20})$")
- passport_number:str=Field(min_length=6,max_length=40)
- issuing_country:str=Field(min_length=2,max_length=3)
+ passport_number:str=Field(min_length=6,max_length=40,pattern=r"^(DEMO-[A-Z0-9-]{4,30}|SYN-PASSPORT-[A-Z0-9-]{4,32})$")
+ issuing_country:str=Field(min_length=2,max_length=3,pattern=r"^[A-Z]{2,3}$")
 class ProvinceQuery(BaseModel):
  registration_reference:str=Field(min_length=5,max_length=80,pattern=r"^(DEMO-REGISTERED|SYN-REG-[A-Z0-9-]{8,20})$")
  province_code:str=Field(pattern=r"^[A-Z]{2,3}$")
