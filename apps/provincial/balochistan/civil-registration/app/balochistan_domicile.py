@@ -79,12 +79,13 @@ def submit(payload: ApplicationIn, user: dict = Depends(authenticated_user), db:
         raise HTTPException(status_code=403, detail="You may only submit applications in your district.")
     if any("://" in ref or len(ref.strip()) < 8 for ref in payload.document_references):
         raise HTTPException(status_code=422, detail="Use opaque encrypted-vault document references, not URLs.")
+    application_data = payload.model_dump()
+    application_data["document_references"] = json.dumps(payload.document_references)
     record = DomicileApplication(
         application_id=str(uuid4()),
         application_number=f"BA-DOM-{payload.certificate_type}-{uuid4().hex[:10].upper()}",
         applicant_subject=user["subject"], status="SUBMITTED",
-        document_references=json.dumps(payload.document_references),
-        **payload.model_dump(),
+        **application_data,
     )
     db.add(record)
     _audit(db, record, user["subject"], "SUBMITTED", None, "Application received.")
@@ -127,8 +128,10 @@ def workflow(application_id: str, payload: WorkflowIn, user: dict = Depends(auth
     roles = set(user.get("roles", []))
     if payload.action == "START_REVIEW" and not roles & {"DISTRICT_ADMIN", "PROVINCIAL_ADMIN"}:
         raise HTTPException(status_code=403, detail="Registrar or district authority role required.")
-    if payload.action in {"FIELD_VERIFY", "APPROVE", "REJECT", "ISSUE", "REVOKE"} and "DISTRICT_ADMIN" not in roles and "PROVINCIAL_ADMIN" not in roles:
-        raise HTTPException(status_code=403, detail="District authority role required.")
+    if payload.action in {"FIELD_VERIFY", "APPROVE", "REJECT", "ISSUE"} and "DISTRICT_ADMIN" not in roles:
+        raise HTTPException(status_code=403, detail="Only the assigned district authority may perform this action.")
+    if payload.action == "REVOKE" and not roles & {"DISTRICT_ADMIN", "PROVINCIAL_ADMIN"}:
+        raise HTTPException(status_code=403, detail="District or provincial authority role required.")
     transitions = {
         ("SUBMITTED", "START_REVIEW"): "UNDER_REVIEW",
         ("UNDER_REVIEW", "FIELD_VERIFY"): "FIELD_VERIFIED",
