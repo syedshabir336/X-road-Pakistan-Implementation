@@ -7,7 +7,7 @@ def client(tmp_path,monkeypatch):
  monkeypatch.setenv("FOREIGN_REGISTRY_INGRESS_TOKEN","ingress-test-token")
  with TestClient(api.app) as c: yield c
 H={"X-Road-Client":"TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY","X-Request-ID":"test-correlation","X-Trusted-Ingress-Token":"ingress-test-token"}
-def test_passport_visa_and_border_history_are_synthetic_and_linked(client):
+def test_passport_and_visa_assertions_are_synthetic_and_linked(client):
  p={"passport_number":"DEMO-VERIFIED","issuing_country":"US"}
  assert client.post("/api/v1/passports/verify",headers=H,json=p).json()["verified"] is True
  v=client.post("/api/v1/visas/verify",headers=H,json={**p,"visa_reference":"DEMO-VISA-001"}).json()
