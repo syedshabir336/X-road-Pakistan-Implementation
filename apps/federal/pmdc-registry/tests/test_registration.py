@@ -93,3 +93,16 @@ def test_council_can_suspend_restore_renew_and_audit_register(tmp_path, monkeypa
     blocked = client.post(action_url, params={"status":"ACTIVE"}, headers=headers,
         json={"reason":"Attempt to reactivate cancelled record"})
     assert blocked.status_code == 409
+
+def test_expired_registration_is_not_publicly_active(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "expired.sqlite3"))
+    monkeypatch.setattr(main, "STAFF_TOKEN", "test-council-secret")
+    main.init_db()
+    client = TestClient(main.app)
+    payload = {"full_name":"Expired Test Practitioner","email":"expired@example.test","qualification":"MBBS","institution":"Recognised Medical College","graduation_year":2020,"category":"MEDICAL","registration_pathway":"FULL_LOCAL","practitioner_type":"MEDICAL","nre_neb_status":"PASSED","house_job_completed":True}
+    created = client.post("/api/v1/applications", json=payload)
+    app_id = created.json()["application_id"]
+    approved = client.post(f"/api/v1/staff/applications/{app_id}/decision", headers={"X-Council-Token":"test-council-secret"}, json={"decision":"APPROVE","note":"Synthetic expired-record test","valid_until":"2000-01-01"})
+    reg_no = approved.json()["registration_no"]
+    assert client.get(f"/api/v1/register/verify/{reg_no}").json()["record"]["status"] == "EXPIRED"
+    assert client.get("/api/v1/register", params={"q":"Expired Test Practitioner"}).json()["count"] == 0
