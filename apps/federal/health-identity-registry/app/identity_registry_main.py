@@ -177,7 +177,9 @@ def me(npi:str=Depends(patient)):
         docs=d.execute("SELECT document_type,issuing_country,last_four,document_expiry,verification_status FROM documents WHERE npi=?",(npi,)).fetchall()
         v=d.execute("SELECT visa_category,visa_expiry,visa_status FROM foreign_status WHERE npi=?",(npi,)).fetchone()
         provinces=d.execute("SELECT province_code,registration_status,checked_at,source FROM provincial_registrations WHERE npi=?",(npi,)).fetchall()
-    return {"identity":dict(p),"documents":[dict(x) for x in docs],"foreign_status":dict(v) if v else None,"provincial_registrations":[dict(x) for x in provinces],"data_classification":"SYNTHETIC"}
+        links=d.execute("SELECT system,external_subject,created_at FROM crosswalks WHERE npi=? ORDER BY system",(npi,)).fetchall()
+    audit(npi,"patient:"+npi,"PATIENT_PROFILE_VIEWED")
+    return {"identity":dict(p),"documents":[dict(x) for x in docs],"foreign_status":dict(v) if v else None,"provincial_registrations":[dict(x) for x in provinces],"linked_health_systems":[dict(x) for x in links],"data_classification":"SYNTHETIC"}
 @app.post("/api/v1/identities/{npi}/crosswalks",status_code=201)
 def add_crosswalk(npi:str,p:CrosswalkIn,actor:str=Depends(registrar)):
     with connect() as d:
