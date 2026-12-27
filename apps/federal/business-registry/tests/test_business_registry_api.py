@@ -4,7 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from app import business_registry_main as registry
-from app.business_registry_models import BusinessRegistryBase
+from app.business_registry_models import BusinessRegistryBase, BusinessRegistryEvent
 
 @pytest.fixture()
 def client(monkeypatch):
@@ -14,6 +14,8 @@ def client(monkeypatch):
     monkeypatch.setattr(registry,"SessionLocal",testing_session)
     monkeypatch.setattr(registry,"engine",engine)
     monkeypatch.setenv("BUSINESS_REGISTRY_ADMIN_KEY","test-registrar-key")
+    # Existing workflow tests exercise the explicitly opted-in synthetic-only local mode.
+    monkeypatch.setenv("BUSINESS_REGISTRY_ALLOW_UNAUTHENTICATED_DEMO","true")
     with TestClient(registry.app) as test_client: yield test_client
     BusinessRegistryBase.metadata.drop_all(engine)
 
@@ -22,6 +24,72 @@ def payload(entity_type="PRIVATE_LIMITED",province=None,owners=None):
       "registered_address":"Plot 1, Shahrah-e-Faisal, Karachi","district":"Karachi","business_activity":"Software services",
       "email":"registry@example.test","applicant_reference":"SYNTHETIC-APPLICANT-001",
       "owners":owners or [{"full_name":"Demo Founder","identity_reference":"SYNTHETIC-ID-001","role":"DIRECTOR","ownership_percent":100,"is_beneficial_owner":True}]}
+
+
+def test_applicant_writes_fail_closed_without_oidc_or_explicit_demo_opt_in(client,monkeypatch):
+    monkeypatch.delenv("BUSINESS_REGISTRY_ALLOW_UNAUTHENTICATED_DEMO",raising=False)
+    response=client.post("/api/v1/business-registry/businesses",json=payload())
+    assert response.status_code==503
+    assert "Applicant authentication is disabled" in response.json()["detail"]
+
+def test_oidc_applicant_identity_is_server_bound_and_records_are_owner_scoped(client,monkeypatch):
+    monkeypatch.setattr(registry,"OIDC_REQUIRED",True)
+    def fake_verified_oidc(authorization):
+        if authorization=="Bearer applicant-one":
+            return {"sub":"applicant-001","roles":["CITIZEN"]}
+        if authorization=="Bearer applicant-two":
+            return {"sub":"applicant-002","roles":["CITIZEN"]}
+        return {"sub":"registrar-001","roles":["REGISTRAR"],"authority":"FEDERAL_SECP"}
+    monkeypatch.setattr(registry,"verified_oidc",fake_verified_oidc)
+    monkeypatch.setenv("BUSINESS_REGISTRY_ALLOW_UNAUTHENTICATED_DEMO","true")
+    forged=payload()
+    forged["applicant_reference"]="SPOOFED-APPLICANT"
+    created=client.post("/api/v1/business-registry/businesses",headers={"Authorization":"Bearer applicant-one"},json=forged)
+    assert created.status_code==201
+    business=created.json()
+    assert business["applicant_reference"]=="applicant-001"
+    business_id=business["business_id"]
+    with registry.SessionLocal() as db:
+        event=db.query(BusinessRegistryEvent).filter_by(business_id=business_id,event_type="NAME_RESERVED").one()
+        assert event.actor=="applicant-001"
+
+    # A second authenticated citizen cannot submit or mutate another applicant's record.
+    denied=client.post(f"/api/v1/business-registry/businesses/{business_id}/submit",headers={"Authorization":"Bearer applicant-two"})
+    assert denied.status_code==404
+    submitted=client.post(f"/api/v1/business-registry/businesses/{business_id}/submit",headers={"Authorization":"Bearer applicant-one"})
+    assert submitted.status_code==200
+    assert submitted.json()["status"]=="SUBMITTED"
+    registrar_headers={"Authorization":"Bearer registrar"}
+    reviewed=client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=registrar_headers,json={"action":"UNDER_REVIEW"})
+    assert reviewed.status_code==200
+    active=client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=registrar_headers,json={"action":"ACTIVE"})
+    assert active.status_code==200
+
+    filing_payload={"filing_type":"ANNUAL_RETURN","reporting_period":"2026","details":{"synthetic":True},"submitted_by":"SPOOFED-SUBMITTER"}
+    own_filing=client.post(f"/api/v1/business-registry/businesses/{business_id}/filings",headers={"Authorization":"Bearer applicant-one"},json=filing_payload)
+    assert own_filing.status_code==201
+    assert own_filing.json()["submitted_by"]=="applicant-001"
+    with registry.SessionLocal() as db:
+        event=db.query(BusinessRegistryEvent).filter_by(business_id=business_id,event_type="STATUTORY_FILING_SUBMITTED").one()
+        assert event.actor=="applicant-001"
+    other_filing=client.post(f"/api/v1/business-registry/businesses/{business_id}/filings",headers={"Authorization":"Bearer applicant-two"},json=filing_payload)
+    assert other_filing.status_code==404
+
+    change_payload={"owners":[{"full_name":"Demo Founder","identity_reference":"SYNTHETIC-ID-001","role":"DIRECTOR","ownership_percent":100,"is_beneficial_owner":True}],"reason":"Synthetic applicant ownership update","submitted_by":"SPOOFED-SUBMITTER"}
+    own_change=client.post(f"/api/v1/business-registry/businesses/{business_id}/ownership-changes",headers={"Authorization":"Bearer applicant-one"},json=change_payload)
+    assert own_change.status_code==201
+    assert own_change.json()["submitted_by"]=="applicant-001"
+    with registry.SessionLocal() as db:
+        event=db.query(BusinessRegistryEvent).filter_by(business_id=business_id,event_type="OWNERSHIP_CHANGE_SUBMITTED").one()
+        assert event.actor=="applicant-001"
+    other_change=client.post(f"/api/v1/business-registry/businesses/{business_id}/ownership-changes",headers={"Authorization":"Bearer applicant-two"},json=change_payload)
+    assert other_change.status_code==404
+
+def test_oidc_business_applicant_role_is_required(client,monkeypatch):
+    monkeypatch.setattr(registry,"OIDC_REQUIRED",True)
+    monkeypatch.setattr(registry,"verified_oidc",lambda authorization:{"sub":"staff-001","roles":["AUDITOR"],"authority":"FEDERAL_SECP"})
+    response=client.post("/api/v1/business-registry/businesses",headers={"Authorization":"Bearer auditor"},json=payload())
+    assert response.status_code==403
 
 def test_name_reservation_submission_and_approval(client):
     created=client.post("/api/v1/business-registry/businesses",json=payload())

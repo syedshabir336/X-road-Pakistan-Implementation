@@ -57,6 +57,29 @@ def get_db():
     db=SessionLocal()
     try: yield db
     finally: db.close()
+def require_business_applicant(authorization:str|None=Header(default=None)):
+    """Require an authenticated applicant; anonymous mode is an explicit local-demo opt-in."""
+    if OIDC_REQUIRED:
+        claims=verified_oidc(authorization)
+        roles=claims.get("roles",[])
+        subject=claims.get("sub")
+        if not isinstance(roles,list) or not all(isinstance(role,str) for role in roles):
+            raise HTTPException(status_code=403,detail="Business applicant role required.")
+        if not set(roles).intersection({"CITIZEN","BUSINESS_APPLICANT"}):
+            raise HTTPException(status_code=403,detail="Business applicant role required.")
+        if not isinstance(subject,str) or not subject:
+            raise HTTPException(status_code=403,detail="Business applicant identity is incomplete.")
+        return {"applicant_reference":subject,"demo":False}
+    if os.getenv("BUSINESS_REGISTRY_ALLOW_UNAUTHENTICATED_DEMO","false").lower()=="true":
+        return {"applicant_reference":None,"demo":True}
+    raise HTTPException(status_code=503,detail="Applicant authentication is disabled. Configure OIDC or explicitly enable the loopback-only synthetic demo mode.")
+
+def authorize_business_applicant(actor:dict,business:Business):
+    if actor.get("demo"):
+        return
+    if business.applicant_reference!=actor.get("applicant_reference"):
+        # Do not disclose whether another applicant's business identifier exists.
+        raise HTTPException(status_code=404,detail="Business application not found.")
 def require_registrar_key(x_registry_admin_key:str|None=Header(default=None),authorization:str|None=Header(default=None),db:Session=Depends(get_db)):
     if OIDC_REQUIRED:
         claims=verified_oidc(authorization)
@@ -286,24 +309,25 @@ def readiness(db:Session=Depends(get_db)):
 @app.get("/api/v1/business-registry/entity-types")
 def entity_types(): return [{"entity_type":k,"registering_authority":v} for k,v in ENTITY_AUTHORITIES.items()]
 @app.post("/api/v1/business-registry/businesses",response_model=BusinessOut,status_code=status.HTTP_201_CREATED)
-def reserve_business_name(payload:BusinessCreate,db:Session=Depends(get_db)):
+def reserve_business_name(payload:BusinessCreate,actor:dict=Depends(require_business_applicant),db:Session=Depends(get_db)):
     authority=ENTITY_AUTHORITIES[payload.entity_type]
     if authority=="PROVINCIAL_REGISTRAR" and not payload.jurisdiction_province: raise HTTPException(status_code=422,detail="Provincial entity types require a jurisdiction_province.")
     normalized=normalize_name(payload.name)
     if db.scalar(select(Business.business_id).where(Business.name_normalized==normalized)): raise HTTPException(status_code=409,detail="A business name reservation or registration already exists.")
-    business=Business(business_id=str(uuid4()),name=payload.name.strip(),name_normalized=normalized,entity_type=payload.entity_type,registering_authority=authority,jurisdiction_province=payload.jurisdiction_province,registered_address=payload.registered_address,district=payload.district,business_activity=payload.business_activity,email=payload.email,phone=payload.phone,applicant_reference=payload.applicant_reference,status="NAME_RESERVED")
+    business=Business(business_id=str(uuid4()),name=payload.name.strip(),name_normalized=normalized,entity_type=payload.entity_type,registering_authority=authority,jurisdiction_province=payload.jurisdiction_province,registered_address=payload.registered_address,district=payload.district,business_activity=payload.business_activity,email=payload.email,phone=payload.phone,applicant_reference=payload.applicant_reference if actor["demo"] else actor["applicant_reference"],status="NAME_RESERVED")
     db.add(business); db.flush()
     for owner in payload.owners:
         db.add(BusinessOwner(owner_id=str(uuid4()),business_id=business.business_id,full_name=owner.full_name,identity_reference=owner.identity_reference,role=owner.role,ownership_percent=owner.ownership_percent,is_beneficial_owner=owner.is_beneficial_owner))
-    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business.business_id,event_type="NAME_RESERVED",previous_status=None,new_status="NAME_RESERVED",actor=payload.applicant_reference,note="Synthetic reservation created."))
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business.business_id,event_type="NAME_RESERVED",previous_status=None,new_status="NAME_RESERVED",actor=business.applicant_reference,note="Synthetic reservation created."))
     try: db.commit()
     except IntegrityError:
         db.rollback(); raise HTTPException(status_code=409,detail="A business name reservation or registration already exists.")
     db.refresh(business); return business
 @app.post("/api/v1/business-registry/businesses/{business_id}/submit",response_model=BusinessOut)
-def submit_business(business_id:str,db:Session=Depends(get_db)):
+def submit_business(business_id:str,actor:dict=Depends(require_business_applicant),db:Session=Depends(get_db)):
     business=db.get(Business,business_id)
     if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
+    authorize_business_applicant(actor,business)
     if business.status!="NAME_RESERVED": raise HTTPException(status_code=409,detail="Only a reserved name can be submitted.")
     previous=business.status; business.status="SUBMITTED"
     db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="APPLICATION_SUBMITTED",previous_status=previous,new_status=business.status,actor=business.applicant_reference))
@@ -341,13 +365,14 @@ def xroad_openapi():
     return BUSINESS_REGISTRY_XROAD_OPENAPI
 
 @app.post("/api/v1/business-registry/businesses/{business_id}/filings",response_model=StatutoryFilingOut,status_code=status.HTTP_201_CREATED)
-def submit_statutory_filing(business_id:str,payload:StatutoryFilingCreate,db:Session=Depends(get_db)):
+def submit_statutory_filing(business_id:str,payload:StatutoryFilingCreate,actor:dict=Depends(require_business_applicant),db:Session=Depends(get_db)):
     business=db.get(Business,business_id)
     if business is None: raise HTTPException(status_code=404,detail="Business application not found.")
+    authorize_business_applicant(actor,business)
     if business.status!="ACTIVE": raise HTTPException(status_code=409,detail="Statutory filings are accepted only for active registrations.")
-    filing=BusinessStatutoryFiling(filing_id=str(uuid4()),business_id=business_id,filing_type=payload.filing_type,reporting_period=payload.reporting_period,details=payload.details,status="SUBMITTED",submitted_by=payload.submitted_by)
+    filing=BusinessStatutoryFiling(filing_id=str(uuid4()),business_id=business_id,filing_type=payload.filing_type,reporting_period=payload.reporting_period,details=payload.details,status="SUBMITTED",submitted_by=payload.submitted_by if actor["demo"] else actor["applicant_reference"])
     db.add(filing)
-    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="STATUTORY_FILING_SUBMITTED",previous_status=None,new_status="SUBMITTED",actor=payload.submitted_by,note=payload.filing_type))
+    db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="STATUTORY_FILING_SUBMITTED",previous_status=None,new_status="SUBMITTED",actor=filing.submitted_by,note=payload.filing_type))
     db.commit(); db.refresh(filing); return filing
 
 @app.get("/api/v1/business-registry/businesses/{business_id}/filings",response_model=list[StatutoryFilingOut])
@@ -371,9 +396,10 @@ def decide_statutory_filing(filing_id:str,payload:StatutoryFilingDecision,actor:
     db.commit(); db.refresh(filing); return filing
 
 @app.post("/api/v1/business-registry/businesses/{business_id}/ownership-changes",response_model=OwnershipChangeOut,status_code=status.HTTP_201_CREATED)
-def submit_ownership_change(business_id:str,payload:OwnershipChangeCreate,db:Session=Depends(get_db)):
+def submit_ownership_change(business_id:str,payload:OwnershipChangeCreate,actor:dict=Depends(require_business_applicant),db:Session=Depends(get_db)):
     business=db.get(Business,business_id)
     if business is None: raise HTTPException(status_code=404,detail="Business registration not found.")
+    authorize_business_applicant(actor,business)
     if business.status!="ACTIVE": raise HTTPException(status_code=409,detail="Ownership changes require an active registration.")
     if business.entity_type=="SINGLE_MEMBER_COMPANY" and len([o for o in payload.owners if o.role=="SHAREHOLDER"])!=1:
         raise HTTPException(status_code=422,detail="A single-member company requires exactly one shareholder.")
@@ -391,10 +417,10 @@ def submit_ownership_change(business_id:str,payload:OwnershipChangeCreate,db:Ses
     change=BusinessOwnershipChange(change_id=str(uuid4()),business_id=business_id,
         previous_owners=current_owners,proposed_owners=[o.model_dump() for o in payload.owners],
         authorized_share_capital=payload.authorized_share_capital,paid_up_share_capital=payload.paid_up_share_capital,
-        currency=payload.currency,reason=payload.reason,status="SUBMITTED",submitted_by=payload.submitted_by)
+        currency=payload.currency,reason=payload.reason,status="SUBMITTED",submitted_by=payload.submitted_by if actor["demo"] else actor["applicant_reference"])
     db.add(change)
     db.add(BusinessRegistryEvent(event_id=str(uuid4()),business_id=business_id,event_type="OWNERSHIP_CHANGE_SUBMITTED",
-        previous_status=None,new_status="SUBMITTED",actor=payload.submitted_by,note=payload.reason))
+        previous_status=None,new_status="SUBMITTED",actor=change.submitted_by,note=payload.reason))
     db.commit(); db.refresh(change); return change
 
 @app.get("/api/v1/business-registry/businesses/{business_id}/ownership-changes",response_model=list[OwnershipChangeOut])

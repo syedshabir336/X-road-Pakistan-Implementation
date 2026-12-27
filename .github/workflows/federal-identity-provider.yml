@@ -10,6 +10,9 @@ on:
       - "apps/federal/identity-provider/**"
       - ".github/workflows/federal-identity-provider.yml"
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest

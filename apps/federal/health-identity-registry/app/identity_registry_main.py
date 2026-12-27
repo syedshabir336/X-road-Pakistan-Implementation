@@ -8,7 +8,7 @@ from fastapi import FastAPI, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
 DB=os.getenv("NHI_DATABASE","/data/nhi.db")
-PEPPER=os.getenv("NHI_FINGERPRINT_SECRET","local-demo-only-change-me")
+PEPPER=os.getenv("NHI_FINGERPRINT_SECRET","")
 OIDC_REQUIRED=os.getenv("OIDC_REQUIRED","false").lower()=="true"
 OIDC_ISSUER=os.getenv("OIDC_ISSUER","http://localhost:8088/oidc")
 OIDC_AUDIENCE=os.getenv("OIDC_API_AUDIENCE","pakistan-xroad-apis")
@@ -41,6 +41,8 @@ def connect():
     Path(DB).parent.mkdir(parents=True,exist_ok=True)
     c=sqlite3.connect(DB,timeout=10); c.row_factory=sqlite3.Row; c.execute("PRAGMA foreign_keys=ON"); return c
 def init():
+    if len(PEPPER.encode("utf-8"))<32 or PEPPER in {"local-demo-only-change-me","change-me","test"}:
+        raise RuntimeError("NHI_FINGERPRINT_SECRET must be a unique high-entropy secret of at least 32 bytes.")
     with connect() as d:
         d.executescript("""
         CREATE TABLE IF NOT EXISTS identities(npi TEXT PRIMARY KEY,person_type TEXT NOT NULL,display_name TEXT NOT NULL,date_of_birth TEXT,identity_status TEXT NOT NULL,created_at TEXT NOT NULL,temporary INTEGER NOT NULL DEFAULT 0);

@@ -14,6 +14,9 @@ on:
       - "backend/tests/test_business_registry_api.py"
       - ".github/workflows/business-registry-tests.yml"
 
+permissions:
+  contents: read
+
 jobs:
   business-registry:
     runs-on: ubuntu-latest

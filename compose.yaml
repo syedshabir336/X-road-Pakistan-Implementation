@@ -194,7 +194,7 @@ services:
     container_name: pakgov-health-identity
     environment:
       NHI_DATABASE: /data/nhi.db
-      NHI_FINGERPRINT_SECRET: ${NHI_FINGERPRINT_SECRET:-local-demo-only-change-me}
+      NHI_FINGERPRINT_SECRET: ${NHI_FINGERPRINT_SECRET:-}
       NHI_REGISTRAR_TOKENS: "${NHI_REGISTRAR_TOKENS:-}"
       NHI_PATIENT_TOKENS: "${NHI_PATIENT_TOKENS:-}"
       NHI_HEALTH_EXCHANGE_LINK_URL: ${NHI_HEALTH_EXCHANGE_LINK_URL:-http://health-exchange-api:8000/api/v1/identity-links}

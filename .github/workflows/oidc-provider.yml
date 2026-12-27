@@ -25,6 +25,9 @@ on:
       - "apps/federal/national-patient-portal/**"
       - "compose.oidc.yaml"
       - ".github/workflows/oidc-provider.yml"
+permissions:
+  contents: read
+
 jobs:
   oidc-provider:
     runs-on: ubuntu-latest

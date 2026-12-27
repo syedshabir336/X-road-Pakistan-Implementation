@@ -26,6 +26,9 @@ on:
       - "scripts/validate_xroad_contracts.py"
       - "compose.yaml"
       - ".github/workflows/national-health-exchange.yml"
+permissions:
+  contents: read
+
 jobs:
   health-exchange:
     runs-on: ubuntu-latest
