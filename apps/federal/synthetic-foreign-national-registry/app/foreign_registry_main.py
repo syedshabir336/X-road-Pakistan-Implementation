@@ -91,8 +91,10 @@ def verify_visa(p:VisaQuery,ctx=Depends(caller_context)):
  status="UNKNOWN" if not row else ("EXPIRED" if date.fromisoformat(row["expiry"])<date.today() else row["status"])
  if row:
   with connect() as d:
-   person=d.execute("SELECT p.status FROM foreign_visa_cases v JOIN foreign_persons p ON p.person_ref=v.person_ref WHERE v.visa_fp=?",(fp("VISA:"+p.visa_reference),)).fetchone()
+   person=d.execute("SELECT p.status,v.passport_fp FROM foreign_visa_cases v JOIN foreign_persons p ON p.person_ref=v.person_ref WHERE v.visa_fp=?",(fp("VISA:"+p.visa_reference),)).fetchone()
+   passport=d.execute("SELECT status,expiry FROM foreign_passport_records WHERE passport_fp=?",(person["passport_fp"],)).fetchone() if person else None
   if person and person["status"]!="ACTIVE": status="SUSPENDED"
+  if passport and (passport["status"]!="ACTIVE" or date.fromisoformat(passport["expiry"])<date.today()): status="SUSPENDED"
  result={"visa_status":status,"visa_category":row["category"] if row else None,"visa_expiry":row["expiry"] if row else None,"assertion_source":"SYNTHETIC_VISA_REGISTRY","data_classification":"SYNTHETIC"}
  audit(ctx,"VisaStatusVerification",status)
  return result
@@ -104,8 +106,10 @@ def verify_province(p:ProvinceQuery,ctx=Depends(caller_context)):
   with connect() as d:
    record=d.execute("SELECT valid_from,valid_until,person_ref FROM foreign_provincial_records WHERE registration_fp=?",(fp("PROV:"+p.province_code+":"+p.registration_reference),)).fetchone()
    person=d.execute("SELECT status FROM foreign_persons WHERE person_ref=?",(record["person_ref"],)).fetchone() if record else None
+   passport=d.execute("SELECT status,expiry FROM foreign_passport_records WHERE passport_fp=?",(record["passport_fp"],)).fetchone() if record else None
   if record and (date.fromisoformat(record["valid_from"])>date.today() or date.fromisoformat(record["valid_until"])<date.today()): status="EXPIRED"
   if person and person["status"]!="ACTIVE": status="SUSPENDED"
+  if passport and (passport["status"]!="ACTIVE" or date.fromisoformat(passport["expiry"])<date.today()): status="SUSPENDED"
  audit(ctx,"ProvincialForeignerRegistration",status)
  return {"province_code":p.province_code,"registration_status":status,"assertion_source":"SYNTHETIC_PROVINCIAL_REGISTRATION_REGISTRY","data_classification":"SYNTHETIC"}
 
