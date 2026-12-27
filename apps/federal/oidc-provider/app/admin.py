@@ -8,6 +8,7 @@ import time
 import uuid
 
 from . import main as oidc
+from . import mfa
 
 
 def main():
@@ -17,6 +18,12 @@ def main():
     disable_user=sub.add_parser("disable-user");disable_user.add_argument("--username",required=True)
     client=sub.add_parser("create-client");client.add_argument("--client-id",required=True);client.add_argument("--roles",nargs="+",required=True);client.add_argument("--claims",default="{}")
     disable_client=sub.add_parser("disable-client");disable_client.add_argument("--client-id",required=True)
+    enroll=sub.add_parser("mfa-enroll",help="Start administrator-controlled TOTP enrollment")
+    enroll.add_argument("--username",required=True)
+    confirm=sub.add_parser("mfa-confirm",help="Confirm TOTP enrollment and issue recovery codes")
+    confirm.add_argument("--username",required=True)
+    disable_mfa=sub.add_parser("mfa-disable",help="Disable MFA for an account after verified offline recovery")
+    disable_mfa.add_argument("--username",required=True)
     rotate=sub.add_parser("rotate-signing-key");rotate.add_argument("--archive-dir",default="/data/keys")
     args=parser.parse_args()
     oidc.initialize()
@@ -56,6 +63,47 @@ def main():
         if not result.rowcount: parser.error("Client not found.")
         oidc.audit("local-admin","CLIENT_DISABLED","SUCCESS")
         print("Client disabled.")
+    elif args.command=="mfa-enroll":
+        with oidc.connect() as c:
+            user=c.execute("SELECT * FROM users WHERE username=? AND active=1",(args.username,)).fetchone()
+            if not user: parser.error("Active user not found.")
+            existing=c.execute("SELECT * FROM mfa_state WHERE sub=?",(user["sub"],)).fetchone()
+            if existing and existing["enabled"]: parser.error("MFA is already enabled; use the documented recovery process before re-enrollment.")
+            secret=mfa.new_secret()
+            envelope=mfa.encrypt_secret(secret)
+            c.execute("INSERT INTO mfa_state(sub,secret,enabled,last_counter) VALUES(?,?,0,-1) ON CONFLICT(sub) DO UPDATE SET secret=excluded.secret,enabled=0,last_counter=-1",(user["sub"],envelope))
+            c.execute("DELETE FROM mfa_recovery WHERE sub=?",(user["sub"],))
+        oidc.audit(user["sub"],"MFA_ENROLLMENT_STARTED","SUCCESS")
+        print("Provision this URI in the user's authenticator app:")
+        print(mfa.provisioning_uri(secret,args.username))
+        print("Manual secret (handle as a credential): "+secret)
+        print("Enrollment is not active until mfa-confirm succeeds.")
+    elif args.command=="mfa-confirm":
+        with oidc.connect() as c:
+            user=c.execute("SELECT * FROM users WHERE username=? AND active=1",(args.username,)).fetchone()
+            if not user: parser.error("Active user not found.")
+            state=c.execute("SELECT * FROM mfa_state WHERE sub=? AND enabled=0",(user["sub"],)).fetchone()
+            if not state: parser.error("No pending MFA enrollment exists.")
+            secret=mfa.decrypt_secret(state["secret"])
+            code=getpass.getpass("Current six-digit authenticator code: ").strip()
+            counter=mfa.verify_totp(secret,code)
+            if counter is None: parser.error("Authenticator code did not verify; enrollment remains pending.")
+            codes,hashes=mfa.new_recovery_codes()
+            c.execute("DELETE FROM mfa_recovery WHERE sub=?",(user["sub"],))
+            c.executemany("INSERT INTO mfa_recovery(sub,code_hash) VALUES(?,?)",[(user["sub"],value) for value in hashes])
+            c.execute("UPDATE mfa_state SET enabled=1,last_counter=? WHERE sub=?",(counter,user["sub"]))
+        oidc.audit(user["sub"],"MFA_ENROLLED","SUCCESS")
+        print("MFA enabled. Store these one-time recovery codes securely; they are shown only once:")
+        for value in codes: print(value)
+    elif args.command=="mfa-disable":
+        with oidc.connect() as c:
+            user=c.execute("SELECT * FROM users WHERE username=?",(args.username,)).fetchone()
+            if not user: parser.error("User not found.")
+            c.execute("DELETE FROM mfa_pending WHERE sub=?",(user["sub"],))
+            c.execute("DELETE FROM mfa_recovery WHERE sub=?",(user["sub"],))
+            c.execute("DELETE FROM mfa_state WHERE sub=?",(user["sub"],))
+        oidc.audit(user["sub"],"MFA_DISABLED_BY_ADMIN","SUCCESS")
+        print("MFA disabled. For privileged roles, subsequent login remains blocked until MFA is re-enrolled.")
     elif args.command=="rotate-signing-key":
         archive,new_kid=oidc.rotate_signing_key(args.archive_dir)
         oidc.audit("local-admin","SIGNING_KEY_ROTATED","SUCCESS")
