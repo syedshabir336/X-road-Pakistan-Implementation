@@ -105,7 +105,7 @@ def verify_province(p:ProvinceQuery,ctx=Depends(caller_context)):
  status=row["status"] if row else "NOT_FOUND"
  if row:
   with connect() as d:
-   record=d.execute("SELECT valid_from,valid_until,person_ref FROM foreign_provincial_records WHERE registration_fp=?",(fp("PROV:"+p.province_code+":"+p.registration_reference),)).fetchone()
+   record=d.execute("SELECT valid_from,valid_until,person_ref,passport_fp FROM foreign_provincial_records WHERE registration_fp=?",(fp("PROV:"+p.province_code+":"+p.registration_reference),)).fetchone()
    person=d.execute("SELECT status FROM foreign_persons WHERE person_ref=?",(record["person_ref"],)).fetchone() if record else None
    passport=d.execute("SELECT status,expiry FROM foreign_passport_records WHERE passport_fp=?",(record["passport_fp"],)).fetchone() if record else None
   if record and status=="ACTIVE" and date.fromisoformat(record["valid_from"])>date.today(): status="NOT_YET_VALID"
