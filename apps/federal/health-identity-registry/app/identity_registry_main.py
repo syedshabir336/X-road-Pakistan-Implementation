@@ -1,5 +1,5 @@
 """Synthetic-only National Health Identity registry; no live NADRA/FIA connectivity."""
-import hashlib, hmac, json, os, re, sqlite3, uuid, httpx
+import hashlib, hmac, json, os, re, sqlite3, uuid, httpx, jwt
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -8,6 +8,11 @@ from pydantic import BaseModel, Field
 
 DB=os.getenv("NHI_DATABASE","/data/nhi.db")
 PEPPER=os.getenv("NHI_FINGERPRINT_SECRET","local-demo-only-change-me")
+OIDC_REQUIRED=os.getenv("OIDC_REQUIRED","false").lower()=="true"
+OIDC_ISSUER=os.getenv("OIDC_ISSUER","http://localhost:8088/oidc")
+OIDC_AUDIENCE=os.getenv("OIDC_API_AUDIENCE","pakistan-xroad-apis")
+OIDC_JWKS_URL=os.getenv("OIDC_JWKS_URL","http://oidc-provider:8000/.well-known/jwks.json")
+OIDC_JWKS=jwt.PyJWKClient(OIDC_JWKS_URL,cache_keys=True,lifespan=300)
 DOC_TYPES={"CNIC","NICOP","CRC","POC","PASSPORT","ALIEN_REGISTRATION"}
 def now(): return datetime.now(timezone.utc)
 def iso(): return now().isoformat()
@@ -37,11 +42,28 @@ def credentials(env):
 def bearer(value):
     if not value or not value.startswith("Bearer "): raise HTTPException(401,detail="Bearer authentication required.")
     return value[7:]
+def verified_claims(auth):
+    raw=bearer(auth)
+    try:
+        key=OIDC_JWKS.get_signing_key_from_jwt(raw).key
+        return jwt.decode(raw,key,algorithms=["RS256"],issuer=OIDC_ISSUER,audience=OIDC_AUDIENCE,options={"require":["exp","iat","sub","iss","aud"]})
+    except Exception as exc:
+        raise HTTPException(401,detail="OIDC access token validation failed.") from exc
 def registrar(auth:str|None=Header(default=None,alias="Authorization")):
+    if OIDC_REQUIRED:
+        claims=verified_claims(auth)
+        if "REGISTRAR" not in claims.get("roles",[]): raise HTTPException(403,detail="Identity registrar role required.")
+        return claims.get("actor_id") or claims["sub"]
     actor=credentials("NHI_REGISTRAR_TOKENS").get(bearer(auth))
     if not isinstance(actor,dict) or not actor.get("actor_id") or "REGISTRAR" not in actor.get("roles",[]): raise HTTPException(401,detail="Authorized identity registrar required.")
     return actor["actor_id"]
 def patient(auth:str|None=Header(default=None,alias="Authorization")):
+    if OIDC_REQUIRED:
+        claims=verified_claims(auth)
+        npi=claims.get("npi")
+        if "PATIENT" not in claims.get("roles",[]) or not isinstance(npi,str) or not npi.startswith("npi-demo-"):
+            raise HTTPException(403,detail="Patient role and NPI claim required.")
+        return npi
     npi=credentials("NHI_PATIENT_TOKENS").get(bearer(auth))
     if not isinstance(npi,str) or not npi.startswith("npi-demo-"): raise HTTPException(401,detail="Patient authentication failed.")
     return npi
