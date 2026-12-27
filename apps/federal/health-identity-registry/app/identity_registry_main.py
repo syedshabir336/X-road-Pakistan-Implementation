@@ -20,6 +20,7 @@ def init():
         CREATE TABLE IF NOT EXISTS identities(npi TEXT PRIMARY KEY,person_type TEXT NOT NULL,display_name TEXT NOT NULL,date_of_birth TEXT,identity_status TEXT NOT NULL,created_at TEXT NOT NULL,temporary INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS documents(document_id TEXT PRIMARY KEY,npi TEXT NOT NULL REFERENCES identities(npi),document_type TEXT NOT NULL,issuing_country TEXT NOT NULL,fingerprint TEXT NOT NULL UNIQUE,last_four TEXT,document_expiry TEXT,verification_status TEXT NOT NULL,verified_at TEXT,created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS foreign_status(npi TEXT PRIMARY KEY REFERENCES identities(npi),visa_reference_fingerprint TEXT,visa_category TEXT,visa_expiry TEXT,visa_status TEXT NOT NULL,checked_at TEXT,source TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS provincial_registrations(npi TEXT NOT NULL REFERENCES identities(npi),province_code TEXT NOT NULL,reference_fingerprint TEXT NOT NULL,registration_status TEXT NOT NULL,checked_at TEXT,source TEXT NOT NULL,PRIMARY KEY(npi,province_code));
         CREATE TABLE IF NOT EXISTS crosswalks(npi TEXT NOT NULL REFERENCES identities(npi),system TEXT NOT NULL,external_subject TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(system,external_subject),UNIQUE(npi,system));
         CREATE TABLE IF NOT EXISTS audit(event_id TEXT PRIMARY KEY,npi TEXT,actor TEXT NOT NULL,action TEXT NOT NULL,outcome TEXT NOT NULL,occurred_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS ix_documents_npi ON documents(npi);
@@ -79,6 +80,9 @@ class TemporaryIn(BaseModel):
     full_name:str=Field(min_length=2,max_length=160)
     date_of_birth:str|None=None
     reason:str=Field(min_length=3,max_length=200)
+class ProvincialRegistrationIn(BaseModel):
+    province_code:str=Field(pattern=r"^[A-Z]{2,3}$")
+    registration_reference:str=Field(min_length=5,max_length=80)
 class CrosswalkIn(BaseModel):
     system:str=Field(pattern=r"^(HEALTH_EXCHANGE|HOSPITAL_EHR)$")
     external_subject:str=Field(pattern=r"^demo-[A-Za-z0-9-]{3,80}$")
@@ -132,6 +136,28 @@ def verify(npi:str,actor:str=Depends(registrar)):
             visa={"visa_status":visa_status,"visa_expiry":v["visa_expiry"],"verification_source":"MOCK_FIA_IBMS_IMMIGRATION_ADAPTER"}
     audit(npi,actor,"IDENTITY_VERIFICATION_"+status)
     return {"npi":npi,"identity_status":status,"visa":visa,"adapter_mode":"MOCK_ONLY","notice":"This result is synthetic and is not a NADRA, FIA, DGIP or provincial authority verification."}
+@app.post("/api/v1/identities/{npi}/provincial-registrations",status_code=201)
+def add_provincial_registration(npi:str,p:ProvincialRegistrationIn,actor:str=Depends(registrar)):
+    if not p.registration_reference.startswith("DEMO-"): raise HTTPException(422,detail="Only synthetic provincial registration references are accepted.")
+    with connect() as d:
+        person=d.execute("SELECT person_type FROM identities WHERE npi=?",(npi,)).fetchone()
+        if not person: raise HTTPException(404,detail="Identity not found.")
+        if person["person_type"]!="FOREIGN_NATIONAL": raise HTTPException(422,detail="Provincial foreigner registration applies only to foreign-national profiles.")
+        try:d.execute("INSERT INTO provincial_registrations VALUES(?,?,?,'PENDING',NULL,?)",(npi,p.province_code,fingerprint(p.province_code+":"+p.registration_reference),"MOCK_PROVINCIAL_HOME_DEPARTMENT_POLICE_ADAPTER"))
+        except sqlite3.IntegrityError: raise HTTPException(409,detail="A provincial registration for this province already exists.")
+    audit(npi,actor,"PROVINCIAL_FOREIGNER_REGISTRATION_ADDED")
+    return {"npi":npi,"province_code":p.province_code,"registration_status":"PENDING","verification_required":True,"adapter_mode":"MOCK_ONLY"}
+@app.post("/api/v1/identities/{npi}/provincial-registrations/{province_code}/verify")
+def verify_provincial_registration(npi:str,province_code:str,actor:str=Depends(registrar)):
+    with connect() as d:
+        row=d.execute("SELECT * FROM provincial_registrations WHERE npi=? AND province_code=?",(npi,province_code)).fetchone()
+        if not row: raise HTTPException(404,detail="Provincial registration not found.")
+        # The fixed fixture is a local test double, not a query to a provincial authority.
+        verified=row["reference_fingerprint"]==fingerprint(province_code+":DEMO-REGISTERED")
+        status="VERIFIED" if verified else "FAILED"
+        d.execute("UPDATE provincial_registrations SET registration_status=?,checked_at=? WHERE npi=? AND province_code=?",(status,iso(),npi,province_code))
+    audit(npi,actor,"PROVINCIAL_REGISTRATION_"+status)
+    return {"npi":npi,"province_code":province_code,"registration_status":status,"verification_source":"MOCK_PROVINCIAL_HOME_DEPARTMENT_POLICE_ADAPTER","adapter_mode":"MOCK_ONLY"}
 @app.get("/api/v1/me")
 def me(npi:str=Depends(patient)):
     with connect() as d:
@@ -139,7 +165,8 @@ def me(npi:str=Depends(patient)):
         if not p: raise HTTPException(404,detail="Patient identity not found.")
         docs=d.execute("SELECT document_type,issuing_country,last_four,document_expiry,verification_status FROM documents WHERE npi=?",(npi,)).fetchall()
         v=d.execute("SELECT visa_category,visa_expiry,visa_status FROM foreign_status WHERE npi=?",(npi,)).fetchone()
-    return {"identity":dict(p),"documents":[dict(x) for x in docs],"foreign_status":dict(v) if v else None,"data_classification":"SYNTHETIC"}
+        provinces=d.execute("SELECT province_code,registration_status,checked_at,source FROM provincial_registrations WHERE npi=?",(npi,)).fetchall()
+    return {"identity":dict(p),"documents":[dict(x) for x in docs],"foreign_status":dict(v) if v else None,"provincial_registrations":[dict(x) for x in provinces],"data_classification":"SYNTHETIC"}
 @app.post("/api/v1/identities/{npi}/crosswalks",status_code=201)
 def add_crosswalk(npi:str,p:CrosswalkIn,actor:str=Depends(registrar)):
     with connect() as d:
