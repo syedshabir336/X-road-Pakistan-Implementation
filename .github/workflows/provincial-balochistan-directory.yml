@@ -34,6 +34,6 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Run Balochistan directory tests
-        run: python -m pytest -q
+        run: python -m pytest -q tests
       - name: Build Balochistan directory container
         run: docker build -t balochistan-directory:ci .
