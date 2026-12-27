@@ -42,7 +42,9 @@ def check_password(p,v):
 def initialize():
     global PRIVATE,PUBLIC,KID
     Path(KEY).parent.mkdir(parents=True,exist_ok=True); p=Path(KEY)
-    if p.exists(): PRIVATE=serialization.load_pem_private_key(p.read_bytes(),password=None)
+    if p.exists():
+        PRIVATE=serialization.load_pem_private_key(p.read_bytes(),password=None)
+        os.chmod(p,0o600)
     else:
         PRIVATE=rsa.generate_private_key(public_exponent=65537,key_size=3072)
         p.write_bytes(PRIVATE.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()))
