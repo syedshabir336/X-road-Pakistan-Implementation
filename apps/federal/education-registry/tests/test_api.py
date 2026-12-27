@@ -475,6 +475,14 @@ def test_fbise_school_affiliation_issuer_verification_and_ibcc_attestation(clien
  assert denied.status_code==403
 
 
+def test_federal_board_and_madrasa_workspaces_are_served(client):
+ assert client.get("/board/").status_code==200
+ assert "Wifaq ul Madaris" in client.get("/board/").text
+ assert client.get("/madrasa/").status_code==200
+ assert "MADRASA_REGISTRAR" in client.get("/madrasa/").text
+ assert client.get("/school/").status_code==200
+
+
 def test_wifaq_madrasa_qualification_ibcc_attestation_and_equivalence(client):
  institution(client,"SYN-MADRASA-1","Synthetic Madrasa","MADRASA")
  institution(client,"SYN-WIFAQ-1","Synthetic Wifaq ul Madaris","WIFAQ_UL_MADARIS")
@@ -486,6 +494,11 @@ def test_wifaq_madrasa_qualification_ibcc_attestation_and_equivalence(client):
  enrollment=client.post("/api/v1/education/enrollments",headers=h("wifaq"),json={
   "student_ref":student["student_ref"],"program":"Shahadat us Sanwia Aama","level":"SANVIA_AAMA","start_date":"2022-09-01"})
  assert enrollment.status_code==201,enrollment.text
+ wrong_type=client.post("/api/v1/education/credentials",headers=h("wifaq"),json={
+  "enrollment_id":enrollment.json()["enrollment_id"],"credential_type":"SANVIA_KHASA_CERTIFICATE",
+  "credential_number":"SYN-WIFAQ-WRONG-0001","title":"Wrong Khasa sanad",
+  "award_date":"2026-06-01","source_hash":"b"*64})
+ assert wrong_type.status_code==403
  credential=client.post("/api/v1/education/credentials",headers=h("wifaq"),json={
   "enrollment_id":enrollment.json()["enrollment_id"],"credential_type":"SANVIA_AAMA_CERTIFICATE",
   "credential_number":"SYN-WIFAQ-AAMA-0001","title":"Shahadat us Sanwia Aama",
