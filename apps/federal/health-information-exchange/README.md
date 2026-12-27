@@ -45,6 +45,7 @@ The service defaults to empty credential maps, so protected operations fail clos
 | POST | `/api/v1/identity-links` | NHI service creates an authenticated one-to-one NPI-to-patient-key mapping |
 | POST | `/api/v1/providers/{provider_id}/patients/{patient_key}/records` | Provider submits a FHIR-shaped resource |
 | POST | `/api/v1/patients/{patient_key}/consents` | Citizen grants organization-scoped resource consent |
+| GET | `/api/v1/patients/{patient_key}/consents` | Citizen reviews active, expired and revoked consent grants |
 | POST | `/api/v1/patients/{patient_key}/consents/{consent_id}/revoke` | Citizen revokes consent |
 | GET | `/api/v1/patients/{patient_key}/records` | Citizen reads connected synthetic records, including source-provider and recorded-time metadata for a consolidated timeline |
 | GET | `/api/v1/clinicians/patients/{patient_key}/records` | Clinician reads resources covered by active consent |
@@ -53,7 +54,7 @@ The service defaults to empty credential maps, so protected operations fail clos
 | POST | `/api/v1/pharmacies/prescriptions/{prescription_id}/dispense` | Pharmacy records one atomic demo dispense |
 | GET | `/api/v1/patients/{patient_key}/access-history` | Citizen views access and consent audit events |
 
-Provider credentials map to a provider ID; clinician credentials map to an actor and organization; pharmacy credentials map to a pharmacy ID. Patient tokens may map either to a synthetic exchange patient key or to an NPI already linked by the registrar. No CNIC field or raw national identifier is accepted by these routes.
+Provider credentials map to a provider ID; clinician credentials map to an actor and organization; pharmacy credentials map to a pharmacy ID. Patient tokens may map either to a synthetic exchange patient key or to an NPI already linked by the registrar. The patient consent dashboard is self-service: the authenticated patient can list grants, see their status and expiry, and revoke access without a registrar. It never exposes another patient's grants. No CNIC field or raw national identifier is accepted by these routes.
 
 ### NPI identity linking
 
