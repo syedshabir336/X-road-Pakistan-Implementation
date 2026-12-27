@@ -108,7 +108,7 @@ def test_citizen_xroad_identity_applies_and_verifies_education_with_both_authori
     assert applied.status_code == 201, applied.text
     application_id = applied.json()["application_id"]
     no_consent = client.post(f"/api/v1/national-jobs/applications/{application_id}/verify-education",
-                             headers=h("student"), json={"consent": False, "consent_reference": "SYN-CONSENT-001"})
+                             headers=h("citizen"), json={"consent": False, "consent_reference": "SYN-CONSENT-001"})
     assert no_consent.status_code == 422
     calls = []
     def verify(authority, identity_subject_ref, credential_refs, consent_reference):
@@ -119,7 +119,7 @@ def test_citizen_xroad_identity_applies_and_verifies_education_with_both_authori
         ]}
     monkeypatch.setattr(national_jobs, "_provider_call", verify)
     verified = client.post(f"/api/v1/national-jobs/applications/{application_id}/verify-education",
-                           headers=h("student"), json={"consent": True, "consent_reference": "SYN-CONSENT-002",
+                           headers=h("citizen"), json={"consent": True, "consent_reference": "SYN-CONSENT-002",
                                                         "credential_refs": ["SYN-CRED-001"]})
     assert verified.status_code == 200, verified.text
     assert verified.json()["education_verification_status"] == "VERIFIED"
@@ -140,16 +140,16 @@ def test_quota_rules_require_district_code_and_match_total_posts(client):
 
 def test_citizen_cannot_review_employer_vacancy_applications(client):
     job_id = setup_job(client)
-    other = client.post("/api/v1/national-jobs/jobs/" + job_id + "/applications", headers=h("student"), json={})
+    other = client.post("/api/v1/national-jobs/jobs/" + job_id + "/applications", headers=h("citizen"), json={})
     assert other.status_code == 201
     # Citizen role cannot access employer application records.
-    denied = client.get(f"/api/v1/national-jobs/jobs/{job_id}/applications", headers=h("student"))
+    denied = client.get(f"/api/v1/national-jobs/jobs/{job_id}/applications", headers=h("citizen"))
     assert denied.status_code == 403
 
 
 def test_non_applicable_authority_is_not_treated_as_verification_failure_for_citizen(client, monkeypatch):
     job_id = setup_job(client)
-    applied = client.post(f"/api/v1/national-jobs/jobs/{job_id}/applications", headers=h("student"), json={})
+    applied = client.post(f"/api/v1/national-jobs/jobs/{job_id}/applications", headers=h("citizen"), json={})
     application_id = applied.json()["application_id"]
     def verify(authority, identity_subject_ref, credential_refs, consent_reference):
         assert identity_subject_ref == "SYN-CITIZEN-SUBJECT-1"
@@ -160,6 +160,6 @@ def test_non_applicable_authority_is_not_treated_as_verification_failure_for_cit
         ]}
     monkeypatch.setattr(national_jobs, "_provider_call", verify)
     result = client.post(f"/api/v1/national-jobs/applications/{application_id}/verify-education",
-                         headers=h("student"), json={"consent": True, "consent_reference": "SYN-CONSENT-003"})
+                         headers=h("citizen"), json={"consent": True, "consent_reference": "SYN-CONSENT-003"})
     assert result.status_code == 200
     assert result.json()["education_verification_status"] == "VERIFIED"
