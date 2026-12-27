@@ -5,8 +5,10 @@ credentials in their respective remit. No CNIC or real student data is accepted.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import secrets
 import uuid
 from pathlib import Path
 from datetime import datetime, timezone
@@ -36,6 +38,18 @@ class Institution(Base):
     province: Mapped[str] = mapped_column(String(40), default="")
     recognition_status: Mapped[str] = mapped_column(String(24), default="PENDING")
     data_classification: Mapped[str] = mapped_column(String(16), default="SYNTHETIC")
+
+
+class StaffAccount(Base):
+    __tablename__ = "education_staff_accounts"
+    staff_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String(80), index=True)
+    role: Mapped[str] = mapped_column(String(40), index=True)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("education_institutions.institution_id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    active: Mapped[bool] = mapped_column(default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Student(Base):
@@ -188,7 +202,7 @@ def db_session():
         db.close()
 
 
-def actor_from_header(authorization: str | None = Header(default=None)) -> Actor:
+def actor_from_header(authorization: str | None = Header(default=None), db: Session = Depends(db_session)) -> Actor:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Bearer API key required")
     token = authorization[7:].strip()
@@ -198,9 +212,15 @@ def actor_from_header(authorization: str | None = Header(default=None)) -> Actor
         raise HTTPException(status_code=503, detail="EDUCATION_API_KEYS is invalid JSON")
     entry = configured.get(token)
     roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "SCHOOL_REGISTRAR", "BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT"}
-    if not isinstance(entry, dict) or not entry.get("actor_id") or entry.get("role") not in roles:
-        raise HTTPException(status_code=403, detail="Invalid or unauthorized API key")
-    return Actor(entry["actor_id"], entry["role"], entry.get("institution_id"), entry.get("student_ref"))
+    if isinstance(entry, dict) and entry.get("actor_id") and entry.get("role") in roles:
+        return Actor(entry["actor_id"], entry["role"], entry.get("institution_id"), entry.get("student_ref"))
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    account = db.scalar(select(StaffAccount).where(StaffAccount.token_hash == digest, StaffAccount.active.is_(True)))
+    if account:
+        institution = db.get(Institution, account.institution_id)
+        if institution and institution.recognition_status == "RECOGNIZED" and institution.institution_type == "SCHOOL":
+            return Actor(account.actor_id, account.role, account.institution_id)
+    raise HTTPException(status_code=403, detail="Invalid, revoked, or unauthorized API key")
 
 
 def require(*roles: str):
@@ -239,6 +259,11 @@ class InstitutionIn(BaseModel):
     institution_type: str
     province: str = ""
     recognition_status: str = "PENDING"
+
+
+class StaffAccountIn(BaseModel):
+    actor_id: str = Field(min_length=3, max_length=80)
+    institution_id: str = Field(min_length=3, max_length=64)
 
 
 class StudentIn(BaseModel):
@@ -988,6 +1013,57 @@ def audit_log(actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = D
              "resource_id": e.resource_id, "occurred_at": e.occurred_at, "details": json.loads(e.details)} for e in rows]
 
 
+
+
+@app.post("/api/v1/education/staff-accounts/school", status_code=201)
+def create_school_staff_account(payload: StaffAccountIn, actor: Actor = Depends(require("NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE")), db: Session = Depends(db_session)):
+    """Provision one individually revocable school registrar key; reveal it only once."""
+    institution = db.get(Institution, payload.institution_id)
+    if not institution or institution.institution_type != "SCHOOL" or institution.recognition_status != "RECOGNIZED":
+        raise HTTPException(status_code=404, detail="Recognized school not found")
+    if actor.role == "BALOCHISTAN_DIRECTORATE" and institution.province.casefold() != "balochistan":
+        raise HTTPException(status_code=403, detail="Directorate may provision staff only for Balochistan schools")
+    raw_token = secrets.token_urlsafe(32)
+    row = StaffAccount(staff_id=str(uuid.uuid4()), actor_id=payload.actor_id, role="SCHOOL_REGISTRAR",
+                       institution_id=institution.institution_id,
+                       token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(), active=True)
+    db.add(row)
+    audit(db, actor, "SCHOOL_STAFF_ACCOUNT_CREATED", "staff_account", row.staff_id,
+          {"institution_id": institution.institution_id, "role": row.role, "actor_id": row.actor_id})
+    db.commit()
+    return {"staff_id": row.staff_id, "actor_id": row.actor_id, "role": row.role,
+            "institution_id": row.institution_id, "api_key": raw_token,
+            "warning": "Copy this key now. It cannot be retrieved again.", "data_classification": "SYNTHETIC"}
+
+
+@app.get("/api/v1/education/staff-accounts/school")
+def list_school_staff_accounts(institution_id: str, actor: Actor = Depends(require("NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE")), db: Session = Depends(db_session)):
+    institution = db.get(Institution, institution_id)
+    if not institution or institution.institution_type != "SCHOOL":
+        raise HTTPException(status_code=404, detail="School not found")
+    if actor.role == "BALOCHISTAN_DIRECTORATE" and institution.province.casefold() != "balochistan":
+        raise HTTPException(status_code=403, detail="Directorate may view accounts only for Balochistan schools")
+    rows = db.scalars(select(StaffAccount).where(StaffAccount.institution_id == institution_id).order_by(StaffAccount.created_at.desc())).all()
+    return [{"staff_id": row.staff_id, "actor_id": row.actor_id, "role": row.role,
+             "institution_id": row.institution_id, "active": row.active,
+             "created_at": row.created_at, "revoked_at": row.revoked_at} for row in rows]
+
+
+@app.post("/api/v1/education/staff-accounts/school/{staff_id}/revoke")
+def revoke_school_staff_account(staff_id: str, actor: Actor = Depends(require("NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE")), db: Session = Depends(db_session)):
+    row = db.get(StaffAccount, staff_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Staff account not found")
+    institution = db.get(Institution, row.institution_id)
+    if actor.role == "BALOCHISTAN_DIRECTORATE" and (not institution or institution.province.casefold() != "balochistan"):
+        raise HTTPException(status_code=403, detail="Directorate may revoke accounts only for Balochistan schools")
+    if row.active:
+        row.active = False
+        row.revoked_at = datetime.now(timezone.utc)
+        audit(db, actor, "SCHOOL_STAFF_ACCOUNT_REVOKED", "staff_account", row.staff_id,
+              {"institution_id": row.institution_id, "actor_id": row.actor_id})
+        db.commit()
+    return {"staff_id": row.staff_id, "active": row.active, "revoked_at": row.revoked_at}
 
 
 @app.get("/api/v1/education/directorate/balochistan/schools")
