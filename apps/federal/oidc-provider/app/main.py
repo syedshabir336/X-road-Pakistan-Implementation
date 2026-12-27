@@ -316,6 +316,21 @@ def userinfo(request:Request):
     return {"sub":c["sub"],"roles":c.get("roles",[]),"name":c.get("name"),"preferred_username":c.get("preferred_username")}
 
 
+async def read_bounded_form(request:Request):
+    content_type=request.headers.get("content-type","").split(";",1)[0].strip().lower()
+    if content_type!="application/x-www-form-urlencoded":
+        raise HTTPException(415,"application/x-www-form-urlencoded is required")
+    body=bytearray()
+    async for chunk in request.stream():
+        if len(body)+len(chunk)>65536:
+            raise HTTPException(413,"Request body exceeds the 64 KiB limit")
+        body.extend(chunk)
+    try:
+        return parse_qs(body.decode("utf-8"))
+    except UnicodeDecodeError as exc:
+        raise HTTPException(400,"Request body must be UTF-8 form data") from exc
+
+
 def authenticate_oauth_client(request:Request):
     auth=request.headers.get("authorization","")
     if not auth.startswith("Basic "): raise HTTPException(401,"client authentication required",headers={"WWW-Authenticate":"Basic"})
@@ -332,7 +347,7 @@ def authenticate_oauth_client(request:Request):
 @app.post("/introspect")
 async def introspect(request:Request):
     client_id=authenticate_oauth_client(request)
-    d=parse_qs((await request.body()).decode()); raw=(d.get("token") or [""])[0]
+    d=await read_bounded_form(request); raw=(d.get("token") or [""])[0]
     if not raw: raise HTTPException(400,"token is required")
     try:
         header=jwt.get_unverified_header(raw)
