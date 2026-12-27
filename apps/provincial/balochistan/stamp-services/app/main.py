@@ -15,7 +15,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, create_engine, select
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, create_engine, select, or_
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
 
 DATABASE_URL = os.getenv("BALOCHISTAN_STAMP_DATABASE_URL", "sqlite:///./balochistan_stamp_sandbox.db")
@@ -303,9 +303,17 @@ async def treasury_webhook(request: Request, db: Session = Depends(get_db), x_tr
     if event.result != "SUCCESS" or event.currency != "PKR" or event.amount_paisa != record.fee_paisa:
         raise HTTPException(409, "Treasury payment does not match the assessed fee")
     if record.status not in (ApplicationStatus.fee_due.value, ApplicationStatus.payment_pending.value):
-        if record.treasury_receipt == event.treasury_receipt:
+        if (record.status == ApplicationStatus.paid.value
+                and record.treasury_receipt == event.treasury_receipt
+                and record.payment_reference == event.payment_reference):
             return {"status": record.status, "idempotent": True}
-        raise HTTPException(409, "Application is not awaiting treasury payment")
+        raise HTTPException(409, "Application is not awaiting treasury payment or callback does not match the recorded payment")
+    duplicate = db.scalar(select(Application).where(
+        or_(Application.payment_reference == event.payment_reference,
+            Application.treasury_receipt == event.treasury_receipt)
+    ))
+    if duplicate is not None:
+        raise HTTPException(409, "Payment reference or treasury receipt has already been used")
     record.payment_reference = event.payment_reference
     record.treasury_receipt = event.treasury_receipt
     record.status = ApplicationStatus.paid.value
