@@ -526,7 +526,7 @@ def health():
 @app.get("/xroad/openapi.json", include_in_schema=False)
 def xroad_openapi():
     """Minimal X-Road REST service description; publish only public credential verification."""
-    service_url = os.getenv("EDUCATION_XROAD_SERVICE_URL", "http://pakgov-synthetic-education-registry:8000").rstrip("/")
+    service_url = os.getenv("EDUCATION_XROAD_SERVICE_URL", "https://education-xroad-ingress:8443").rstrip("/")
     return {
         "openapi": "3.0.3",
         "info": {"title": "Pakistan Synthetic Education Credential Verification", "version": "1.0.0", "description": "X-Road provider contract for public verification of synthetic education credentials only."},
@@ -537,7 +537,7 @@ def xroad_openapi():
                     "operationId": "getPublicEducationCredentialVerification",
                     "summary": "Verify a synthetic education credential",
                     "description": "Returns synthetic credential status only. Provider authorization requires a trusted authenticated ingress context; caller-supplied X-Road-Client headers are not trusted.",
-                    "parameters": [{"name": "credential_id", "in": "path", "required": True, "schema": {"type": "string", "maxLength": 36}}, {"name": "X-Road-Purpose", "in": "header", "required": True, "schema": {"type": "string", "minLength": 1, "maxLength": 200}}],
+                    "parameters": [{"name": "credential_id", "in": "path", "required": True, "schema": {"type": "string", "maxLength": 36}}, {"name": "X-Road-Client", "in": "header", "required": True, "description": "X-Road protocol metadata forwarded by the mutually authenticated Security Server ingress; not trusted on a direct connection.", "schema": {"type": "string", "maxLength": 255}}, {"name": "X-Road-Service", "in": "header", "required": True, "description": "X-Road service identifier forwarded by the authenticated Security Server ingress.", "schema": {"type": "string", "maxLength": 255}}, {"name": "X-Road-Purpose", "in": "header", "required": True, "schema": {"type": "string", "minLength": 1, "maxLength": 200}}],
                     "responses": {
                         "200": {"description": "Public credential verification result", "content": {"application/json": {"schema": {"type": "object", "required": ["credential_id", "credential_type", "title", "issuer", "award_date", "verification_status", "data_classification"], "properties": {"credential_id": {"type": "string"}, "credential_type": {"type": "string"}, "title": {"type": "string"}, "issuer": {"type": "string"}, "award_date": {"type": "string", "format": "date"}, "verification_status": {"type": "string"}, "data_classification": {"type": "string", "enum": ["SYNTHETIC"]}}}}}},
                         "403": {"description": "Consumer, purpose, or record scope is not authorised"},
