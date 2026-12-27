@@ -59,3 +59,17 @@ def test_nadra_citizen_rejects_revoked_session(signed, monkeypatch):
     monkeypatch.setattr(citizen_security,"oidc_session_is_active",lambda raw:False)
     with pytest.raises(HTTPException):
         citizen_security.require_citizen("Bearer "+signed(),FakeDB())
+
+@pytest.mark.parametrize("module",[centre_security,citizen_security])
+@pytest.mark.parametrize("payload,content_type,expected",[(b'{"active":true}',"application/json",True),(b'{"active":true}',"text/plain",False),(b"x"*65537,"application/json",False),(b"[]","application/json",False)])
+def test_introspection_rejects_oversized_or_invalid_responses(module,monkeypatch,payload,content_type,expected):
+    class Response:
+        headers={"Content-Type":content_type}
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def read(self,size): assert size==65537; return payload
+    monkeypatch.setattr(module,"OIDC_INTROSPECTION_REQUIRED",True)
+    monkeypatch.setattr(module,"OIDC_INTROSPECTION_CLIENT_ID","client")
+    monkeypatch.setattr(module,"OIDC_INTROSPECTION_CLIENT_SECRET","secret")
+    monkeypatch.setattr(module.urllib.request,"urlopen",lambda request,timeout:Response())
+    assert module.oidc_session_is_active("opaque-token") is expected
