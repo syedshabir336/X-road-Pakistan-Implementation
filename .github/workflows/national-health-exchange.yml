@@ -6,6 +6,12 @@ on:
       - "apps/federal/health-identity-registry/**"
       - "apps/federal/synthetic-foreign-national-registry/**"
       - "xroad/contracts/foreign-national-registry.openapi.json"
+      - "xroad/registry/members.json"
+      - "xroad/policies/foreign-national-registry-access.json"
+      - "xroad/deployment/foreign-national-xroad-onboarding.md"
+      - "deploy/xroad-foreign-registry-ingress/**"
+      - "scripts/validate_xroad_contracts.py"
+      - "compose.yaml"
       - ".github/workflows/national-health-exchange.yml"
   pull_request:
     paths:
