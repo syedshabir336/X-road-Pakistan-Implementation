@@ -1,0 +1,332 @@
+"""Balochistan digital stamp, affidavit and notary workflow (sandbox-first).
+
+No fee rates are assumed. No payment is marked paid without a verified treasury
+callback. No document is legally issued or notarized by this prototype.
+"""
+import hashlib
+import hmac
+import json
+import os
+import secrets
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, create_engine, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
+
+DATABASE_URL = os.getenv("BALOCHISTAN_STAMP_DATABASE_URL", "sqlite:///./balochistan_stamp_sandbox.db")
+CONNECT_ARGS = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(DATABASE_URL, connect_args=CONNECT_ARGS, pool_pre_ping=True)
+SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+TREASURY_WEBHOOK_SECRET = os.getenv("BALOCHISTAN_TREASURY_WEBHOOK_SECRET", "")
+OFFICER_API_KEY = os.getenv("BALOCHISTAN_STAMP_OFFICER_API_KEY", "")
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class ServiceType(str, Enum):
+    stamp_paper = "STAMP_PAPER"
+    affidavit = "AFFIDAVIT"
+    notarization = "NOTARIZATION"
+
+
+class ApplicationStatus(str, Enum):
+    draft = "DRAFT"
+    submitted = "SUBMITTED"
+    fee_due = "FEE_DUE"
+    payment_pending = "PAYMENT_PENDING"
+    paid = "PAID"
+    under_review = "UNDER_REVIEW"
+    appointment_booked = "APPOINTMENT_BOOKED"
+    approved = "APPROVED"
+    issued = "ISSUED"
+    rejected = "REJECTED"
+    cancelled = "CANCELLED"
+
+
+class FeeSchedule(Base):
+    __tablename__ = "stamp_fee_schedules"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    service_type: Mapped[str] = mapped_column(String(30), index=True)
+    instrument_code: Mapped[str] = mapped_column(String(80), index=True)
+    description: Mapped[str] = mapped_column(String(240))
+    amount_paisa: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(3), default="PKR")
+    effective_from: Mapped[str] = mapped_column(String(10))
+    effective_to: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    authority_reference: Mapped[str] = mapped_column(String(160))
+    approved_by: Mapped[str] = mapped_column(String(120))
+    active: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Application(Base):
+    __tablename__ = "stamp_applications"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    reference: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    service_type: Mapped[str] = mapped_column(String(30), index=True)
+    instrument_code: Mapped[str] = mapped_column(String(80))
+    district: Mapped[str] = mapped_column(String(80))
+    applicant_ref: Mapped[str] = mapped_column(String(120))
+    applicant_name: Mapped[str] = mapped_column(String(160))
+    contact: Mapped[str] = mapped_column(String(120))
+    purpose: Mapped[str] = mapped_column(String(240))
+    document_text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(32), default=ApplicationStatus.draft.value)
+    fee_paisa: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fee_schedule_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    payment_reference: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    treasury_receipt: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    appointment_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    appointment_location: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    issued_document_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
+class AuditEvent(Base):
+    __tablename__ = "stamp_audit_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_ref: Mapped[str] = mapped_column(String(32), index=True)
+    event: Mapped[str] = mapped_column(String(60))
+    actor_ref: Mapped[str] = mapped_column(String(120))
+    detail: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class ApplicationCreate(BaseModel):
+    service_type: ServiceType
+    instrument_code: str = Field(min_length=2, max_length=80)
+    district: str = Field(min_length=2, max_length=80)
+    applicant_ref: str = Field(min_length=3, max_length=120, description="Opaque identity-provider subject; do not submit CNIC")
+    applicant_name: str = Field(min_length=2, max_length=160)
+    contact: str = Field(min_length=5, max_length=120)
+    purpose: str = Field(min_length=5, max_length=240)
+    document_text: str = Field(min_length=10, max_length=12000)
+
+
+class AppointmentCreate(BaseModel):
+    appointment_at: str = Field(min_length=10, max_length=40)
+    appointment_location: str = Field(min_length=3, max_length=200)
+
+
+class TreasuryPaymentEvent(BaseModel):
+    application_reference: str
+    payment_reference: str
+    treasury_receipt: str
+    amount_paisa: int = Field(gt=0)
+    currency: str = Field(default="PKR", min_length=3, max_length=3)
+    result: str
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+app = FastAPI(
+    title="Balochistan Digital Stamp & Notarial Services (Sandbox)",
+    version="0.1.0",
+    description="Sandbox workflow only. Official treasury rates, payment rails, officer authorization and legal issuance are not configured.",
+)
+
+
+@app.on_event("startup")
+def startup():
+    Base.metadata.create_all(bind=engine)
+
+
+def audit(db: Session, ref: str, event: str, actor: str, detail: dict[str, Any] | None = None):
+    db.add(AuditEvent(application_ref=ref, event=event, actor_ref=actor, detail=json.dumps(detail or {})))
+
+
+def require_officer(key: str | None):
+    if not OFFICER_API_KEY:
+        raise HTTPException(503, "Officer actions are disabled until a provincial officer credential is configured")
+    if not key or not hmac.compare_digest(key, OFFICER_API_KEY):
+        raise HTTPException(401, "Invalid provincial officer credential")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "balochistan-digital-stamp-services", "mode": "SANDBOX", "data_classification": "DEMO"}
+
+
+@app.get("/api/v1/balochistan/stamp-services/catalogue")
+def catalogue(db: Session = Depends(get_db)):
+    schedules = db.scalars(select(FeeSchedule).where(FeeSchedule.active.is_(True)).order_by(FeeSchedule.service_type, FeeSchedule.instrument_code)).all()
+    return {
+        "province": "Balochistan",
+        "currency": "PKR",
+        "fee_status": "OFFICIAL_SCHEDULE_NOT_CONFIGURED" if not schedules else "CONFIGURED",
+        "notice": "No statutory fee is assumed. Confirm current Balochistan Board of Revenue / provincial treasury notifications before collecting payment.",
+        "services": [{"service_type": x.service_type, "instrument_code": x.instrument_code, "description": x.description, "amount_paisa": x.amount_paisa, "currency": x.currency, "effective_from": x.effective_from, "effective_to": x.effective_to, "authority_reference": x.authority_reference} for x in schedules],
+        "capabilities": {"online_application": True, "treasury_payment": False, "e_stamp_issuance": False, "notary_appointment_request": True, "legally_valid_remote_notarization": False},
+    }
+
+
+@app.post("/api/v1/balochistan/stamp-services/applications", status_code=201)
+def create_application(payload: ApplicationCreate, db: Session = Depends(get_db)):
+    if payload.service_type == ServiceType.notarization and not payload.document_text.strip():
+        raise HTTPException(422, "A document draft is required for a notary appointment")
+    ref = "BST-" + secrets.token_hex(6).upper()
+    app_record = Application(
+        reference=ref, service_type=payload.service_type.value, instrument_code=payload.instrument_code,
+        district=payload.district, applicant_ref=payload.applicant_ref, applicant_name=payload.applicant_name,
+        contact=payload.contact, purpose=payload.purpose, document_text=payload.document_text,
+        status=ApplicationStatus.draft.value,
+    )
+    db.add(app_record)
+    audit(db, ref, "APPLICATION_CREATED", payload.applicant_ref, {"service_type": payload.service_type.value, "district": payload.district})
+    db.commit()
+    return {"reference": ref, "status": app_record.status, "next_step": "Submit for review; fee is quoted only after an authorized current provincial schedule is configured."}
+
+
+@app.get("/api/v1/balochistan/stamp-services/applications/{reference}")
+def get_application(reference: str, db: Session = Depends(get_db)):
+    record = db.scalar(select(Application).where(Application.reference == reference))
+    if record is None:
+        raise HTTPException(404, "Application not found")
+    return {
+        "reference": record.reference, "service_type": record.service_type, "instrument_code": record.instrument_code,
+        "district": record.district, "purpose": record.purpose, "status": record.status,
+        "fee_paisa": record.fee_paisa, "currency": "PKR", "payment_reference": record.payment_reference,
+        "treasury_receipt": record.treasury_receipt, "appointment_at": record.appointment_at,
+        "appointment_location": record.appointment_location, "issued_document_ref": record.issued_document_ref,
+        "created_at": record.created_at,
+    }
+
+
+@app.post("/api/v1/balochistan/stamp-services/applications/{reference}/submit")
+def submit_application(reference: str, db: Session = Depends(get_db)):
+    record = db.scalar(select(Application).where(Application.reference == reference))
+    if record is None:
+        raise HTTPException(404, "Application not found")
+    if record.status != ApplicationStatus.draft.value:
+        raise HTTPException(409, "Only draft applications can be submitted")
+    schedule = db.scalar(select(FeeSchedule).where(
+        FeeSchedule.active.is_(True), FeeSchedule.service_type == record.service_type,
+        FeeSchedule.instrument_code == record.instrument_code,
+    ))
+    if schedule is None:
+        record.status = ApplicationStatus.submitted.value
+        next_step = "PROVINCIAL_FEE_SCHEDULE_REQUIRED"
+    else:
+        record.fee_schedule_id = schedule.id
+        record.fee_paisa = schedule.amount_paisa
+        record.status = ApplicationStatus.fee_due.value
+        next_step = "TREASURY_PAYMENT_ADAPTER_REQUIRED"
+    audit(db, reference, "APPLICATION_SUBMITTED", "APPLICANT", {"fee_schedule_id": schedule.id if schedule else None})
+    db.commit()
+    return {"reference": reference, "status": record.status, "next_step": next_step, "fee_paisa": record.fee_paisa, "currency": "PKR"}
+
+
+@app.post("/api/v1/balochistan/stamp-services/applications/{reference}/payment-intent")
+def create_payment_intent(reference: str, db: Session = Depends(get_db)):
+    record = db.scalar(select(Application).where(Application.reference == reference))
+    if record is None:
+        raise HTTPException(404, "Application not found")
+    if record.status != ApplicationStatus.fee_due.value or not record.fee_paisa:
+        raise HTTPException(409, "A verified provincial fee schedule must be attached before payment")
+    raise HTTPException(503, "Treasury payment integration is not configured. No payment has been requested or recorded.")
+
+
+@app.post("/api/v1/balochistan/stamp-services/treasury/webhook")
+async def treasury_webhook(request: Request, db: Session = Depends(get_db), x_treasury_signature: str | None = Header(default=None)):
+    if not TREASURY_WEBHOOK_SECRET:
+        raise HTTPException(503, "Treasury webhook is disabled until an authenticated treasury integration is configured")
+    raw = await request.body()
+    expected = hmac.new(TREASURY_WEBHOOK_SECRET.encode(), raw, hashlib.sha256).hexdigest()
+    if not x_treasury_signature or not hmac.compare_digest(expected, x_treasury_signature):
+        raise HTTPException(401, "Invalid treasury callback signature")
+    try:
+        event = TreasuryPaymentEvent.model_validate_json(raw)
+    except Exception as exc:
+        raise HTTPException(422, "Invalid treasury payment event") from exc
+    record = db.scalar(select(Application).where(Application.reference == event.application_reference))
+    if record is None:
+        raise HTTPException(404, "Application not found")
+    if event.result != "SUCCESS" or event.currency != "PKR" or event.amount_paisa != record.fee_paisa:
+        raise HTTPException(409, "Treasury payment does not match the assessed fee")
+    if record.status not in (ApplicationStatus.fee_due.value, ApplicationStatus.payment_pending.value):
+        if record.treasury_receipt == event.treasury_receipt:
+            return {"status": record.status, "idempotent": True}
+        raise HTTPException(409, "Application is not awaiting treasury payment")
+    record.payment_reference = event.payment_reference
+    record.treasury_receipt = event.treasury_receipt
+    record.status = ApplicationStatus.paid.value
+    audit(db, record.reference, "TREASURY_PAYMENT_CONFIRMED", "PROVINCIAL_TREASURY", {"receipt": event.treasury_receipt, "amount_paisa": event.amount_paisa})
+    db.commit()
+    return {"reference": record.reference, "status": record.status, "treasury_receipt": record.treasury_receipt}
+
+
+@app.post("/api/v1/balochistan/stamp-services/applications/{reference}/appointment")
+def request_appointment(reference: str, payload: AppointmentCreate, db: Session = Depends(get_db)):
+    record = db.scalar(select(Application).where(Application.reference == reference))
+    if record is None:
+        raise HTTPException(404, "Application not found")
+    if record.service_type not in (ServiceType.affidavit.value, ServiceType.notarization.value):
+        raise HTTPException(409, "Appointments are available only for affidavit and notarization workflows")
+    if record.status not in (ApplicationStatus.submitted.value, ApplicationStatus.paid.value, ApplicationStatus.under_review.value):
+        raise HTTPException(409, "Application must be submitted before requesting an appointment")
+    record.appointment_at = payload.appointment_at
+    record.appointment_location = payload.appointment_location
+    record.status = ApplicationStatus.appointment_booked.value
+    audit(db, reference, "NOTARY_APPOINTMENT_REQUESTED", record.applicant_ref, {"appointment_at": payload.appointment_at, "location": payload.appointment_location})
+    db.commit()
+    return {"reference": reference, "status": record.status, "notice": "Appointment request recorded. A licensed notary must verify identity, witness execution and apply the legally required seal/register entry. Booking is not notarization."}
+
+
+@app.post("/api/v1/balochistan/stamp-services/applications/{reference}/officer-review")
+def officer_review(reference: str, decision: str, x_officer_key: str | None = Header(default=None), db: Session = Depends(get_db)):
+    require_officer(x_officer_key)
+    record = db.scalar(select(Application).where(Application.reference == reference))
+    if record is None:
+        raise HTTPException(404, "Application not found")
+    if decision not in ("APPROVE", "REJECT", "REVIEW"):
+        raise HTTPException(422, "Decision must be APPROVE, REJECT or REVIEW")
+    if decision == "APPROVE" and record.status not in (ApplicationStatus.paid.value, ApplicationStatus.appointment_booked.value):
+        raise HTTPException(409, "Approval requires verified payment and, where applicable, the notary appointment workflow")
+    record.status = {"APPROVE": ApplicationStatus.approved.value, "REJECT": ApplicationStatus.rejected.value, "REVIEW": ApplicationStatus.under_review.value}[decision]
+    audit(db, reference, "OFFICER_" + decision, "PROVINCIAL_OFFICER")
+    db.commit()
+    return {"reference": reference, "status": record.status}
+
+
+@app.post("/api/v1/balochistan/stamp-services/applications/{reference}/issue")
+def issue_document(reference: str, document_reference: str = Field(min_length=6, max_length=120), x_officer_key: str | None = Header(default=None), db: Session = Depends(get_db)):
+    require_officer(x_officer_key)
+    record = db.scalar(select(Application).where(Application.reference == reference))
+    if record is None:
+        raise HTTPException(404, "Application not found")
+    if record.status != ApplicationStatus.approved.value:
+        raise HTTPException(409, "Only an approved application can be issued")
+    if record.service_type == ServiceType.notarization.value:
+        raise HTTPException(409, "Notarization cannot be self-issued by this workflow; licensed notary execution and register/seal verification must be integrated")
+    if not record.treasury_receipt:
+        raise HTTPException(409, "Verified provincial treasury receipt is required")
+    record.issued_document_ref = document_reference
+    record.status = ApplicationStatus.issued.value
+    audit(db, reference, "DOCUMENT_ISSUED", "PROVINCIAL_OFFICER", {"document_reference": document_reference})
+    db.commit()
+    return {"reference": reference, "status": record.status, "document_reference": document_reference}
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def portal():
+    return HTMLResponse("""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Balochistan e-Stamp & Notary</title><style>
+:root{font-family:Inter,system-ui,sans-serif;color:#172b24;background:#f3f6f3}body{margin:0}.hero{background:#123b2d;color:white;padding:34px max(22px,calc((100% - 980px)/2))}.hero small{color:#b9ddc9;letter-spacing:.12em;text-transform:uppercase}.wrap{max-width:980px;margin:24px auto;padding:0 18px}.notice{background:#fff5dc;border:1px solid #e8d39a;padding:14px;border-radius:12px;line-height:1.5}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:18px}.panel{background:white;border:1px solid #dce6df;border-radius:14px;padding:20px}label{display:block;font-size:13px;font-weight:650;margin:12px 0 5px}input,select,textarea{width:100%;box-sizing:border-box;border:1px solid #cbd8cf;border-radius:8px;padding:11px;font:inherit}textarea{min-height:110px}button{background:#176b4b;color:white;border:0;border-radius:9px;padding:12px 16px;font-weight:700;margin-top:14px;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f6f3;padding:12px;border-radius:8px}.muted{color:#64766d;font-size:13px}</style></head><body><header class="hero"><small>Government of Balochistan · Digital public services pilot</small><h1>e-Stamp, Affidavit & Notary</h1><p>One place to prepare documents, submit applications and request a notary appointment.</p></header><main class="wrap"><p class="notice"><b>Sandbox notice:</b> This is a prototype, not an official government service. No statutory fee rates or treasury payment gateway are configured. Do not enter real CNICs or sensitive documents. An appointment request is not a notarization; legal execution requires an authorized notary.</p><section class="grid"><div class="panel"><h2>Start an application</h2><form id="apply"><label>Service</label><select name="service_type"><option value="STAMP_PAPER">e-Stamp paper</option><option value="AFFIDAVIT">Affidavit</option><option value="NOTARIZATION">Notarization appointment</option></select><label>Instrument code (as notified)</label><input name="instrument_code" placeholder="e.g. to be configured" required><label>District</label><select name="district"><option>Quetta</option><option>Gwadar</option><option>Turbat</option><option>Khuzdar</option><option>Sibi</option><option>Other</option></select><label>Applicant name (demo only)</label><input name="applicant_name" required><label>Opaque identity reference (not CNIC)</label><input name="applicant_ref" placeholder="demo-subject-123" required><label>Contact (demo)</label><input name="contact" required><label>Purpose</label><input name="purpose" required><label>Document draft / affidavit text</label><textarea name="document_text" required></textarea><button>Create application</button></form><pre id="result" aria-live="polite">Your application reference will appear here.</pre></div><div class="panel"><h2>Fee schedule & service status</h2><p class="muted">Fees must be loaded from a current, approved Balochistan notification. This portal will not invent stamp duty.</p><button id="catalogue" type="button">Check fee schedule</button><pre id="fees">Loading status…</pre><h3>Track application</h3><label>Application reference</label><input id="ref" placeholder="BST-…"><button id="track" type="button">Track</button><pre id="tracking">No application selected.</pre></div></section></main><script>
+const api='/api/v1/balochistan/stamp-services';const show=(id,v)=>document.getElementById(id).textContent=JSON.stringify(v,null,2);
+async function loadFees(){try{const r=await fetch(api+'/catalogue');show('fees',await r.json())}catch(e){show('fees',{error:String(e)})}}
+document.getElementById('catalogue').onclick=loadFees;loadFees();
+document.getElementById('apply').onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));try{let r=await fetch(api+'/applications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});let v=await r.json();show('result',v);if(v.reference)document.getElementById('ref').value=v.reference}catch(err){show('result',{error:String(err)})}};
+document.getElementById('track').onclick=async()=>{const ref=document.getElementById('ref').value.trim();if(!ref)return;try{const r=await fetch(api+'/applications/'+encodeURIComponent(ref));show('tracking',await r.json())}catch(e){show('tracking',{error:String(e)})}};
+</script></body></html>""")
