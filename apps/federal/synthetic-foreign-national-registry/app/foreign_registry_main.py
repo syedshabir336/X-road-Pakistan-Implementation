@@ -52,14 +52,14 @@ def audit(ctx,service,decision):
 async def lifespan(_): init(); yield
 app=FastAPI(title="Synthetic Foreign National Registry — X-Road Provider",version="0.1.0",description="Fictional passport, visa, border movement and provincial registration assertions. Synthetic data only.",lifespan=lifespan)
 class PassportQuery(BaseModel):
- passport_number:str=Field(min_length=6,max_length=40)
+ passport_number:str=Field(min_length=6,max_length=40,pattern=r"^(DEMO-[A-Z0-9-]{4,30}|SYN-PASSPORT-[A-Z0-9-]{4,32})$")
  issuing_country:str=Field(min_length=2,max_length=3)
 class VisaQuery(BaseModel):
- visa_reference:str=Field(min_length=4,max_length=80)
+ visa_reference:str=Field(min_length=4,max_length=80,pattern=r"^(DEMO-VISA-[A-Z0-9-]{3,20}|SYN-VISA-[A-Z0-9-]{4,20})$")
  passport_number:str=Field(min_length=6,max_length=40)
  issuing_country:str=Field(min_length=2,max_length=3)
 class ProvinceQuery(BaseModel):
- registration_reference:str=Field(min_length=5,max_length=80)
+ registration_reference:str=Field(min_length=5,max_length=80,pattern=r"^(DEMO-REGISTERED|SYN-REG-[A-Z0-9-]{8,20})$")
  province_code:str=Field(pattern=r"^[A-Z]{2,3}$")
 @app.get("/health/ready")
 def ready():
@@ -86,6 +86,10 @@ def verify_visa(p:VisaQuery,ctx=Depends(caller_context)):
  passport_fp=fp("PASSPORT:"+p.issuing_country+":"+p.passport_number)
  with connect() as d: row=d.execute("SELECT category,expiry,status FROM visa_assertions WHERE visa_fp=? AND passport_fp=?",(fp("VISA:"+p.visa_reference),passport_fp)).fetchone()
  status="UNKNOWN" if not row else ("EXPIRED" if date.fromisoformat(row["expiry"])<date.today() else row["status"])
+ if row:
+  with connect() as d:
+   person=d.execute("SELECT p.status FROM foreign_visa_cases v JOIN foreign_persons p ON p.person_ref=v.person_ref WHERE v.visa_fp=?",(fp("VISA:"+p.visa_reference),)).fetchone()
+  if person and person["status"]!="ACTIVE": status="SUSPENDED"
  result={"visa_status":status,"visa_category":row["category"] if row else None,"visa_expiry":row["expiry"] if row else None,"assertion_source":"SYNTHETIC_VISA_REGISTRY","data_classification":"SYNTHETIC"}
  audit(ctx,"VisaStatusVerification",status)
  return result
@@ -207,7 +211,7 @@ class RegistrationStatusChange(BaseModel):
 
 @app.post("/api/v1/registry/persons",status_code=201)
 def create_foreign_person(payload:PersonCreate,actor:RegistryActor=Depends(require_registry_role("FOREIGN_REGISTRY_OFFICER"))):
- if payload.date_of_birth>=date.today(): raise HTTPException(422,detail="Date of birth must be in the past.")
+ if not payload.display_name.strip() or payload.date_of_birth>=date.today(): raise HTTPException(422,detail="A name and a past date of birth are required.")
  now=datetime.now(timezone.utc).isoformat()
  person_ref="SYN-FN-"+uuid.uuid4().hex[:20].upper()
  with connect() as d:
@@ -307,3 +311,27 @@ def list_registry_audit(limit:int=100,offset:int=0,actor:RegistryActor=Depends(r
  with connect() as d:
   rows=d.execute("SELECT event_id,actor_id,action,resource_type,resource_id,details_json,occurred_at FROM foreign_registry_audit ORDER BY occurred_at DESC LIMIT ? OFFSET ?",(limit,offset)).fetchall()
  return [dict(x) for x in rows]
+
+
+class PassportStatusChange(BaseModel):
+ action:str=Field(pattern=r"^(SUSPEND|REINSTATE|REVOKE)$")
+ reason:str=Field(min_length=8,max_length=500)
+
+@app.post("/api/v1/registry/persons/{person_ref}/passports/status")
+def change_passport_status(person_ref:str,payload:PassportStatusChange,passport_number:str,issuing_country:str,actor:RegistryActor=Depends(require_registry_role("FOREIGN_REGISTRY_OFFICER"))):
+ key=passport_fingerprint(passport_number,issuing_country)
+ with connect() as d:
+  person=d.execute("SELECT status FROM foreign_persons WHERE person_ref=?",(person_ref,)).fetchone()
+  row=d.execute("SELECT status,expiry FROM foreign_passport_records WHERE passport_fp=? AND person_ref=?",(key,person_ref)).fetchone()
+  if not person or not row: raise HTTPException(404,detail="Passport record not found.")
+  transitions={"SUSPEND":("ACTIVE","SUSPENDED"),"REINSTATE":("SUSPENDED","ACTIVE"),"REVOKE":(("ACTIVE","SUSPENDED"),"REVOKED")}
+  expected,target=transitions[payload.action]
+  allowed=(expected,) if isinstance(expected,str) else expected
+  if row["status"] not in allowed: raise HTTPException(409,detail="Invalid passport status transition.")
+  if payload.action=="REINSTATE" and (person["status"]!="ACTIVE" or date.fromisoformat(row["expiry"])<date.today()):
+   raise HTTPException(409,detail="Only an active person's unexpired passport can be reinstated.")
+  now=datetime.now(timezone.utc).isoformat()
+  d.execute("UPDATE foreign_passport_records SET status=?,updated_at=? WHERE passport_fp=?",(target,now,key))
+  d.execute("UPDATE passport_assertions SET status=? WHERE passport_fp=?",(target,key))
+ registry_audit(actor,"PASSPORT_"+payload.action,"passport",key,{"person_ref":person_ref,"reason":payload.reason,"status":target})
+ return {"person_ref":person_ref,"status":target,"updated_at":now}
