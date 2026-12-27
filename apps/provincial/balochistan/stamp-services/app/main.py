@@ -105,6 +105,8 @@ class AuditEvent(Base):
     actor_ref: Mapped[str] = mapped_column(String(120))
     detail: Mapped[str] = mapped_column(Text, default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    previous_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    event_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class ApplicationCreate(BaseModel):
