@@ -143,20 +143,17 @@ def verify(npi:str,actor:str=Depends(registrar)):
         if not person: raise HTTPException(404,detail="Identity not found.")
         doc=d.execute("SELECT * FROM documents WHERE npi=?",(npi,)).fetchone()
         if not doc: raise HTTPException(409,detail="Temporary identity has no document to verify.")
-        # Deterministic mock only. It never calls NADRA, FIA, DGIP or a provincial police database.
-        # DEMO-VERIFIED prefix is a test fixture, not evidence of a real identity.
-        verified=doc["fingerprint"]==fingerprint(doc["document_type"]+":"+doc["issuing_country"]+":DEMO-VERIFIED")
-        doc_expiry=datetime.fromisoformat(doc["document_expiry"]).date() if doc["document_expiry"] else None
-        status="EXPIRED" if verified and doc_expiry and doc_expiry<now().date() else ("VERIFIED" if verified else "FAILED")
-        d.execute("UPDATE documents SET verification_status=?,verified_at=? WHERE document_id=?",(status,iso(),doc["document_id"]))
-        d.execute("UPDATE identities SET identity_status=? WHERE npi=?",(status,npi))
         visa=None
         if person["person_type"]=="FOREIGN_NATIONAL":
             v=d.execute("SELECT * FROM foreign_status WHERE npi=?",(npi,)).fetchone()
             status=v["passport_status"]
-            d.execute("UPDATE documents SET verification_status=?,verified_at=? WHERE document_id=?",(status,iso(),doc["document_id"]))
-            d.execute("UPDATE identities SET identity_status=? WHERE npi=?",(status,npi))
             visa={"visa_status":v["visa_status"],"visa_expiry":v["visa_expiry"],"verification_source":"INTERNAL_XROAD_SYNTHETIC_VISA_REGISTRY"}
+        else:
+            verified=doc["fingerprint"]==fingerprint(doc["document_type"]+":"+doc["issuing_country"]+":DEMO-VERIFIED")
+            doc_expiry=datetime.fromisoformat(doc["document_expiry"]).date() if doc["document_expiry"] else None
+            status="EXPIRED" if verified and doc_expiry and doc_expiry<now().date() else ("VERIFIED" if verified else "FAILED")
+        d.execute("UPDATE documents SET verification_status=?,verified_at=? WHERE document_id=?",(status,iso(),doc["document_id"]))
+        d.execute("UPDATE identities SET identity_status=? WHERE npi=?",(status,npi))
     audit(npi,actor,"IDENTITY_VERIFICATION_"+status)
     return {"npi":npi,"identity_status":status,"visa":visa,"verification_mode":"INTERNAL_XROAD_SYNTHETIC_AUTHORITIES","notice":"Synthetic assertion returned by this project's X-Road-connected demonstration members; not an official government verification."}
 @app.post("/api/v1/identities/{npi}/provincial-registrations",status_code=201)
