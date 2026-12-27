@@ -319,6 +319,11 @@ class InstitutionBoardAffiliationIn(BaseModel):
     board_institution_id: str = Field(min_length=3, max_length=64)
 
 
+class InstitutionStudentLinkIn(BaseModel):
+    student_ref: str = Field(min_length=8, max_length=64)
+    institution_id: str = Field(min_length=3, max_length=64)
+
+
 class InstitutionScopeIn(BaseModel):
     institution_id: str = Field(min_length=3, max_length=64)
     division: str = Field(default="", max_length=80)
@@ -437,6 +442,15 @@ app = FastAPI(title="Pakistan National Education Records — Synthetic Demonstra
 def startup():
     # Demo only; production must use reviewed Alembic migrations.
     Base.metadata.create_all(bind=engine)
+    # Backfill school/madrasa links for pre-existing synthetic students with owned enrolments.
+    with SessionLocal() as db:
+        linked_rows = db.execute(select(Enrollment.student_ref, Enrollment.institution_id).join(
+            Institution, Institution.institution_id == Enrollment.institution_id
+        ).where(Institution.institution_type.in_({"SCHOOL", "MADRASA"})).distinct()).all()
+        for student_ref, institution_id in linked_rows:
+            if not db.get(StudentInstitutionLink, (student_ref, institution_id)):
+                db.add(StudentInstitutionLink(student_ref=student_ref, institution_id=institution_id))
+        db.commit()
 
 
 @app.get("/health")
@@ -543,6 +557,25 @@ def create_institution_board_affiliation(payload: InstitutionBoardAffiliationIn,
     db.commit()
     return {"institution_id": source.institution_id, "board_institution_id": board.institution_id,
             "status": row.status, "data_classification": "SYNTHETIC"}
+
+
+@app.post("/api/v1/education/institution-student-links", status_code=201)
+def link_existing_student_to_institution(payload: InstitutionStudentLinkIn,
+        actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = Depends(db_session)):
+    """National registry records a synthetic school/madrasa association after transfer/source checks."""
+    student = db.get(Student, payload.student_ref)
+    institution = db.get(Institution, payload.institution_id)
+    if not student or not institution or institution.institution_type not in {"SCHOOL", "MADRASA"}:
+        raise HTTPException(status_code=404, detail="Student or eligible school/madrasa institution not found")
+    existing = db.get(StudentInstitutionLink, (student.student_ref, institution.institution_id))
+    if existing:
+        raise HTTPException(status_code=409, detail="Student is already linked to this institution")
+    db.add(StudentInstitutionLink(student_ref=student.student_ref, institution_id=institution.institution_id))
+    audit(db, actor, "STUDENT_INSTITUTION_LINKED", "student", student.student_ref,
+          {"institution_id": institution.institution_id})
+    db.commit()
+    return {"student_ref": student.student_ref, "institution_id": institution.institution_id,
+            "status": "LINKED", "data_classification": "SYNTHETIC"}
 
 
 @app.get("/api/v1/education/institution-affiliations")
