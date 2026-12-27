@@ -2148,6 +2148,7 @@ app.mount("/ibcc", StaticFiles(directory=str(Path(__file__).resolve().parent.par
 from app.scholarships import router as hec_scholarships_router
 app.include_router(hec_scholarships_router)
 app.mount("/scholarships", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "scholarships-portal"), html=True), name="hec-scholarships-portal")
+app.mount("/admissions", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "admissions-portal"), html=True), name="admissions-scholarships-portal")
 
 
 # National Jobs Portal: employer onboarding, public vacancies, quotas and consent-based
