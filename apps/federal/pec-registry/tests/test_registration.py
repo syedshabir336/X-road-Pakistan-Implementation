@@ -41,7 +41,7 @@ def test_professional_engineer_requires_experience_and_epe(tmp_path, monkeypatch
         "graduation_year": 2018,
         "category": "PROFESSIONAL_ENGINEER",
         "engineering_discipline": "Electrical",
-        "experience_years": 5,
+        "experience_years": 4,
         "epe_passed": True,
         "cpd_points": 16,
     }
