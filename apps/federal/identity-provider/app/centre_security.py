@@ -51,7 +51,7 @@ def require_centre_staff(authorization: str | None = Header(default=None)) -> di
         except Exception as exc:
             raise HTTPException(status_code=401, detail="OIDC access token validation failed") from exc
         staff_id, centre_id, roles = claims.get("staff_id"), claims.get("centre_id"), claims.get("roles")
-        if not isinstance(roles, list) or not set(roles).intersection({"CENTRE_SUPERVISOR", "NADRA_ADMIN"}):
+        if not isinstance(roles, list) or not all(isinstance(role, str) for role in roles) or not set(roles).intersection({"CENTRE_SUPERVISOR", "NADRA_ADMIN"}):
             raise HTTPException(status_code=403, detail="Centre staff role required")
         if not isinstance(staff_id, str) or not staff_id or not isinstance(centre_id, str) or not centre_id:
             raise HTTPException(status_code=403, detail="Centre staff identity is incomplete")
