@@ -9,7 +9,7 @@ Standalone sandbox-first pilot for the Government of Balochistan workflow. This 
 - Province/district capture and configurable instrument codes.
 - Fee schedules are empty by default. No stamp duty rates are guessed or embedded. An authorized provincial treasury / Board of Revenue notification must be loaded with its effective dates, instrument mapping, authority reference and approval before quoting a fee. Effective-date checks use the Pakistan civil date (`Asia/Karachi`), and impossible calendar dates are rejected.
 - Treasury payment is deliberately unavailable until an approved payment provider and treasury reconciliation contract are implemented. An application cannot be marked paid by a browser action. The signed treasury webhook verifies an HMAC callback, currency and exact assessed amount, rejects receipt/payment-reference reuse across applications, and accepts only an exact repeat callback as idempotent.
-- Officer approval and document issuance are disabled until a secret is configured. Issuance requires approval and a treasury receipt. Notarization is never auto-issued: a licensed notary must verify identity, witness execution and make the legally required register/seal entry.
+- Officers can retrieve a bounded application event history through a protected audit endpoint; this is an operational history view, not a tamper-proof ledger. Officer approval and document issuance are disabled until a secret is configured. Issuance requires approval and a treasury receipt. Notarization is never auto-issued: a licensed notary must verify identity, witness execution and make the legally required register/seal entry.
 - The portal explicitly separates an appointment from legal notarization. Remote notarization and electronic signatures must not be enabled until the applicable Balochistan law, rules and government policy expressly permit them.
 
 ## Run locally
@@ -22,7 +22,7 @@ uvicorn app.main:app --reload
 python -m pytest -q
 ```
 
-Open http://127.0.0.1:8000 for the portal and /docs for the API.
+Open http://127.0.0.1:8000 for the portal and /docs for the API. The officer-only event history is available at `GET /api/v1/balochistan/stamp-services/applications/{reference}/audit` with the `X-Officer-Key` header.
 
 ## Configuration
 
