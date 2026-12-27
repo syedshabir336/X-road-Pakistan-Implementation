@@ -1,0 +1,153 @@
+"""Synthetic-only National Health Identity registry; no live NADRA/FIA connectivity."""
+import hashlib, hmac, json, os, re, sqlite3, uuid
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from fastapi import FastAPI, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
+
+DB=os.getenv("NHI_DATABASE","/data/nhi.db")
+PEPPER=os.getenv("NHI_FINGERPRINT_SECRET","local-demo-only-change-me")
+DOC_TYPES={"CNIC","NICOP","CRC","POC","PASSPORT","ALIEN_REGISTRATION"}
+def now(): return datetime.now(timezone.utc)
+def iso(): return now().isoformat()
+def connect():
+    Path(DB).parent.mkdir(parents=True,exist_ok=True)
+    c=sqlite3.connect(DB,timeout=10); c.row_factory=sqlite3.Row; c.execute("PRAGMA foreign_keys=ON"); return c
+def init():
+    with connect() as d:
+        d.executescript("""
+        CREATE TABLE IF NOT EXISTS identities(npi TEXT PRIMARY KEY,person_type TEXT NOT NULL,display_name TEXT NOT NULL,date_of_birth TEXT,identity_status TEXT NOT NULL,created_at TEXT NOT NULL,temporary INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS documents(document_id TEXT PRIMARY KEY,npi TEXT NOT NULL REFERENCES identities(npi),document_type TEXT NOT NULL,issuing_country TEXT NOT NULL,fingerprint TEXT NOT NULL UNIQUE,last_four TEXT,document_expiry TEXT,verification_status TEXT NOT NULL,verified_at TEXT,created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS foreign_status(npi TEXT PRIMARY KEY REFERENCES identities(npi),visa_reference_fingerprint TEXT,visa_category TEXT,visa_expiry TEXT,visa_status TEXT NOT NULL,checked_at TEXT,source TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS crosswalks(npi TEXT NOT NULL REFERENCES identities(npi),system TEXT NOT NULL,external_subject TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(system,external_subject),UNIQUE(npi,system));
+        CREATE TABLE IF NOT EXISTS audit(event_id TEXT PRIMARY KEY,npi TEXT,actor TEXT NOT NULL,action TEXT NOT NULL,outcome TEXT NOT NULL,occurred_at TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS ix_documents_npi ON documents(npi);
+        """)
+def credentials(env):
+    try:
+        x=json.loads(os.getenv(env) or "{}")
+        if not isinstance(x,dict): raise ValueError()
+        return x
+    except ValueError: raise HTTPException(503,detail=f"{env} must be a JSON object.")
+def bearer(value):
+    if not value or not value.startswith("Bearer "): raise HTTPException(401,detail="Bearer authentication required.")
+    return value[7:]
+def registrar(auth:str|None=Header(default=None)):
+    actor=credentials("NHI_REGISTRAR_TOKENS").get(bearer(auth))
+    if not isinstance(actor,dict) or not actor.get("actor_id") or "REGISTRAR" not in actor.get("roles",[]): raise HTTPException(401,detail="Authorized identity registrar required.")
+    return actor["actor_id"]
+def patient(auth:str|None=Header(default=None)):
+    npi=credentials("NHI_PATIENT_TOKENS").get(bearer(auth))
+    if not isinstance(npi,str) or not npi.startswith("npi-demo-"): raise HTTPException(401,detail="Patient authentication failed.")
+    return npi
+def fingerprint(value):
+    return hmac.new(PEPPER.encode(),value.strip().upper().encode(),hashlib.sha256).hexdigest()
+def audit(npi,actor,action,outcome="SUCCESS"):
+    with connect() as d:d.execute("INSERT INTO audit VALUES(?,?,?,?,?,?)",(str(uuid.uuid4()),npi,actor,action,outcome,iso()))
+def create_identity(kind,name,dob,doc_type,doc_no,country,expiry,temporary=False):
+    if doc_type not in DOC_TYPES: raise HTTPException(422,detail="Unsupported identity document type.")
+    if not doc_no.startswith("DEMO-"): raise HTTPException(422,detail="Only synthetic DEMO- document values are accepted.")
+    fp=fingerprint(doc_type+":"+country+":"+doc_no)
+    npi="npi-demo-"+uuid.uuid4().hex
+    try:
+        with connect() as d:
+            d.execute("INSERT INTO identities VALUES(?,?,?,?,?,?,?)",(npi,kind,name,dob,"TEMPORARY" if temporary else "PENDING",iso(),int(temporary)))
+            d.execute("INSERT INTO documents VALUES(?,?,?,?,?,?,?,'PENDING',NULL,?)",(str(uuid.uuid4()),npi,doc_type,country,fp,doc_no[-4:],expiry,iso()))
+    except sqlite3.IntegrityError: raise HTTPException(409,detail="This synthetic identity document is already registered.")
+    return npi
+@asynccontextmanager
+async def lifespan(_): init(); yield
+app=FastAPI(title="Pakistan National Health Identity Registry (Synthetic)",version="0.1.0",description="Synthetic NPI registry with mock NADRA, FIA IBMS and provincial foreigner-registration adapters. No live government integration.",lifespan=lifespan)
+class CitizenIn(BaseModel):
+    full_name:str=Field(min_length=2,max_length=160)
+    date_of_birth:str=Field(pattern=r"^\\d{4}-\\d{2}-\\d{2}$")
+    document_type:str
+    document_number:str=Field(min_length=8,max_length=40)
+    issuing_country:str="PK"
+    document_expiry:str|None=None
+class ForeignerIn(BaseModel):
+    full_name:str=Field(min_length=2,max_length=160)
+    date_of_birth:str|None=Field(default=None,pattern=r"^\\d{4}-\\d{2}-\\d{2}$")
+    passport_number:str=Field(min_length=6,max_length=40)
+    passport_country:str=Field(min_length=2,max_length=3)
+    passport_expiry:str
+    visa_reference:str=Field(min_length=4,max_length=80)
+    visa_category:str=Field(min_length=2,max_length=80)
+    visa_expiry:str
+class TemporaryIn(BaseModel):
+    full_name:str=Field(min_length=2,max_length=160)
+    date_of_birth:str|None=None
+    reason:str=Field(min_length=3,max_length=200)
+class CrosswalkIn(BaseModel):
+    system:str=Field(pattern=r"^(HEALTH_EXCHANGE|HOSPITAL_EHR)$")
+    external_subject:str=Field(pattern=r"^demo-[A-Za-z0-9-]{3,80}$")
+@app.get("/health")
+def health(): return {"status":"ok","classification":"SYNTHETIC"}
+@app.get("/health/ready")
+def ready():
+    try:
+        with connect() as d:d.execute("SELECT 1")
+    except sqlite3.Error: raise HTTPException(503,detail="Identity database unavailable.")
+    return {"status":"ready","classification":"SYNTHETIC"}
+@app.post("/api/v1/identities/citizens",status_code=201)
+def register_citizen(p:CitizenIn,actor:str=Depends(registrar)):
+    if p.document_type not in {"CNIC","NICOP","CRC","POC"}: raise HTTPException(422,detail="Citizen pathway accepts CNIC, NICOP, CRC or POC.")
+    npi=create_identity("CITIZEN",p.full_name,p.date_of_birth,p.document_type,p.document_number,p.issuing_country,p.document_expiry)
+    audit(npi,actor,"CITIZEN_REGISTERED")
+    return {"npi":npi,"person_type":"CITIZEN","identity_status":"PENDING","verification_required":True,"data_classification":"SYNTHETIC"}
+@app.post("/api/v1/identities/foreigners",status_code=201)
+def register_foreigner(p:ForeignerIn,actor:str=Depends(registrar)):
+    npi=create_identity("FOREIGN_NATIONAL",p.full_name,p.date_of_birth,"PASSPORT",p.passport_number,p.passport_country,p.passport_expiry)
+    with connect() as d:
+        d.execute("INSERT INTO foreign_status VALUES(?,?,?,?,'UNKNOWN',NULL,'MOCK_FIA_IBMS_IMMIGRATION_ADAPTER')",(npi,fingerprint("VISA:"+p.visa_reference),p.visa_category,p.visa_expiry))
+    audit(npi,actor,"FOREIGNER_REGISTERED")
+    return {"npi":npi,"person_type":"FOREIGN_NATIONAL","identity_status":"PENDING","visa_status":"UNKNOWN","verification_required":True,"data_classification":"SYNTHETIC"}
+@app.post("/api/v1/identities/temporary",status_code=201)
+def temporary(p:TemporaryIn,actor:str=Depends(registrar)):
+    npi="npi-demo-"+uuid.uuid4().hex
+    with connect() as d:d.execute("INSERT INTO identities VALUES(?,?,?,?,?,?,1)",(npi,"UNKNOWN",p.full_name,p.date_of_birth,"TEMPORARY",iso()))
+    audit(npi,actor,"TEMPORARY_IDENTITY_CREATED")
+    return {"npi":npi,"identity_status":"TEMPORARY","reason":p.reason,"care_access_unaffected":True,"data_classification":"SYNTHETIC"}
+@app.post("/api/v1/identities/{npi}/verify")
+def verify(npi:str,actor:str=Depends(registrar)):
+    with connect() as d:
+        person=d.execute("SELECT * FROM identities WHERE npi=?",(npi,)).fetchone()
+        if not person: raise HTTPException(404,detail="Identity not found.")
+        doc=d.execute("SELECT * FROM documents WHERE npi=?",(npi,)).fetchone()
+        if not doc: raise HTTPException(409,detail="Temporary identity has no document to verify.")
+        # Deterministic mock only. It never calls NADRA, FIA, DGIP or a provincial police database.
+        # DEMO-VERIFIED prefix is a test fixture, not evidence of a real identity.
+        verified=doc["last_four"].upper()=="FIED" or doc["fingerprint"]==fingerprint(doc["document_type"]+":"+doc["issuing_country"]+":DEMO-VERIFIED")
+        status="VERIFIED" if verified else "FAILED"
+        d.execute("UPDATE documents SET verification_status=?,verified_at=? WHERE document_id=?",(status,iso(),doc["document_id"]))
+        d.execute("UPDATE identities SET identity_status=? WHERE npi=?",(status,npi))
+        visa=None
+        if person["person_type"]=="FOREIGN_NATIONAL":
+            v=d.execute("SELECT * FROM foreign_status WHERE npi=?",(npi,)).fetchone()
+            exp=datetime.fromisoformat(v["visa_expiry"]).date()
+            visa_status="VALID" if verified and exp>=now().date() else ("EXPIRED" if exp<now().date() else "UNKNOWN")
+            d.execute("UPDATE foreign_status SET visa_status=?,checked_at=? WHERE npi=?",(visa_status,iso(),npi))
+            visa={"visa_status":visa_status,"visa_expiry":v["visa_expiry"],"verification_source":"MOCK_FIA_IBMS_IMMIGRATION_ADAPTER"}
+    audit(npi,actor,"IDENTITY_VERIFICATION_"+status)
+    return {"npi":npi,"identity_status":status,"visa":visa,"adapter_mode":"MOCK_ONLY","notice":"This result is synthetic and is not a NADRA, FIA, DGIP or provincial authority verification."}
+@app.get("/api/v1/me")
+def me(npi:str=Depends(patient)):
+    with connect() as d:
+        p=d.execute("SELECT npi,person_type,display_name,date_of_birth,identity_status,temporary,created_at FROM identities WHERE npi=?",(npi,)).fetchone()
+        if not p: raise HTTPException(404,detail="Patient identity not found.")
+        docs=d.execute("SELECT document_type,issuing_country,last_four,document_expiry,verification_status FROM documents WHERE npi=?",(npi,)).fetchall()
+        v=d.execute("SELECT visa_category,visa_expiry,visa_status FROM foreign_status WHERE npi=?",(npi,)).fetchone()
+    return {"identity":dict(p),"documents":[dict(x) for x in docs],"foreign_status":dict(v) if v else None,"data_classification":"SYNTHETIC"}
+@app.post("/api/v1/identities/{npi}/crosswalks",status_code=201)
+def add_crosswalk(npi:str,p:CrosswalkIn,actor:str=Depends(registrar)):
+    with connect() as d:
+        if not d.execute("SELECT 1 FROM identities WHERE npi=?",(npi,)).fetchone(): raise HTTPException(404,detail="Identity not found.")
+        try:d.execute("INSERT INTO crosswalks VALUES(?,?,?,?)",(npi,p.system,p.external_subject,iso()))
+        except sqlite3.IntegrityError: raise HTTPException(409,detail="External subject is already linked or this NPI already has a link for that system.")
+    audit(npi,actor,"IDENTITY_CROSSWALK_CREATED")
+    return {"npi":npi,"system":p.system,"external_subject":p.external_subject,"status":"LINKED","notice":"Synthetic crosswalk only; downstream health exchange does not yet consume this mapping automatically."}
+@app.get("/api/v1/identities/{npi}/audit")
+def identity_audit(npi:str,actor:str=Depends(registrar)):
+    with connect() as d: rows=d.execute("SELECT actor,action,outcome,occurred_at FROM audit WHERE npi=? ORDER BY occurred_at DESC LIMIT 100",(npi,)).fetchall()
+    return {"npi":npi,"events":[dict(x) for x in rows]}
