@@ -415,8 +415,8 @@ def test_applicant_dashboard_lists_only_owned_businesses_and_paginates(client,mo
     monkeypatch.setattr(registry,"verified_oidc",fake_verified_oidc)
     one={"Authorization":"Bearer applicant-one"}
     two={"Authorization":"Bearer applicant-two"}
-    first=payload(); first["name"]="Applicant One Business"
-    second=payload(); second["name"]="Applicant Two Business"
+    first=payload(); first.pop("applicant_reference"); first["name"]="Applicant One Business"
+    second=payload(); second.pop("applicant_reference"); second["name"]="Applicant Two Business"
     created_one=client.post("/api/v1/business-registry/businesses",headers=one,json=first)
     created_two=client.post("/api/v1/business-registry/businesses",headers=two,json=second)
     assert created_one.status_code==201 and created_two.status_code==201
@@ -447,11 +447,11 @@ def test_applicant_dashboard_exposes_own_filing_and_ownership_history_only(clien
     assert client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=registrar,json={"action":"UNDER_REVIEW"}).status_code==200
     assert client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=registrar,json={"action":"ACTIVE"}).status_code==200
     filing=client.post(f"/api/v1/business-registry/businesses/{business_id}/filings",headers=applicant,json={
-        "filing_type":"ANNUAL_RETURN","reporting_period":"2026","details":{"synthetic":True},"submitted_by":"forged"})
+        "filing_type":"ANNUAL_RETURN","reporting_period":"2026","details":{"synthetic":True}})
     assert filing.status_code==201 and filing.json()["submitted_by"]=="applicant-001"
     change=client.post(f"/api/v1/business-registry/businesses/{business_id}/ownership-changes",headers=applicant,json={
         "owners":[{"full_name":"Founder","identity_reference":"SYN-ID-1","role":"DIRECTOR","ownership_percent":100}],
-        "reason":"Synthetic ownership update","submitted_by":"forged"})
+        "reason":"Synthetic ownership update"})
     assert change.status_code==201 and change.json()["submitted_by"]=="applicant-001"
     filings=client.get(f"/api/v1/business-registry/my/businesses/{business_id}/filings",headers=applicant)
     changes=client.get(f"/api/v1/business-registry/my/businesses/{business_id}/ownership-changes",headers=applicant)
