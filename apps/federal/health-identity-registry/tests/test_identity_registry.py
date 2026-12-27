@@ -97,3 +97,19 @@ def test_registrar_auth_uses_authorization_bearer_header(client):
     assert client.post("/api/v1/identities/citizens",json=payload).status_code==401
     response=client.post("/api/v1/identities/citizens",headers=H,json=payload)
     assert response.status_code==201
+
+
+def test_patient_profile_lists_linked_health_systems_without_exposing_document_numbers(client,monkeypatch):
+    npi=client.post("/api/v1/identities/temporary",headers=H,json={
+        "full_name":"Profile Demo","reason":"Synthetic profile test"}).json()["npi"]
+    with api.connect() as d:
+        d.execute("INSERT INTO crosswalks VALUES(?,?,?,?)",
+            (npi,"HEALTH_EXCHANGE","demo-patient-profile",api.iso()))
+    monkeypatch.setenv("NHI_PATIENT_TOKENS",json.dumps({"profile-secret":npi}))
+    profile=client.get("/api/v1/me",headers={"Authorization":"Bearer profile-secret"})
+    assert profile.status_code==200
+    assert profile.json()["identity"]["npi"]==npi
+    assert profile.json()["linked_health_systems"]==[{
+        "system":"HEALTH_EXCHANGE","external_subject":"demo-patient-profile",
+        "created_at":profile.json()["linked_health_systems"][0]["created_at"]}]
+    assert "document_number" not in profile.text
