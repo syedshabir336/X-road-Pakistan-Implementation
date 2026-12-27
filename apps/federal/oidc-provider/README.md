@@ -66,3 +66,21 @@ Create a registrar or staff account by changing the roles and signed claims. Dis
 
 Provision a machine client with create-client; the CLI generates a random secret and displays it once. Store it in a secret manager and pass it only to the calling service. Never put generated secrets in Git, command history, logs, or issue trackers. CLI operations are local to the container and add audit events.
 
+
+## Department claim contract
+
+Provision only the claims required by the account's role. The APIs make authorization decisions independently; the following claims are identifiers and jurisdiction context, not blanket permissions.
+
+| Department role | Required signed claims |
+|---|---|
+| Patient | PATIENT role, npi |
+| Clinician | CLINICIAN role, actor_id, organization_id |
+| Pharmacy | PHARMACY role, pharmacy_id (or organization_id) |
+| Business registrar | REGISTRAR/SUPERVISOR/AUDITOR role, authority, province for provincial registrars, registrar_id |
+| Business credential administrator | CREDENTIAL_ADMIN role, operator_id |
+| Education staff/student | education_role included in roles; institution_id for institution staff; student_ref for STUDENT |
+| Balochistan civil registry | civil_subject matching the pre-provisioned CivilUser.subject; the local account's roles and office/district scope remain authoritative |
+| NADRA centre staff | CENTRE_SUPERVISOR or NADRA_ADMIN role, staff_id, centre_id |
+| NADRA citizen | CITIZEN role, citizen_id matching an active synthetic citizen identity |
+
+Do not put CNICs, real patient identifiers, passwords, or unnecessary personal data in claims. Use synthetic identifiers only. Keep identity crosswalks in their authoritative registries rather than copying them into tokens.
