@@ -14,6 +14,7 @@ TOKENS = {
  "madrasa":{"actor_id":"madrasa-1","role":"MADRASA_REGISTRAR","institution_id":"SYN-MADRASA-1"},
  "wifaq":{"actor_id":"wifaq-1","role":"MADRASA_BOARD_OFFICER","institution_id":"SYN-WIFAQ-1"},
  "student_madrasa":{"actor_id":"student-madrasa-1","role":"STUDENT","student_ref":"SYN-STU-MADRASA-1"},
+ "student_madrasa_khasa":{"actor_id":"student-madrasa-khasa","role":"STUDENT","student_ref":"SYN-STU-MADRASA-KHASA-1"},
  "student_fbise":{"actor_id":"student-fbise-1","role":"STUDENT","student_ref":"SYN-STU-FBISE-1"},
  "board":{"actor_id":"board-1","role":"BOARD_OFFICER","institution_id":"SYN-BISE-1"},
  "bbte":{"actor_id":"bbte-1","role":"BOARD_OFFICER","institution_id":"SYN-BBTE-1"},
@@ -524,3 +525,24 @@ def test_wifaq_madrasa_qualification_ibcc_attestation_and_equivalence(client):
   "credential_id":credential.json()["credential_id"],"requested_equivalence":"HSSC",
   "additional_subjects_passed":["Urdu","English","Pakistan Studies"]})
  assert wrong_equivalence.status_code==422
+
+ khasa_student={"student_ref":"SYN-STU-MADRASA-KHASA-1","identity_subject_ref":"SYN-SUBJECT-MADRASA-KHASA-1","display_name":"Synthetic Khasa Student"}
+ assert client.post("/api/v1/education/students",headers=h("madrasa"),json=khasa_student).status_code==201
+ khasa_enrollment=client.post("/api/v1/education/enrollments",headers=h("wifaq"),json={
+  "student_ref":khasa_student["student_ref"],"program":"Shahadat us Sanwia Khasa","level":"SANVIA_KHASA","start_date":"2022-09-01"})
+ assert khasa_enrollment.status_code==201,khasa_enrollment.text
+ khasa_credential=client.post("/api/v1/education/credentials",headers=h("wifaq"),json={
+  "enrollment_id":khasa_enrollment.json()["enrollment_id"],"credential_type":"SANVIA_KHASA_CERTIFICATE",
+  "credential_number":"SYN-WIFAQ-KHASA-0001","title":"Shahadat us Sanwia Khasa",
+  "award_date":"2026-06-01","source_hash":"c"*64})
+ assert khasa_credential.status_code==201,khasa_credential.text
+ assert client.post(f"/api/v1/education/credentials/{khasa_credential.json()['credential_id']}/verify",headers=h("wifaq"),
+  json={"decision":"VERIFIED","reason":"Synthetic Wifaq Khasa register matched"}).status_code==200
+ khasa_missing=client.post("/api/v1/education/ibcc/applications",headers=h("student_madrasa_khasa"),json={
+  "credential_id":khasa_credential.json()["credential_id"],"requested_equivalence":"HSSC",
+  "additional_subjects_passed":["Urdu","English","Arabic"]})
+ assert khasa_missing.status_code==422
+ khasa_application=client.post("/api/v1/education/ibcc/applications",headers=h("student_madrasa_khasa"),json={
+  "credential_id":khasa_credential.json()["credential_id"],"requested_equivalence":"HSSC",
+  "additional_subjects_passed":["Urdu","English","Arabic","History"]})
+ assert khasa_application.status_code==201,khasa_application.text
