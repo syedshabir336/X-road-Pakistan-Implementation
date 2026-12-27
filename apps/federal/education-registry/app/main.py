@@ -335,7 +335,7 @@ def actor_from_header(authorization: str | None = Header(default=None), db: Sess
     except json.JSONDecodeError:
         raise HTTPException(status_code=503, detail="EDUCATION_API_KEYS is invalid JSON")
     entry = configured.get(token)
-    roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO", "SCHOOL_REGISTRAR", "MADRASA_REGISTRAR", "BOARD_OFFICER", "MADRASA_BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT", "JOB_EMPLOYER"}
+    roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO", "SCHOOL_REGISTRAR", "MADRASA_REGISTRAR", "BOARD_OFFICER", "MADRASA_BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT", "CITIZEN", "JOB_EMPLOYER"}
     if isinstance(entry, dict) and entry.get("actor_id") and entry.get("role") in roles:
         identity_subject_ref = entry.get("identity_subject_ref")
         if entry.get("role") == "CITIZEN" and (not isinstance(identity_subject_ref, str) or len(identity_subject_ref) < 8 or len(identity_subject_ref) > 128):
