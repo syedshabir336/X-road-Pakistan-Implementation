@@ -9,3 +9,7 @@ venv/
 .DS_Store
 certs/
 *.log
+
+# Operator-provisioned X-Road ingress keys and certificates
+secrets/education-xroad-ingress/*
+!secrets/education-xroad-ingress/.gitkeep
