@@ -7,7 +7,7 @@ from app import identity_registry_main as api
 @pytest.fixture()
 def client(tmp_path,monkeypatch):
     monkeypatch.setattr(api,"DB",str(tmp_path/"nhi.db"))
-    monkeypatch.setattr(api,"PEPPER","test-only-pepper")
+    monkeypatch.setattr(api,"PEPPER","test-only-pepper-value-with-at-least-32-bytes")
     monkeypatch.setenv("NHI_REGISTRAR_TOKENS",json.dumps({"registrar-secret":{"actor_id":"registrar-demo","roles":["REGISTRAR"]}}))
     monkeypatch.setenv("NHI_PATIENT_TOKENS",json.dumps({"patient-secret":"npi-demo-patient1"}))
     def mock_xroad(env,payload):
@@ -18,6 +18,12 @@ def client(tmp_path,monkeypatch):
         return {"registration_status":"VERIFIED"}
     monkeypatch.setattr(api,"xroad_post",mock_xroad)
     with TestClient(api.app) as c: yield c
+
+
+def test_startup_rejects_missing_or_weak_fingerprint_secret(monkeypatch):
+    monkeypatch.setattr(api,"PEPPER","short-demo-secret")
+    with pytest.raises(RuntimeError,match="NHI_FINGERPRINT_SECRET"):
+        api.init()
 
 H={"Authorization":"Bearer registrar-secret"}
 def future(): return (date.today()+timedelta(days=365)).isoformat()
