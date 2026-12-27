@@ -17,6 +17,7 @@ def main():
     disable_user=sub.add_parser("disable-user");disable_user.add_argument("--username",required=True)
     client=sub.add_parser("create-client");client.add_argument("--client-id",required=True);client.add_argument("--roles",nargs="+",required=True);client.add_argument("--claims",default="{}")
     disable_client=sub.add_parser("disable-client");disable_client.add_argument("--client-id",required=True)
+    rotate=sub.add_parser("rotate-signing-key");rotate.add_argument("--archive-dir",default="/data/keys")
     args=parser.parse_args()
     oidc.initialize()
     if args.command=="create-user":
@@ -55,6 +56,14 @@ def main():
         if not result.rowcount: parser.error("Client not found.")
         oidc.audit("local-admin","CLIENT_DISABLED","SUCCESS")
         print("Client disabled.")
+    elif args.command=="rotate-signing-key":
+        archive,new_kid=oidc.rotate_signing_key(args.archive_dir)
+        oidc.audit("local-admin","SIGNING_KEY_ROTATED","SUCCESS")
+        print("New active signing key ID: "+new_kid)
+        print("Previous public key archived at: "+archive)
+        print("Add this path to OIDC_PREVIOUS_SIGNING_KEYS, preserving any existing entries:")
+        print(archive)
+        print("Restart the provider and verify that JWKS publishes both key IDs before retiring the previous public key after all old access/ID tokens have expired and verifier caches have refreshed.")
 
 if __name__=="__main__":
     main()
