@@ -18,7 +18,8 @@ The provider now owns a synthetic foreign-national record lifecycle in addition 
 
 | Operation | Endpoint | Required OIDC role |
 |---|---|---|
-| Register a foreign-national record | `POST /api/v1/registry/persons` | `FOREIGN_REGISTRY_OFFICER` |\n| Suspend or reinstate a foreign-national record | `POST /api/v1/registry/persons/{person_ref}/status` | `FOREIGN_REGISTRY_OFFICER` |
+| Register a foreign-national record | `POST /api/v1/registry/persons` | `FOREIGN_REGISTRY_OFFICER` |
+| Suspend or reinstate a foreign-national record | `POST /api/v1/registry/persons/{person_ref}/status` | `FOREIGN_REGISTRY_OFFICER` |
 | View an authorized record and its passport, visa and provincial history | `GET /api/v1/registry/persons/{person_ref}` | Registry officer, immigration officer, provincial registration officer or auditor |
 | Record a passport against a person | `POST /api/v1/registry/persons/{person_ref}/passports` | `FOREIGN_REGISTRY_OFFICER` |
 | Suspend, reinstate or revoke a passport | `POST /api/v1/registry/persons/{person_ref}/passports/status` | `FOREIGN_REGISTRY_OFFICER` |
