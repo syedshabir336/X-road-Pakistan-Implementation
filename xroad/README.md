@@ -5,11 +5,14 @@ This directory is the source of truth for the proposed Pakistan X-Road member ca
 ## Contents
 
 - `registry/members.json`: proposed member classes, member identifiers, and subsystem names.
-- `contracts/education-credential-verification.openapi.json`: proposed REST provider contract for synthetic credential verification.\n- `contracts/foreign-national-registry.openapi.json`: proposed REST contract for the synthetic passport, visa, border movement and provincial registration provider.
-- `policies/education-provider-access.json`: deny-by-default education consumer policy.\n- `policies/foreign-national-registry-access.json`: least-privilege NHI consumer policy for passport, visa and provincial status only.
+- `contracts/education-credential-verification.openapi.json`: proposed REST provider contract for synthetic credential verification.
+- `contracts/foreign-national-registry.openapi.json`: proposed REST contract for the synthetic passport, visa, border movement and provincial registration provider.
+- `policies/education-provider-access.json`: deny-by-default education consumer policy.
+- `policies/foreign-national-registry-access.json`: least-privilege NHI consumer policy for passport, visa and provincial status only.
 - `../scripts/validate_xroad_contracts.py`: offline consistency checks used by CI.
 - `../scripts/preflight_xroad_education.sh`: local fail-closed preflight for the optional education SS4/mTLS profile; checks operator-provisioned inputs but does not perform X-Road registration or connectivity tests.
-- `deployment/education-provider-onboarding.md`: staged operator checklist for education provider onboarding.\n- `deployment/foreign-national-xroad-onboarding.md`: SS2/SS3 onboarding plan for the synthetic foreign-national registry.
+- `deployment/education-provider-onboarding.md`: staged operator checklist for education provider onboarding.
+- `deployment/foreign-national-xroad-onboarding.md`: SS2/SS3 onboarding plan for the synthetic foreign-national registry.
 - `deployment/acceptance-evidence-template.md`: reusable record for certificate metadata, topology checks, the 14-case end-to-end matrix, defects, and sign-off.
 
 ## X-Road identifier structure
@@ -31,7 +34,9 @@ A Security Server header must never be trusted merely because a caller supplied 
 
 ## Provider-side enforcement status
 
-The foreign-national provider now has a dedicated SS3 profile, isolated backend network, mTLS ingress and application-side ingress-token plus X-Road caller allow-list checks. The NHI service calls it only through the SS2 consumer proxy. Its datasets are fictional and provider-owned; no external government systems are queried. Member registration, service publication, certificates, ACLs and a live end-to-end call remain operator steps.\n\nThe education provider now has application-side authorization primitives in `apps/federal/education-registry/app/xroad_access.py`, wired to the one-record public-verification endpoint. It fails closed unless a trusted ingress adapter injects an `XRoadCallerContext`; the HTTP `X-Road-Client` header is not an authentication source. The endpoint checks the local consumer allow-list, service ID, operation, exact declared purpose, and one-record resource shape, and persists allow/deny audit events.
+The foreign-national provider now has a dedicated SS3 profile, isolated backend network, mTLS ingress and application-side ingress-token plus X-Road caller allow-list checks. The NHI service calls it only through the SS2 consumer proxy. Its datasets are fictional and provider-owned; no external government systems are queried. Member registration, service publication, certificates, ACLs and a live end-to-end call remain operator steps.
+
+The education provider now has application-side authorization primitives in `apps/federal/education-registry/app/xroad_access.py`, wired to the one-record public-verification endpoint. It fails closed unless a trusted ingress adapter injects an `XRoadCallerContext`; the HTTP `X-Road-Client` header is not an authentication source. The endpoint checks the local consumer allow-list, service ID, operation, exact declared purpose, and one-record resource shape, and persists allow/deny audit events.
 
 **Development ingress topology added:** the optional `xroad-education-ingress` Compose profile defines a dedicated education Security Server (SS4), a mutual-TLS Nginx ingress, and an internal-only application network. SS4 can reach the ingress on the X-Road network; the education API is reachable only from the ingress on a separate internal backend network and has no published host port. Nginx validates the SS4 client certificate against a dedicated operator-provisioned CA and overwrites a private proxy-to-app token. The application verifies that token before constructing its trusted X-Road caller context.
 
