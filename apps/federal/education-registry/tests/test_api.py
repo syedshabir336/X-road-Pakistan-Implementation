@@ -17,6 +17,7 @@ TOKENS = {
  "student_madrasa":{"actor_id":"student-madrasa-1","role":"STUDENT","student_ref":"SYN-STU-MADRASA-1"},
  "student_madrasa_khasa":{"actor_id":"student-madrasa-khasa","role":"STUDENT","student_ref":"SYN-STU-MADRASA-KHASA-1"},
  "student_madrasa_alia":{"actor_id":"student-madrasa-alia","role":"STUDENT","student_ref":"SYN-STU-MADRASA-ALIA-1"},
+ "student_madrasa_almiya":{"actor_id":"student-madrasa-almiya","role":"STUDENT","student_ref":"SYN-STU-MADRASA-ALMIYA-1"},
  "student_fbise":{"actor_id":"student-fbise-1","role":"STUDENT","student_ref":"SYN-STU-FBISE-1"},
  "board":{"actor_id":"board-1","role":"BOARD_OFFICER","institution_id":"SYN-BISE-1"},
  "bbte":{"actor_id":"bbte-1","role":"BOARD_OFFICER","institution_id":"SYN-BBTE-1"},
@@ -621,3 +622,59 @@ def test_hec_deeni_alia_equivalence_requires_ibcc_and_bachelor_subjects(client):
  decision=client.post(f"/api/v1/education/hec/deeni-equivalence/{application.json()['application_id']}/decision",
   headers=h("hec"),json={"decision":"APPROVED","reason":"Synthetic HEC documentary review passed"})
  assert decision.status_code==200 and decision.json()["status"]=="APPROVED"
+
+
+def test_hec_deeni_almiya_requires_ibcc_attestation_and_two_year_gaps(client):
+ institution(client,"SYN-MADRASA-1","Synthetic Madrasa","MADRASA")
+ institution(client,"SYN-WIFAQ-1","Wafaq-ul-Madaris Al-Arabia, Multan","WIFAQ_UL_MADARIS")
+ student={"student_ref":"SYN-STU-MADRASA-ALMIYA-1","identity_subject_ref":"SYN-SUBJECT-MADRASA-ALMIYA-1","display_name":"Synthetic Almiya Applicant"}
+ assert client.post("/api/v1/education/students",headers=h("madrasa"),json=student).status_code==201
+ assert client.post("/api/v1/education/institution-affiliations",headers=h("admin"),
+  json={"institution_id":"SYN-MADRASA-1","board_institution_id":"SYN-WIFAQ-1"}).status_code==201
+
+ def issue(level, credential_type, number, award_date):
+  enrol=client.post("/api/v1/education/enrollments",headers=h("wifaq"),json={
+   "student_ref":student["student_ref"],"program":level,"level":level,"start_date":"2000-01-01"})
+  assert enrol.status_code==201,enrol.text
+  cred=client.post("/api/v1/education/credentials",headers=h("wifaq"),json={
+   "enrollment_id":enrol.json()["enrollment_id"],"credential_type":credential_type,
+   "credential_number":number,"title":level,"award_date":award_date,"source_hash":(number[-1].lower()*64)})
+  assert cred.status_code==201,cred.text
+  verified=client.post(f"/api/v1/education/credentials/{cred.json()['credential_id']}/verify",headers=h("wifaq"),
+   json={"decision":"VERIFIED","reason":"Synthetic Wifaq register matched"})
+  assert verified.status_code==200,verified.text
+  return cred.json()["credential_id"]
+
+ aama=issue("SANVIA_AAMA","SANVIA_AAMA_CERTIFICATE","SYN-HEC-ALMIYA-AAMA-1","2002-01-01")
+ khasa=issue("SANVIA_KHASA","SANVIA_KHASA_CERTIFICATE","SYN-HEC-ALMIYA-KHASA-1","2006-01-01")
+ issue("SHAHADAT_UL_ALIA","SHAHADAT_UL_ALIA_CERTIFICATE","SYN-HEC-ALMIYA-ALIA-1","2010-01-01")
+ almiya=issue("SHAHADAT_UL_ALAMIA","SHAHADAT_UL_ALAMIA_CERTIFICATE","SYN-HEC-ALMIYA-FINAL-1","2014-01-01")
+ cases=[]
+ for credential_id in (aama,khasa):
+  submitted=client.post("/api/v1/education/ibcc/attestations",headers=h("student_madrasa_almiya"),
+   json={"credential_id":credential_id,"purpose":"Synthetic HEC prerequisite sanad verification"})
+  assert submitted.status_code==201,submitted.text
+  case=submitted.json()
+  decision=client.post(f"/api/v1/education/ibcc/attestations/{case['case_id']}/decision",headers=h("ibcc"),
+   json={"decision":"APPROVED","reason":"Synthetic IBCC sanad verification passed"})
+  assert decision.status_code==200,decision.text
+  cases.append(case["case_id"])
+
+ payload={
+  "credential_id":almiya,"mode_of_study":"DARS_E_NIZAMI","e02_verified_by_nazim":True,
+  "identity_details_match":True,"sanad_copies_verified":True,"kashful_darajat_verified":True,
+  "yearwise_kashful_darajat_verified":True,"gazette_notification_verified":True,
+  "originals_submitted_by_courier":True,"ibcc_aama_attestation_case_id":cases[0],
+  "ibcc_khasa_attestation_case_id":cases[1],
+  "sanad_periods":[
+   {"sanad":"SANVIA_AAMA","start_date":"2000-01-01","end_date":"2002-01-01"},
+   {"sanad":"SANVIA_KHASA","start_date":"2004-01-01","end_date":"2006-01-01"},
+   {"sanad":"SHAHADAT_UL_ALIA","start_date":"2008-01-01","end_date":"2010-01-01"},
+   {"sanad":"SHAHADAT_UL_ALAMIA","start_date":"2012-01-01","end_date":"2014-01-01"}]}
+ short_gap={**payload,"sanad_periods":[dict(x) for x in payload["sanad_periods"]]}
+ short_gap["sanad_periods"][1]["start_date"]="2002-01-02"
+ rejected=client.post("/api/v1/education/hec/deeni-equivalence",headers=h("student_madrasa_almiya"),json=short_gap)
+ assert rejected.status_code==422
+ application=client.post("/api/v1/education/hec/deeni-equivalence",headers=h("student_madrasa_almiya"),json=payload)
+ assert application.status_code==201,application.text
+ assert application.json()["sanad_type"]=="SHAHADAT_UL_ALAMIA"
