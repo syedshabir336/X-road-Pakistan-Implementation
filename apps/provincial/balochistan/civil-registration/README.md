@@ -28,7 +28,7 @@ This demonstrator requires independent security, privacy, legal, operational, an
 
 ## Local and domicile certificate workflow (synthetic demonstrator)
 
-The service provides separate **LOCAL** and **DOMICILE** application types; it does not treat them as interchangeable. The workflow supports citizen submission, district-scoped review, field verification, approval, certificate issuance, revocation, an audit history and QR/token verification. The verifier, approver and issuer must be different officers. The public verification endpoint reveals certificate metadata only and never returns applicant identity or CNIC.
+The service provides separate **LOCAL** and **DOMICILE** request categories for administrative tracking. It does not assume that the categories have identical legal tests or that one is accepted wherever the other is required; the Government must confirm their statutory meaning and when each is appropriate. The workflow supports citizen submission, district-scoped review, field verification, approval, certificate issuance, revocation, an audit history and QR/token verification. The verifier, approver and issuer must be different officers. The public verification endpoint reveals certificate metadata only and never returns applicant identity or CNIC.
 
 The workflow does not automate legal eligibility decisions. The competent Deputy Commissioner / district authority must apply the current notified rules and record reasons. Government materials describe certificates as issued by the respective Deputy Commissioner and some administrative procedures require verification by the concerned district. Confirm current forms, evidence, appeals, fees, validity and authority before production.
 
