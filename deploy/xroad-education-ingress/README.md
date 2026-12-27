@@ -28,14 +28,27 @@ Create `secrets/education-xroad-ingress/` outside version control with:
   service address configured in SS4.
 - `education-provider.key`: matching private key, readable only by the
   ingress process.
-- `security-server-client-ca.pem`: dedicated CA certificate used to validate
-  the SS4 client certificate. Do not use a broad public or unrelated CA.
+- `security-server-client-ca.pem`: the dedicated CA certificate used to
+  validate SS4's internal TLS client certificate. Do not use a broad public
+  or unrelated CA.
 
-Issue a client certificate to SS4 from this dedicated CA and configure SS4's
-provider-service connection to present it. Configure the provider service URL
-to the ingress host and TLS port, and register the matching service
-description/ACL in the X-Road management plane. These steps are operator
-actions; this repository does not create or install certificates.
+For SS4, use its X-Road **internal TLS key** for the client-authentication
+certificate: generate/export a CSR from SS4's Security Server TLS key
+management, have the dedicated CA issue the corresponding certificate with
+client-auth usage, and import the issued certificate back into SS4. Do not
+copy a private key out of the Security Server. Configure SS4 to use HTTPS for
+the provider information-system URL and enable certificate verification by
+adding the ingress server certificate to SS4's Information System TLS
+certificate list. The X-Road Security Server User Guide documents the
+provider-side HTTPS setting and certificate trust list; the REST Message
+Protocol recommends mutual TLS between Security Servers and information
+systems. These steps are operator actions; this repository does not create
+or install certificates.
+
+Official references:
+- [X-Road Security Server User Guide — communication with service-provider information systems](https://docs.x-road.global/Manuals/ug-ss_x-road_6_security_server_user_guide.html)
+- [X-Road REST Message Protocol — security](https://docs.x-road.global/Protocols/pr-rest_x-road_message_protocol_for_rest.html)
+- [X-Road Security Server Sidecar Security Guide](https://docs.x-road.global/Sidecar/security_server_sidecar_security_guide.html)
 
 Generate a high-entropy shared token and set the same value as
 `EDUCATION_XROAD_INGRESS_TOKEN` for the API and ingress. Keep it in a local
