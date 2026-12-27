@@ -77,7 +77,7 @@ class ScholarshipCreate(BaseModel):
 
 class ScholarshipApply(BaseModel):
     certificate_type: str = Field(pattern="^(LOCAL|DOMICILE)$")
-    certificate_number: str = Field(min_length=5, max_length=100)
+    certificate_number: str = Field(min_length=5, max_length=48)
     issuing_province: str = Field(pattern="^(BALOCHISTAN|PUNJAB|SINDH|KHYBER_PAKHTUNKHWA|ISLAMABAD_CAPITAL_TERRITORY|GILGIT_BALTISTAN|AZAD_JAMMU_KASHMIR)$")
     consent: bool
     consent_reference: str = Field(min_length=12, max_length=100)
@@ -167,7 +167,7 @@ def create_scholarship(payload: ScholarshipCreate, actor: Actor = Depends(requir
     now = datetime.now(timezone.utc)
     closes_at = payload.closes_at.replace(tzinfo=timezone.utc) if payload.closes_at.tzinfo is None else payload.closes_at.astimezone(timezone.utc)
     provinces = sorted(set(payload.eligible_provinces))
-    districts = sorted(set(payload.eligible_district_codes))
+    districts = sorted({code.strip() for code in payload.eligible_district_codes})
     cert_types = sorted(set(payload.accepted_certificate_types))
     if closes_at <= now:
         raise HTTPException(status_code=422, detail="Application closing date must be in the future.")
