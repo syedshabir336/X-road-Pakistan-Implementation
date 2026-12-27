@@ -681,3 +681,11 @@ def test_hec_deeni_almiya_requires_ibcc_attestation_and_two_year_gaps(client):
  application=client.post("/api/v1/education/hec/deeni-equivalence",headers=h("student_madrasa_almiya"),json=payload)
  assert application.status_code==201,application.text
  assert application.json()["sanad_type"]=="SHAHADAT_UL_ALAMIA"
+ decision=client.post(f"/api/v1/education/hec/deeni-equivalence/{application.json()['application_id']}/decision",
+  headers=h("hec"),json={"decision":"APPROVED","reason":"Synthetic Almiya documentary review passed"})
+ assert decision.status_code==200,decision.text
+ revoked=client.post(f"/api/v1/education/credentials/{aama}/revoke",headers=h("wifaq"),
+  json={"reason":"Synthetic Aama sanad withdrawn by issuer"})
+ assert revoked.status_code==200,revoked.text
+ own=client.get("/api/v1/education/hec/deeni-equivalence",headers=h("student_madrasa_almiya"))
+ assert own.status_code==200 and own.json()[0]["status"]=="PREREQUISITE_REVOKED"
