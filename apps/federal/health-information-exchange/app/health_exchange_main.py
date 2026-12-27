@@ -1,5 +1,5 @@
 """Synthetic-only federated health exchange API. Not for real clinical use."""
-import json, os, sqlite3, uuid
+import json, os, sqlite3, uuid, jwt
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -8,6 +8,11 @@ from pydantic import BaseModel, Field
 
 EXCHANGE_DB=os.getenv("HEALTH_EXCHANGE_DATABASE","/data/exchange.db")
 PROVIDER_DB=os.getenv("HEALTH_PROVIDER_DATABASE","/provider-data/provider.db")
+OIDC_REQUIRED=os.getenv("OIDC_REQUIRED","false").lower()=="true"
+OIDC_ISSUER=os.getenv("OIDC_ISSUER","http://localhost:8088/oidc")
+OIDC_AUDIENCE=os.getenv("OIDC_API_AUDIENCE","pakistan-xroad-apis")
+OIDC_JWKS_URL=os.getenv("OIDC_JWKS_URL","http://oidc-provider:8000/.well-known/jwks.json")
+OIDC_JWKS=jwt.PyJWKClient(OIDC_JWKS_URL,cache_keys=True,lifespan=300)
 RESOURCE_TYPES={"Encounter","Condition","AllergyIntolerance","Observation","DiagnosticReport","DocumentReference","MedicationRequest","MedicationStatement","MedicationDispense","ServiceRequest"}
 CATEGORIES={"Encounter":"encounters","Condition":"conditions","AllergyIntolerance":"allergies","Observation":"observations","DiagnosticReport":"reports","DocumentReference":"documents","MedicationRequest":"medications","MedicationStatement":"medications","MedicationDispense":"medications","ServiceRequest":"orders"}
 def now(): return datetime.now(timezone.utc)
@@ -36,6 +41,13 @@ def mapping(name):
 def token(auth):
     if not auth or not auth.startswith("Bearer "): raise HTTPException(401,detail="Bearer authentication required.")
     return auth[7:]
+def verified_claims(auth):
+    raw=token(auth)
+    try:
+        key=OIDC_JWKS.get_signing_key_from_jwt(raw).key
+        return jwt.decode(raw,key,algorithms=["RS256"],issuer=OIDC_ISSUER,audience=OIDC_AUDIENCE,options={"require":["exp","iat","sub","iss","aud"]})
+    except Exception as exc:
+        raise HTTPException(401,detail="OIDC access token validation failed.") from exc
 def canonical_patient_key(value):
     if isinstance(value,str) and value.startswith("npi-demo-"):
         with dbopen(EXCHANGE_DB) as d:
@@ -45,15 +57,30 @@ def canonical_patient_key(value):
     if not isinstance(value,str) or not value.startswith("demo-"): raise HTTPException(422,detail="Unsupported synthetic patient identifier.")
     return value
 def patient(authorization:str|None=Header(default=None)):
+    if OIDC_REQUIRED:
+        claims=verified_claims(authorization)
+        key=claims.get("npi")
+        if "PATIENT" not in claims.get("roles",[]) or not isinstance(key,str) or not key.startswith("npi-demo-"):
+            raise HTTPException(403,detail="Patient role and NPI claim required.")
+        return canonical_patient_key(key)
     key=mapping("HEALTH_PATIENT_TOKENS").get(token(authorization))
     if not isinstance(key,str) or not (key.startswith("demo-") or key.startswith("npi-demo-")): raise HTTPException(401,detail="Patient authentication failed.")
     return canonical_patient_key(key)
 def clinician(authorization:str|None=Header(default=None)):
-    actor=mapping("HEALTH_CLINICIAN_TOKENS").get(token(authorization))
+    if OIDC_REQUIRED:
+        claims=verified_claims(authorization)
+        actor={"actor_id":claims.get("actor_id") or claims["sub"],"organization_id":claims.get("organization_id"),"roles":claims.get("roles",[])}
+    else:
+        actor=mapping("HEALTH_CLINICIAN_TOKENS").get(token(authorization))
     if not isinstance(actor,dict) or "CLINICIAN" not in actor.get("roles",[]) or not actor.get("actor_id") or not actor.get("organization_id"): raise HTTPException(401,detail="Clinician authentication failed.")
     return actor
 def pharmacy(authorization:str|None=Header(default=None)):
-    value=mapping("HEALTH_PHARMACY_TOKENS").get(token(authorization))
+    if OIDC_REQUIRED:
+        claims=verified_claims(authorization)
+        if "PHARMACY" not in claims.get("roles",[]): raise HTTPException(403,detail="Pharmacy role required.")
+        value=claims.get("pharmacy_id") or claims.get("organization_id")
+    else:
+        value=mapping("HEALTH_PHARMACY_TOKENS").get(token(authorization))
     if not isinstance(value,str) or not value: raise HTTPException(401,detail="Pharmacy authentication failed.")
     return value
 def provider(x_provider_key:str|None=Header(default=None)):
