@@ -1,0 +1,15 @@
+{
+ "openapi":"3.1.0","info":{"title":"Synthetic Foreign National Registry X-Road Services","version":"1.0.0","description":"Synthetic-only provider contract for passport, visa, border-movement and provincial foreigner-registration assertions. Not an official government interface."},
+ "servers":[{"url":"http://foreign-national-registry-api:8000"}],
+ "paths":{
+  "/api/v1/passports/verify":{"post":{"operationId":"verifyPassport","summary":"Verify synthetic passport assertion","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PassportQuery"}}}},"responses":{"200":{"description":"Synthetic verification assertion"}}}},
+  "/api/v1/visas/verify":{"post":{"operationId":"verifyVisa","summary":"Verify synthetic visa status","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/VisaQuery"}}}},"responses":{"200":{"description":"Synthetic visa assertion"}}}},
+  "/api/v1/provincial-registrations/verify":{"post":{"operationId":"verifyProvincialRegistration","summary":"Verify synthetic provincial foreigner registration","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ProvinceQuery"}}}},"responses":{"200":{"description":"Synthetic provincial registration assertion"}}}},
+  "/api/v1/border-movements":{"get":{"operationId":"listBorderMovements","summary":"Read synthetic border movement assertions","parameters":[{"name":"passport_number","in":"query","required":true,"schema":{"type":"string"}},{"name":"issuing_country","in":"query","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Synthetic movement history"}}}}
+ },
+ "components":{"schemas":{
+  "PassportQuery":{"type":"object","required":["passport_number","issuing_country"],"properties":{"passport_number":{"type":"string"},"issuing_country":{"type":"string"}}},
+  "VisaQuery":{"allOf":[{"$ref":"#/components/schemas/PassportQuery"},{"type":"object","required":["visa_reference"],"properties":{"visa_reference":{"type":"string"}}}]},
+  "ProvinceQuery":{"allOf":[{"$ref":"#/components/schemas/PassportQuery"},{"type":"object","required":["registration_reference","province_code"],"properties":{"registration_reference":{"type":"string"},"province_code":{"type":"string"}}}]}
+ }}
+}
