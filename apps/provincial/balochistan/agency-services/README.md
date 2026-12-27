@@ -1,0 +1,29 @@
+# Balochistan agency services (independent sandboxes)
+
+Four separately deployable FastAPI applications, each with its own SQLite database, API, portal landing page, staff credential and audit table:
+
+| Service | Responsible authority | Sandbox capability |
+|---|---|---|
+| `court-efiling` | High Court of Balochistan / competent district judiciary | Filing intake, submission, registry scrutiny placeholder, status and event history |
+| `bar-council` | Balochistan Bar Council | Enrolment applications, council decision placeholder, sandbox directory and verification |
+| `land-transfer` | Board of Revenue / Revenue Department and competent registration officers | Parcel/deed reference intake, consent evidence references and revenue review placeholder |
+| `vehicle-transfer` | Excise, Taxation and Anti-Narcotics Department / Motor Registration Authority | Transfer intake, biometric-pending state and Excise review placeholder |
+
+## Isolation and run
+
+Each service is independent. From its own directory:
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+AGENCY_TOKEN='replace-with-a-long-random-secret' uvicorn app.main:app --reload
+```
+
+Set a distinct `DB_PATH` per deployment. Staff actions fail closed unless a separate `AGENCY_TOKEN` is configured. See each service README for details.
+
+## Authority boundary
+
+This is a citizen-led proof of concept, not an official government portal. It uses no live agency APIs, registry databases, court CMS, biometric service or real identity data. All party, parcel, deed, case and vehicle references must be synthetic. The services do not issue legal filings, advocate licences, land title/mutations, or vehicle ownership certificates.
+
+No cross-agency shared database or shared staff identity is introduced. Any future X-Road integration must use separately approved provider/consumer contracts, agency-controlled credentials, data minimisation, purpose limitation, security review and written authorisation from each competent authority. Production use is NO-GO until those approvals and legal/security gates are evidenced.
