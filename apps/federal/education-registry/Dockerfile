@@ -4,6 +4,7 @@ WORKDIR /app
 COPY apps/federal/education-registry/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY apps/federal/education-registry/app ./app
+COPY xroad/policies /xroad/policies
 COPY apps/federal/education-registry/portal ./portal
 COPY apps/federal/education-registry/national-portal ./national-portal
 COPY apps/federal/education-registry/university-portal ./university-portal
