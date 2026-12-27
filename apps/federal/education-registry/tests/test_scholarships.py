@@ -78,7 +78,7 @@ def test_hec_can_create_and_publish_geographically_scoped_scholarship(client):
 def test_student_application_uses_provincial_authority_district_not_user_input(client, monkeypatch):
     draft = make_announcement(client)
     client.post(f"/api/v1/education/hec/scholarships/{draft['scholarship_id']}/publish", headers=headers("hec"))
-    monkeypatch.setattr(scholarships, "_verify_with_province", lambda province, payload, identity_subject_ref: "SYN-SUBJECT-SCHOLAR-1": {
+    monkeypatch.setattr(scholarships, "_verify_with_province", lambda province, payload, identity_subject_ref: {
         "verified": True, "status": "VALID", "province": "BALOCHISTAN",
         "district_code": "BA-DIST-QUETTA", "certificate_type": "LOCAL",
         "verification_reference": "SYN-PROVINCIAL-VERIFY-1",
@@ -102,7 +102,7 @@ def test_student_application_uses_provincial_authority_district_not_user_input(c
 def test_out_of_scope_district_is_ineligible_and_no_consent_is_rejected(client, monkeypatch):
     draft = make_announcement(client)
     client.post(f"/api/v1/education/hec/scholarships/{draft['scholarship_id']}/publish", headers=headers("hec"))
-    monkeypatch.setattr(scholarships, "_verify_with_province", lambda province, payload: {
+    monkeypatch.setattr(scholarships, "_verify_with_province", lambda province, payload, identity_subject_ref: {
         "verified": True, "status": "VALID", "province": "BALOCHISTAN",
         "district_code": "BA-DIST-GWADAR", "certificate_type": "LOCAL",
     })
