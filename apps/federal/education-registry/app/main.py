@@ -1685,6 +1685,8 @@ app.mount("/student", StaticFiles(directory=str(Path(__file__).resolve().parent.
 
 app.mount("/school", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "school-portal"), html=True), name="school-portal")
 
+app.mount("/madrasa", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "madrasa-portal"), html=True), name="madrasa-portal")
+
 app.mount("/directorate-balochistan", StaticFiles(directory=str(Path(__file__).resolve().parents[3] / "provincial" / "balochistan" / "directorate-portal"), html=True), name="balochistan-directorate-portal")
 
 app.mount("/board", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "board-portal"), html=True), name="board-portal")
