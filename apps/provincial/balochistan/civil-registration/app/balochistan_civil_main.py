@@ -1,5 +1,6 @@
 import os
 import json
+import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -27,6 +28,7 @@ from .balochistan_civil_xroad_openapi import BALOCHISTAN_CIVIL_XROAD_OPENAPI
 DATABASE_URL = os.getenv(
     "BALOCHISTAN_CIVIL_DATABASE_URL", "sqlite:///./balochistan_civil_synthetic.db"
 )
+OIDC_REQUIRED = os.getenv("OIDC_REQUIRED", "false").lower() == "true"
 CONNECT_ARGS = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, connect_args=CONNECT_ARGS, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
@@ -94,7 +96,7 @@ def bootstrap_users(db: Session):
         roles = entry.get("roles", [])
         if not isinstance(roles, list) or not roles or not set(roles).issubset(VALID_ROLES):
             raise RuntimeError(f"Bootstrap user {username!r} has invalid roles.")
-        required = {"subject", "password_salt", "password_hash"}
+        required = {"subject"} if OIDC_REQUIRED else {"subject", "password_salt", "password_hash"}
         if not required.issubset(entry):
             raise RuntimeError(f"Bootstrap user {username!r} is missing credentials.")
         try:
@@ -103,9 +105,10 @@ def bootstrap_users(db: Session):
             )
         except HTTPException as exc:
             raise RuntimeError(f"Bootstrap user {username!r} has invalid jurisdiction: {exc.detail}") from exc
+        password_data = hash_password(secrets.token_urlsafe(48)) if OIDC_REQUIRED else entry
         user = CivilUser(
             user_id=str(uuid4()), username=username, subject=entry["subject"],
-            password_salt=entry["password_salt"], password_hash=entry["password_hash"],
+            password_salt=password_data["password_salt"], password_hash=password_data["password_hash"],
             is_active=True, district_code=district_code, office_code=office_code,
         )
         db.add(user)
@@ -292,6 +295,8 @@ def xroad_openapi_description():
 
 @app.post("/auth/token", response_model=CivilAuthTokenOut, tags=["authentication"])
 def login(payload: CivilAuthLogin, db: Session = Depends(get_db)):
+    if OIDC_REQUIRED:
+        raise HTTPException(status_code=410, detail="Local password login is disabled; authenticate with the Pakistan X-Road OIDC provider.")
     maximum, window_seconds, lockout_seconds = login_throttle_settings()
     now = datetime.now(timezone.utc)
     username_key = payload.username.strip().casefold()
