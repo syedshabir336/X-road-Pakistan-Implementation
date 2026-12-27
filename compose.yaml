@@ -205,6 +205,9 @@ services:
     ports:
       - "127.0.0.1:8900:8000"
     networks: [xroad-network]
+    depends_on:
+      ss2:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
       interval: 15s
