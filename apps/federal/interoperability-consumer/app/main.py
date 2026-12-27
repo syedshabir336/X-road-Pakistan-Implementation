@@ -1,12 +1,32 @@
 import os
+import jwt
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Header
 
 from .schemas import IdentityVerifyRequest, IdentityVerifyResponse
 from .xroad_client import (
     XRoadNotConfigured, XRoadUpstreamError,
     list_balochistan_offices_via_xroad, verify_identity_via_xroad,
 )
+
+OIDC_REQUIRED = os.getenv("OIDC_REQUIRED", "false").lower() == "true"
+OIDC_ISSUER = os.getenv("OIDC_ISSUER", "http://localhost:8088/oidc")
+OIDC_AUDIENCE = os.getenv("OIDC_API_AUDIENCE", "pakistan-xroad-apis")
+OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "http://oidc-provider:8000/.well-known/jwks.json")
+OIDC_JWKS = jwt.PyJWKClient(OIDC_JWKS_URL, cache_keys=True, lifespan=300)
+
+def require_identity_verifier(authorization: str | None = Header(default=None)):
+    if not OIDC_REQUIRED: return True
+    if not authorization or not authorization.startswith("Bearer "): raise HTTPException(status_code=401, detail="OIDC bearer token required")
+    try:
+        raw = authorization[7:]
+        key = OIDC_JWKS.get_signing_key_from_jwt(raw).key
+        claims = jwt.decode(raw, key, algorithms=["RS256"], issuer=OIDC_ISSUER, audience=OIDC_AUDIENCE, options={"require": ["exp", "iat", "sub", "iss", "aud"]})
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="OIDC access token validation failed") from exc
+    if not set(claims.get("roles", [])).intersection({"IDENTITY_VERIFIER", "NADRA_ADMIN"}):
+        raise HTTPException(status_code=403, detail="Identity verification role required")
+    return claims
 
 app = FastAPI(
     title="Federal X-Road Interoperability Consumer",
@@ -56,7 +76,7 @@ def list_balochistan_offices(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 @app.post("/api/v1/federal/identity/verify", response_model=IdentityVerifyResponse)
-def verify_identity(payload: IdentityVerifyRequest):
+def verify_identity(payload: IdentityVerifyRequest, _actor=Depends(require_identity_verifier)):
     try:
         return verify_identity_via_xroad(payload)
     except XRoadNotConfigured as exc:
