@@ -1,7 +1,7 @@
 import os
 import jwt
 
-from fastapi import FastAPI, HTTPException, Query, Header
+from fastapi import FastAPI, HTTPException, Query, Header, Depends
 
 from .schemas import IdentityVerifyRequest, IdentityVerifyResponse
 from .xroad_client import (
