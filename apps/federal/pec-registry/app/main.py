@@ -47,6 +47,10 @@ class ApplicationIn(BaseModel):
  epe_passed:bool=False
  cpd_points:float=Field(default=0,ge=0,le=10000)
  evidence_refs:list[str]=Field(default_factory=list,max_length=20)
+class ReviewNoteIn(BaseModel):
+ outcome:str=Field(pattern="^(EVIDENCE_VERIFIED|EVIDENCE_GAP|IDENTITY_CHECK_REQUIRED|QUALIFICATION_CHECK_REQUIRED|OTHER)$")
+ note:str=Field(min_length=5,max_length=2000)
+ evidence_ref:str|None=Field(default=None,max_length=300)
 class DecisionIn(BaseModel):
  decision:str=Field(pattern="^(APPROVE|REJECT|REQUEST_INFORMATION)$")
  note:str=Field(default="",max_length=2000)
@@ -69,10 +73,30 @@ def application_status(application_id:str,email:str):
  if not row: raise HTTPException(404,"Application not found.")
  return dict(row)
 @app.get("/api/v1/staff/applications")
-def list_applications(x_council_token:str|None=Header(default=None)):
+def list_applications(status:str="",category:str="",x_council_token:str|None=Header(default=None)):
  staff_auth(x_council_token)
- with db() as c: rows=c.execute("SELECT id,full_name,email,qualification,institution,graduation_year,category,details,evidence_refs,status,submitted_at FROM applications ORDER BY submitted_at DESC LIMIT 500").fetchall()
+ with db() as c: rows=c.execute("SELECT id,full_name,email,qualification,institution,graduation_year,category,details,evidence_refs,status,submitted_at FROM applications WHERE (?='' OR status=?) AND (?='' OR category=?) ORDER BY submitted_at DESC LIMIT 500",(status,status,category,category)).fetchall()
  return {"applications":[dict(r) for r in rows]}
+
+@app.post("/api/v1/staff/applications/{application_id}/review-notes",status_code=201)
+def add_review_note(application_id:str,payload:ReviewNoteIn,x_council_token:str|None=Header(default=None)):
+ staff_auth(x_council_token)
+ with db() as c:
+  row=c.execute("SELECT id,status FROM applications WHERE id=?",(application_id,)).fetchone()
+  if not row: raise HTTPException(404,"Application not found.")
+  detail=payload.outcome+" | "+payload.note
+  if payload.evidence_ref: detail+=" | evidence_ref="+payload.evidence_ref
+  c.execute("INSERT INTO audit(actor,action,application_id,detail,created_at) VALUES(?,?,?,?,?)",("COUNCIL_REVIEWER","APPLICATION_REVIEW_NOTE",application_id,detail,now()))
+ return {"application_id":application_id,"application_status":row["status"],"review_outcome":payload.outcome,"message":"Review note recorded; this action does not approve, reject or register the applicant."}
+
+@app.get("/api/v1/staff/applications/{application_id}/audit")
+def application_audit(application_id:str,x_council_token:str|None=Header(default=None)):
+ staff_auth(x_council_token)
+ with db() as c:
+  row=c.execute("SELECT id FROM applications WHERE id=?",(application_id,)).fetchone()
+  if not row: raise HTTPException(404,"Application not found.")
+  events=c.execute("SELECT actor,action,detail,created_at FROM audit WHERE application_id=? ORDER BY id",(application_id,)).fetchall()
+ return {"application_id":application_id,"events":[dict(e) for e in events]}
 @app.post("/api/v1/staff/applications/{application_id}/decision")
 def decide(application_id:str,payload:DecisionIn,x_council_token:str|None=Header(default=None)):
  staff_auth(x_council_token)
