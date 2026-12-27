@@ -5,6 +5,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app.balochistan_civil_models import BalochistanCivilBase
+from app import balochistan_domicile_models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

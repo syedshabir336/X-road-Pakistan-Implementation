@@ -276,12 +276,12 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Balochistan Local Government — Civil Registration (Synthetic)",
+    title="Balochistan Civil and Local/Domicile Certificate Services (Synthetic)",
     version="0.3.0",
     description=(
-        "Birth, death and marriage registration workflow demonstrator. "
+        "Birth, death, marriage and Local/Domicile certificate workflow demonstrator. "
         "Synthetic data only; not an official government service. No real certificates "
-        "are issued. Registration, record, history and workflow routes require the "
+        "are issued. All application, record, history and workflow routes require the "
         "database-backed multi-role accounts, revocable role-scoped API keys and jurisdiction-scoped permissions. "
         "Do not expose this service publicly or use real personal data."
     ),
@@ -673,3 +673,8 @@ def registration_history(registration_id: str, user: dict = Depends(authenticate
         CivilRegistrationAudit.registration_id == registration_id
     ).order_by(CivilRegistrationAudit.occurred_at)
     return list(db.scalars(stmt).all())
+
+
+# Register the separate Local/Domicile certificate router after core dependencies are defined.
+from .balochistan_domicile import router as domicile_router
+app.include_router(domicile_router)

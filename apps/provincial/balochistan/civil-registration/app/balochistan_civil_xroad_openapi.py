@@ -159,3 +159,36 @@ for _path, _path_item in BALOCHISTAN_CIVIL_XROAD_OPENAPI["paths"].items():
 BALOCHISTAN_CIVIL_XROAD_OPENAPI["components"]["securitySchemes"] = {
     "BearerAuth": {"type": "http", "scheme": "bearer"}
 }
+
+
+# Local/Domicile certificate services are part of the same provider service.
+_DOMICILE_PATHS = {
+    "/api/v1/balochistan/domicile/applications": {
+        "get": {"operationId": "listBalochistanDomicileApplications", "summary": "List own or jurisdiction-scoped Local/Domicile applications", "responses": {"200": {"description": "Applications"}}},
+        "post": {"operationId": "submitBalochistanDomicileApplication", "summary": "Submit a Local or Domicile certificate application", "requestBody": {"required": True, "content": {"application/json": {"schema": {"type": "object"}}}}, "responses": {"201": {"description": "Application submitted"}}},
+    },
+    "/api/v1/balochistan/domicile/applications/{application_id}": {
+        "get": {"operationId": "getBalochistanDomicileApplication", "summary": "Get an own or jurisdiction-scoped application", "parameters": [{"name": "application_id", "in": "path", "required": True, "schema": {"type": "string"}}], "responses": {"200": {"description": "Application"}, "404": {"description": "Not found"}}}
+    },
+    "/api/v1/balochistan/domicile/applications/{application_id}/workflow": {
+        "post": {"operationId": "progressBalochistanDomicileApplication", "summary": "Review, field-verify, approve, reject, issue or revoke", "parameters": [{"name": "application_id", "in": "path", "required": True, "schema": {"type": "string"}}], "requestBody": {"required": True, "content": {"application/json": {"schema": {"type": "object"}}}}, "responses": {"200": {"description": "Workflow result"}, "403": {"description": "Insufficient role or jurisdiction"}, "409": {"description": "Invalid transition"}}}
+    },
+    "/api/v1/balochistan/domicile/applications/{application_id}/history": {
+        "get": {"operationId": "getBalochistanDomicileApplicationHistory", "summary": "Read application audit history", "parameters": [{"name": "application_id", "in": "path", "required": True, "schema": {"type": "string"}}], "responses": {"200": {"description": "Audit history"}}}
+    },
+    "/api/v1/balochistan/domicile/verify/{token}": {
+        "get": {"operationId": "verifyBalochistanDomicileCertificate", "summary": "Publicly verify certificate validity without applicant personal data", "parameters": [{"name": "token", "in": "path", "required": True, "schema": {"type": "string"}}], "responses": {"200": {"description": "Minimal certificate validity metadata"}}}
+    },
+}
+BALOCHISTAN_CIVIL_XROAD_OPENAPI["paths"].update(_DOMICILE_PATHS)
+for _path, _item in _DOMICILE_PATHS.items():
+    for _method, _operation in _item.items():
+        if _path.endswith("/verify/{token}"):
+            _operation["security"] = []
+            continue
+        _operation.setdefault("parameters", []).append({
+            "name": "X-Road-Client", "in": "header", "required": True,
+            "description": "Authenticated X-Road consumer subsystem identity.",
+            "schema": {"type": "string"},
+        })
+        _operation["security"] = [{"BearerAuth": []}]
