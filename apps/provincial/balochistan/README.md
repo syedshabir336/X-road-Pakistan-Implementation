@@ -14,7 +14,7 @@ Both extracted services have their own source trees and independent checks. The 
 
 ## Directorate of Schools Balochistan
 
-The Directorate portal is maintained under `directorate-portal/` as a provincial school-administration interface. It is not a federal authority and does not own school-level student records. In this first pilot, the Directorate view is limited to government/public `SCHOOL` institutions registered in Balochistan. Private-school registration and regulation are deliberately excluded until the competent provincial regulator and its legal delegation are confirmed.
+The Directorate portal is maintained under `directorate-portal/` as a provincial school-administration interface. It is not a federal authority and does not own school-level student records. In this first pilot, the Directorate view is limited to government/public `SCHOOL` institutions registered in Balochistan. `PRIVATE_SCHOOL` is a distinct reserved institution type and is excluded from the Directorate and DEO routes; it has no active private-regulator portal until the competent provincial regulator and its legal delegation are confirmed.
 
 The national synthetic education-registry API hosts the portal for this prototype, but hosting does not transfer record ownership or statutory authority. The Directorate receives province-scoped aggregate monitoring and delegated school-staff administration only. District Education Offices are represented separately by `DISTRICT_EDUCATION_OFFICE` institutions with a `BALOCHISTAN_DEO` role bound to one assigned district. DEO reads and staff provisioning are district-filtered. School registrars retain ownership of admissions, enrollment, attendance, progression and transfer records.
 
