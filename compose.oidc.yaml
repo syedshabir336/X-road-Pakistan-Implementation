@@ -104,5 +104,11 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+
+  national-patient-portal:
+    depends_on:
+      oidc-provider:
+        condition: service_healthy
+
 volumes:
   oidc-data:
