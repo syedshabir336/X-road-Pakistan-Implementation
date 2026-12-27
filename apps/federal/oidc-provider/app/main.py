@@ -16,6 +16,7 @@ CLIENT_ID=os.getenv("OIDC_CLIENT_ID","sehat-portal")
 AUDIENCE=os.getenv("OIDC_API_AUDIENCE","pakistan-xroad-apis")
 TTL=600
 PRIVATE=PUBLIC=KID=None
+SIGNING_PUBLIC_KEYS={}
 
 @contextmanager
 def connect():
@@ -46,8 +47,20 @@ def initialize():
         PRIVATE=rsa.generate_private_key(public_exponent=65537,key_size=3072)
         p.write_bytes(PRIVATE.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()))
         os.chmod(p,0o600)
-    PUBLIC=PRIVATE.public_key(); n=PUBLIC.public_numbers().n
-    KID=hashlib.sha256(n.to_bytes((n.bit_length()+7)//8,"big")).hexdigest()[:24]
+    PUBLIC=PRIVATE.public_key()
+    def key_id(key):
+        n=key.public_numbers().n
+        return hashlib.sha256(n.to_bytes((n.bit_length()+7)//8,"big")).hexdigest()[:24]
+    KID=key_id(PUBLIC)
+    SIGNING_PUBLIC_KEYS.clear()
+    SIGNING_PUBLIC_KEYS[KID]=PUBLIC
+    for old_path in filter(None,(x.strip() for x in os.getenv("OIDC_PREVIOUS_SIGNING_KEYS","").split(","))):
+        old_file=Path(old_path)
+        if not old_file.is_file(): raise RuntimeError("Configured previous OIDC public key file is missing: "+old_path)
+        old_key=serialization.load_pem_public_key(old_file.read_bytes())
+        if not isinstance(old_key,rsa.RSAPublicKey): raise RuntimeError("Previous OIDC verification keys must be RSA public keys")
+        old_kid=key_id(old_key)
+        if old_kid!=KID: SIGNING_PUBLIC_KEYS[old_kid]=old_key
     with connect() as c:
         c.executescript("""
         CREATE TABLE IF NOT EXISTS users(sub TEXT PRIMARY KEY,username TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password TEXT NOT NULL,roles TEXT NOT NULL,claims TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);
@@ -91,6 +104,23 @@ def initialize():
                     c.execute("INSERT INTO users VALUES(?,?,?,?,?,?,1)",(str(uuid.uuid4()),u["username"],u["display_name"],hash_password(u["password"]),json.dumps(sorted(set(roles))),json.dumps(claims)))
 
 def sign(c): return jwt.encode(c,PRIVATE,algorithm="RS256",headers={"kid":KID})
+
+def rotate_signing_key(archive_dir):
+    global PRIVATE,PUBLIC,KID
+    target=Path(archive_dir); target.mkdir(parents=True,exist_ok=True)
+    archive=target/(KID+".pub.pem")
+    if archive.exists(): raise RuntimeError("Archive already exists for current signing key")
+    archive.write_bytes(PUBLIC.public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
+    os.chmod(archive,0o644)
+    new_private=rsa.generate_private_key(public_exponent=65537,key_size=3072)
+    active=Path(KEY); temp=active.with_suffix(active.suffix+".new")
+    temp.write_bytes(new_private.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()))
+    os.chmod(temp,0o600); os.replace(temp,active)
+    PRIVATE=new_private; PUBLIC=PRIVATE.public_key()
+    n=PUBLIC.public_numbers().n
+    KID=hashlib.sha256(n.to_bytes((n.bit_length()+7)//8,"big")).hexdigest()[:24]
+    return str(archive),KID
+
 def audit(sub,action,outcome):
     with connect() as c: c.execute("INSERT INTO audit VALUES(?,?,?,?,?)",(str(uuid.uuid4()),sub,action,outcome,int(time.time())))
 
@@ -110,8 +140,11 @@ def discovery():
 
 @app.get("/.well-known/jwks.json")
 def jwks():
-    p=PUBLIC.public_numbers()
-    return {"keys":[{"kty":"RSA","use":"sig","alg":"RS256","kid":KID,"n":b64u(p.n.to_bytes((p.n.bit_length()+7)//8,"big")),"e":b64u(p.e.to_bytes((p.e.bit_length()+7)//8,"big"))}]}
+    keys=[]
+    for kid,key in SIGNING_PUBLIC_KEYS.items():
+        p=key.public_numbers()
+        keys.append({"kty":"RSA","use":"sig","alg":"RS256","kid":kid,"n":b64u(p.n.to_bytes((p.n.bit_length()+7)//8,"big")),"e":b64u(p.e.to_bytes((p.e.bit_length()+7)//8,"big"))})
+    return {"keys":keys}
 
 @app.get("/authorize")
 def authorize(response_type:str,client_id:str,redirect_uri:str,scope:str,state:str,nonce:str,code_challenge:str,code_challenge_method:str):
@@ -200,7 +233,12 @@ async def token(request:Request,response:Response):
 def userinfo(request:Request):
     auth=request.headers.get("authorization","")
     if not auth.startswith("Bearer "): raise HTTPException(401,"Bearer token required")
-    try: c=jwt.decode(auth[7:],PUBLIC,algorithms=["RS256"],issuer=ISSUER,audience=AUDIENCE)
+    try:
+        raw=auth[7:]
+        header=jwt.get_unverified_header(raw)
+        key=SIGNING_PUBLIC_KEYS.get(header.get("kid"))
+        if key is None: raise jwt.InvalidTokenError("Unknown signing key")
+        c=jwt.decode(raw,key,algorithms=["RS256"],issuer=ISSUER,audience=AUDIENCE)
     except jwt.PyJWTError: raise HTTPException(401,"Invalid access token")
     return {"sub":c["sub"],"roles":c.get("roles",[]),"name":c.get("name"),"preferred_username":c.get("preferred_username")}
 
