@@ -2,7 +2,7 @@
 
 **Status: synthetic sandbox — not for real patient data.**
 
-The first executable API slice is now implemented. It is a local proof-of-concept only: demo tokens are configured by the operator, provider/clinician/pharmacy credentials are not issued by real authorities, prescription records are unsigned, and no live hospitals or pharmacies are connected.
+The executable API slice includes a synthetic two-hospital journey: a patient can see records contributed by two independent provider IDs, and can authorize a clinician at one hospital to retrieve permitted records contributed by the other. The API returns source-provider and recorded-time metadata for a consolidated timeline. The first executable API slice is now implemented. It is a local proof-of-concept only: demo tokens are configured by the operator, provider/clinician/pharmacy credentials are not issued by real authorities, prescription records are unsigned, and no live hospitals or pharmacies are connected.
 
 Architecture and governance requirements: [national health exchange specification](../../../docs/national-health-information-exchange.md).
 
@@ -44,7 +44,7 @@ The service defaults to empty credential maps, so protected operations fail clos
 | POST | `/api/v1/providers/{provider_id}/patients/{patient_key}/records` | Provider submits a FHIR-shaped resource |
 | POST | `/api/v1/patients/{patient_key}/consents` | Citizen grants organization-scoped resource consent |
 | POST | `/api/v1/patients/{patient_key}/consents/{consent_id}/revoke` | Citizen revokes consent |
-| GET | `/api/v1/patients/{patient_key}/records` | Citizen reads connected synthetic records |
+| GET | `/api/v1/patients/{patient_key}/records` | Citizen reads connected synthetic records, including source-provider and recorded-time metadata for a consolidated timeline |
 | GET | `/api/v1/clinicians/patients/{patient_key}/records` | Clinician reads resources covered by active consent |
 | POST | `/api/v1/providers/{provider_id}/prescriptions` | Demo prescriber creates an unsigned synthetic prescription |
 | GET | `/api/v1/pharmacies/prescriptions/{prescription_id}/verify` | Pharmacy verifies demo status |
