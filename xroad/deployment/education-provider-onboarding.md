@@ -41,14 +41,21 @@ For a real deployment, do not let one person silently approve governance, issue 
 3. Set a unique `XROAD_TOKEN_PIN` for this local test environment. Do not reuse the repository's demonstration fallback PIN in a shared environment.
 4. Provision the three ingress files in `secrets/education-xroad-ingress/` as described in `deploy/xroad-education-ingress/README.md`. Never commit private keys, certificates, PINs, or tokens.
 5. Confirm the certificate SAN matches the provider URL configured in SS4, the certificate is valid for server authentication, and the configured CA is the narrowly scoped CA intended for SS4's client-auth certificate.
-6. Start the dedicated profile:
+6. Run the local preflight and resolve every failure before startup:
+
+   ```bash
+   bash scripts/preflight_xroad_education.sh
+   ```
+
+   The check rejects the demonstration SS4 PIN and validates required files, key matching, certificate dates, the expected ingress DNS SAN, and Compose interpolation. It is not a certificate-chain, EKU, revocation, SS4 registration, or end-to-end test.
+7. Start the dedicated profile:
 
    ```bash
    docker compose --profile xroad-education-ingress up --build -d education-registry-api education-xroad-ingress ss4
    ```
 
-7. Check container health and logs. The API must not have a published host port; the ingress must not have a published host port; SS4 management ports must remain bound to loopback.
-8. Confirm the API is attached only to `education-provider-backend`, SS4 only to `xroad-network`, and ingress to both. Do not attach SS4 to the private API network.
+8. Check container health and logs. The API must not have a published host port; the ingress must not have a published host port; SS4 management ports must remain bound to loopback.
+9. Confirm the API is attached only to `education-provider-backend`, SS4 only to `xroad-network`, and ingress to both. Do not attach SS4 to the private API network.
 
 Useful local checks:
 
