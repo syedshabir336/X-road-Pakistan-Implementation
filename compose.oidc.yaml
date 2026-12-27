@@ -32,7 +32,11 @@ services:
       OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
       OIDC_API_AUDIENCE: ${OIDC_API_AUDIENCE:-pakistan-xroad-apis}
       OIDC_JWKS_URL: http://oidc-provider:8000/.well-known/jwks.json
-    depends_on:
+
+      OIDC_INTROSPECTION_REQUIRED: ${OIDC_INTROSPECTION_REQUIRED:-false}
+      OIDC_INTROSPECTION_URL: http://oidc-provider:8000/introspect
+      OIDC_INTROSPECTION_CLIENT_ID: ${HEALTH_IDENTITY_REGISTRY_INTROSPECTION_CLIENT_ID:-}
+      OIDC_INTROSPECTION_CLIENT_SECRET: ${HEALTH_IDENTITY_REGISTRY_INTROSPECTION_CLIENT_SECRET:-}    depends_on:
       oidc-provider:
         condition: service_healthy
   health-exchange-api:
@@ -41,7 +45,11 @@ services:
       OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
       OIDC_API_AUDIENCE: ${OIDC_API_AUDIENCE:-pakistan-xroad-apis}
       OIDC_JWKS_URL: http://oidc-provider:8000/.well-known/jwks.json
-    depends_on:
+
+      OIDC_INTROSPECTION_REQUIRED: ${OIDC_INTROSPECTION_REQUIRED:-false}
+      OIDC_INTROSPECTION_URL: http://oidc-provider:8000/introspect
+      OIDC_INTROSPECTION_CLIENT_ID: ${HEALTH_EXCHANGE_API_INTROSPECTION_CLIENT_ID:-}
+      OIDC_INTROSPECTION_CLIENT_SECRET: ${HEALTH_EXCHANGE_API_INTROSPECTION_CLIENT_SECRET:-}    depends_on:
       oidc-provider:
         condition: service_healthy
 
@@ -52,7 +60,11 @@ services:
       OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
       OIDC_API_AUDIENCE: ${OIDC_API_AUDIENCE:-pakistan-xroad-apis}
       OIDC_JWKS_URL: http://oidc-provider:8000/.well-known/jwks.json
-    depends_on:
+
+      OIDC_INTROSPECTION_REQUIRED: ${OIDC_INTROSPECTION_REQUIRED:-false}
+      OIDC_INTROSPECTION_URL: http://oidc-provider:8000/introspect
+      OIDC_INTROSPECTION_CLIENT_ID: ${BUSINESS_REGISTRY_API_INTROSPECTION_CLIENT_ID:-}
+      OIDC_INTROSPECTION_CLIENT_SECRET: ${BUSINESS_REGISTRY_API_INTROSPECTION_CLIENT_SECRET:-}    depends_on:
       oidc-provider:
         condition: service_healthy
 
@@ -63,7 +75,11 @@ services:
       OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
       OIDC_API_AUDIENCE: ${OIDC_API_AUDIENCE:-pakistan-xroad-apis}
       OIDC_JWKS_URL: http://oidc-provider:8000/.well-known/jwks.json
-    depends_on:
+
+      OIDC_INTROSPECTION_REQUIRED: ${OIDC_INTROSPECTION_REQUIRED:-false}
+      OIDC_INTROSPECTION_URL: http://oidc-provider:8000/introspect
+      OIDC_INTROSPECTION_CLIENT_ID: ${BALOCHISTAN_CIVIL_API_INTROSPECTION_CLIENT_ID:-}
+      OIDC_INTROSPECTION_CLIENT_SECRET: ${BALOCHISTAN_CIVIL_API_INTROSPECTION_CLIENT_SECRET:-}    depends_on:
       oidc-provider:
         condition: service_healthy
 
@@ -74,7 +90,11 @@ services:
       OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
       OIDC_API_AUDIENCE: ${OIDC_API_AUDIENCE:-pakistan-xroad-apis}
       OIDC_JWKS_URL: http://oidc-provider:8000/.well-known/jwks.json
-    depends_on:
+
+      OIDC_INTROSPECTION_REQUIRED: ${OIDC_INTROSPECTION_REQUIRED:-false}
+      OIDC_INTROSPECTION_URL: http://oidc-provider:8000/introspect
+      OIDC_INTROSPECTION_CLIENT_ID: ${EDUCATION_REGISTRY_API_INTROSPECTION_CLIENT_ID:-}
+      OIDC_INTROSPECTION_CLIENT_SECRET: ${EDUCATION_REGISTRY_API_INTROSPECTION_CLIENT_SECRET:-}    depends_on:
       oidc-provider:
         condition: service_healthy
 
