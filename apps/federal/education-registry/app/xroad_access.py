@@ -78,8 +78,18 @@ def authorize_credential_verification(
                 if identity == client_id:
                     consumer = candidate
                     break
-            if not policy.get("controls", {}).get("deny_by_default", True):
-                reason = "policy_must_be_deny_by_default"
+            controls = policy.get("controls", {})
+            required_controls = (
+                "deny_by_default",
+                "require_xroad_client_identity",
+                "require_service_level_authorization",
+                "require_local_purpose_authorization",
+                "require_record_scope_authorization",
+            )
+            if any(controls.get(name) is not True for name in required_controls):
+                reason = "required_policy_control_missing"
+            elif policy.get("status") != "DRAFT_SYNTHETIC_ONLY" or controls.get("data_classification") != "SYNTHETIC":
+                reason = "policy_not_synthetic_only"
             elif consumer is None:
                 reason = "client_not_allowlisted"
             elif OPERATION_ID not in consumer.get("allowed_operations", []):
