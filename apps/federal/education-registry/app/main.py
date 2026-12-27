@@ -2135,3 +2135,9 @@ app.mount("/national-education", StaticFiles(directory=str(Path(__file__).resolv
 app.mount("/hec", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "portal"), html=True), name="hec-portal")
 app.mount("/university-registrar", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "university-portal"), html=True), name="university-registrar-portal")
 app.mount("/ibcc", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "ibcc-portal"), html=True), name="ibcc-portal")
+
+
+# HEC scholarship announcements and province/district quota workflows.
+from app.scholarships import router as hec_scholarships_router
+app.include_router(hec_scholarships_router)
+app.mount("/scholarships", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "scholarships-portal"), html=True), name="hec-scholarships-portal")
