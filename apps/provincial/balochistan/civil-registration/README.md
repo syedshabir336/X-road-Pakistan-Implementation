@@ -24,3 +24,12 @@ python -m pytest -q
 Build with `docker build -t balochistan-civil:local .`. The image contains the independent Alembic history; startup runs `alembic upgrade head` before Uvicorn. The service must retain its own database, credentials, audit trail, security policy, image, and deployment lifecycle, separate from the provincial directory provider.
 
 This demonstrator requires independent security, privacy, legal, operational, and data-governance review before any non-synthetic use. It must not be used to register real births, deaths, or marriages.
+
+
+## Local and domicile certificate workflow (synthetic demonstrator)
+
+The service provides separate **LOCAL** and **DOMICILE** application types; it does not treat them as interchangeable. The workflow supports citizen submission, district-scoped review, field verification, approval, certificate issuance, revocation, an audit history and QR/token verification. The verifier, approver and issuer must be different officers. The public verification endpoint reveals certificate metadata only and never returns applicant identity or CNIC.
+
+The workflow does not automate legal eligibility decisions. The competent Deputy Commissioner / district authority must apply the current notified rules and record reasons. Government materials describe certificates as issued by the respective Deputy Commissioner and some administrative procedures require verification by the concerned district. Confirm current forms, evidence, appeals, fees, validity and authority before production.
+
+Routes are under /api/v1/balochistan/domicile. Full CNIC values and document contents are not stored in this service. Only the last four CNIC digits and opaque secure-vault document references are accepted. Identity verification references must be issued by an approved NADRA integration before production; this demo does not validate them. The application remains synthetic and does not issue legally valid certificates.
