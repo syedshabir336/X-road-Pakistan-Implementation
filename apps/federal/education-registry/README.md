@@ -1,6 +1,16 @@
-# National Education Records — synthetic demonstrator
+# Education domain — standalone X-Road future implementation
 
-Independent, synthetic-data proof of concept for a federated Pakistani education record lifecycle. It is not an official HEC, IBCC, BISE, school, university, or government system and has no live institutional integrations.
+An independently developed, synthetic-data education domain for the future Pakistan X-Road ecosystem. This application owns its data model, APIs, role model, workflows, storage, portals, and service contract. It is not an extension of an existing national education framework and has no live integrations with HEC, IBCC, BISE, FBISE, Wifaq, schools, universities, NADRA, or government systems. Published authority rules are treated as policy inputs only; this demonstrator does not impersonate an authority or issue legally valid decisions.
+
+## Non-integration and standalone boundary
+
+- No existing education-management framework, national student database, government portal, identity platform, or third-party education API is a dependency.
+- No live HEC, IBCC, BISE, FBISE, Wifaq, university, school, or madrasa endpoint is called. No external account, API key, database connection, webhook, or data feed is configured.
+- HEC/IBCC requirements and institution lists are modeled as locally maintained policy data with source references. They do not establish a technical relationship, partnership, approval, or data exchange with those authorities.
+- The application is a future X-Road member service. The service contract is published for later registration by an authorised operator; local Docker network placement alone does not create X-Road connectivity or trust.
+- Inter-domain exchange must use versioned, purpose-limited X-Road service contracts. No direct cross-domain database access or internal-module imports are permitted.
+- All current records, identifiers, decisions, and evidence declarations are synthetic. A future production rollout requires legal authority, approved governance, security accreditation, privacy assessment, and formal institutional onboarding.
+
 
 ## Authority boundaries
 
