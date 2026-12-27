@@ -489,7 +489,7 @@ async def bind_authenticated_xroad_ingress(request: Request, call_next):
     """Bind X-Road metadata only when the private mTLS ingress proves its hop token."""
     expected_token = os.getenv("EDUCATION_XROAD_INGRESS_TOKEN", "")
     supplied_token = request.headers.get("X-Trusted-Ingress-Token", "")
-    if expected_token and supplied_token and hmac.compare_digest(supplied_token, expected_token):
+    if len(expected_token) >= 32 and supplied_token and hmac.compare_digest(supplied_token, expected_token):
         client_id = request.headers.get("X-Road-Client", "").strip()
         service_id = request.headers.get("X-Road-Service", "").strip()
         if client_id and service_id:
