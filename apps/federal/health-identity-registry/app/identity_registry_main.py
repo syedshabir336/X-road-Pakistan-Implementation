@@ -158,18 +158,20 @@ def verify(npi:str,actor:str=Depends(registrar)):
             d.execute("UPDATE identities SET identity_status=? WHERE npi=?",(status,npi))
             visa={"visa_status":v["visa_status"],"visa_expiry":v["visa_expiry"],"verification_source":"INTERNAL_XROAD_SYNTHETIC_VISA_REGISTRY"}
     audit(npi,actor,"IDENTITY_VERIFICATION_"+status)
-    return {"npi":npi,"identity_status":status,"visa":visa,"adapter_mode":"MOCK_ONLY","notice":"This result is synthetic and is not a NADRA, FIA, DGIP or provincial authority verification."}
+    return {"npi":npi,"identity_status":status,"visa":visa,"verification_mode":"INTERNAL_XROAD_SYNTHETIC_AUTHORITIES","notice":"Synthetic assertion returned by this project's X-Road-connected demonstration members; not an official government verification."}
 @app.post("/api/v1/identities/{npi}/provincial-registrations",status_code=201)
 def add_provincial_registration(npi:str,p:ProvincialRegistrationIn,actor:str=Depends(registrar)):
     if not p.registration_reference.startswith("DEMO-"): raise HTTPException(422,detail="Only synthetic provincial registration references are accepted.")
+    assertion=xroad_post("NHI_XROAD_PROVINCIAL_VERIFY_URL",{"registration_reference":p.registration_reference,"province_code":p.province_code})
+    registration_status=assertion.get("registration_status","NOT_FOUND")
     with connect() as d:
         person=d.execute("SELECT person_type FROM identities WHERE npi=?",(npi,)).fetchone()
         if not person: raise HTTPException(404,detail="Identity not found.")
         if person["person_type"]!="FOREIGN_NATIONAL": raise HTTPException(422,detail="Provincial foreigner registration applies only to foreign-national profiles.")
-        try:d.execute("INSERT INTO provincial_registrations VALUES(?,?,?,'PENDING',NULL,?)",(npi,p.province_code,fingerprint(p.province_code+":"+p.registration_reference),"MOCK_PROVINCIAL_HOME_DEPARTMENT_POLICE_ADAPTER"))
+        try:d.execute("INSERT INTO provincial_registrations VALUES(?,?,?,?,?,?)",(npi,p.province_code,fingerprint(p.province_code+":"+p.registration_reference),registration_status,iso(),"XROAD_SYNTHETIC_PROVINCIAL_REGISTRY"))
         except sqlite3.IntegrityError: raise HTTPException(409,detail="A provincial registration for this province already exists.")
     audit(npi,actor,"PROVINCIAL_FOREIGNER_REGISTRATION_ADDED")
-    return {"npi":npi,"province_code":p.province_code,"registration_status":"PENDING","verification_required":True,"adapter_mode":"MOCK_ONLY"}
+    return {"npi":npi,"province_code":p.province_code,"registration_status":registration_status,"verification_source":"INTERNAL_XROAD_SYNTHETIC_PROVINCIAL_REGISTRY","data_classification":"SYNTHETIC"}
 @app.post("/api/v1/identities/{npi}/provincial-registrations/{province_code}/verify")
 def verify_provincial_registration(npi:str,province_code:str,actor:str=Depends(registrar)):
     with connect() as d:
