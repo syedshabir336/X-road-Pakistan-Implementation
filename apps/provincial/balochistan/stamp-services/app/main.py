@@ -68,7 +68,7 @@ class FeeSchedule(Base):
 class Application(Base):
     __tablename__ = "stamp_applications"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    reference: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    reference: Mapped[str] = mapped_column(String(48), unique=True, index=True)
     service_type: Mapped[str] = mapped_column(String(30), index=True)
     instrument_code: Mapped[str] = mapped_column(String(80))
     district: Mapped[str] = mapped_column(String(80))
@@ -223,7 +223,7 @@ def create_fee_schedule(payload: FeeScheduleCreate, x_officer_key: str | None = 
 def create_application(payload: ApplicationCreate, db: Session = Depends(get_db)):
     if payload.service_type == ServiceType.notarization and not payload.document_text.strip():
         raise HTTPException(422, "A document draft is required for a notary appointment")
-    ref = "BST-" + secrets.token_hex(6).upper()
+    ref = "BST-" + secrets.token_urlsafe(24).upper()
     app_record = Application(
         reference=ref, service_type=payload.service_type.value, instrument_code=payload.instrument_code,
         district=payload.district, applicant_ref=payload.applicant_ref, applicant_name=payload.applicant_name,
@@ -242,11 +242,8 @@ def get_application(reference: str, db: Session = Depends(get_db)):
     if record is None:
         raise HTTPException(404, "Application not found")
     return {
-        "reference": record.reference, "service_type": record.service_type, "instrument_code": record.instrument_code,
-        "district": record.district, "purpose": record.purpose, "status": record.status,
-        "fee_paisa": record.fee_paisa, "currency": "PKR", "payment_reference": record.payment_reference,
-        "treasury_receipt": record.treasury_receipt, "appointment_at": record.appointment_at,
-        "appointment_location": record.appointment_location, "issued_document_ref": record.issued_document_ref,
+        "reference": record.reference, "service_type": record.service_type, "status": record.status,
+        "fee_paisa": record.fee_paisa, "currency": "PKR",
         "created_at": record.created_at,
     }
 
