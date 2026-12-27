@@ -18,6 +18,8 @@ on:
       - "apps/federal/health-identity-registry/**"
       - "apps/federal/health-information-exchange/**"
       - "apps/federal/business-registry/**"
+      - "apps/federal/education-registry/**"
+      - "apps/federal/identity-provider/**"
       - "apps/provincial/balochistan/civil-registration/**"
       - "apps/federal/national-patient-portal/**"
       - "compose.oidc.yaml"
