@@ -24,7 +24,11 @@ Swagger UI: http://localhost:8900/docs
 ```dotenv
 NHI_REGISTRAR_TOKENS={"replace-with-random-token":{"actor_id":"registrar-demo","roles":["REGISTRAR"]}}
 NHI_PATIENT_TOKENS={"replace-with-random-patient-token":"npi-demo-patient1"}
-NHI_FINGERPRINT_SECRET=replace-with-a-long-random-secret\nNHI_XROAD_CLIENT_ID=TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY\nNHI_XROAD_PASSPORT_VERIFY_URL=http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/passports/verify\nNHI_XROAD_VISA_VERIFY_URL=http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/visas/verify\nNHI_XROAD_PROVINCIAL_VERIFY_URL=http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/provincial-registrations/verify
+NHI_FINGERPRINT_SECRET=replace-with-a-long-random-secret
+NHI_XROAD_CLIENT_ID=TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY
+NHI_XROAD_PASSPORT_VERIFY_URL=http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/passports/verify
+NHI_XROAD_VISA_VERIFY_URL=http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/visas/verify
+NHI_XROAD_PROVINCIAL_VERIFY_URL=http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/provincial-registrations/verify
 ```
 
 Empty credential maps fail closed. Tokens are local demo mappings, not government-issued credentials or production identity proofing.
@@ -37,9 +41,11 @@ Empty credential maps fail closed. Tokens are local demo mappings, not governmen
 | POST | `/api/v1/identities/citizens` | Register synthetic citizen |
 | POST | `/api/v1/identities/foreigners` | Register synthetic foreign national |
 | POST | `/api/v1/identities/temporary` | Emergency/unknown patient registration |
-| POST | `/api/v1/identities/{npi}/verify` | Run synthetic mock verification adapters |
+| POST | `/api/v1/identities/{npi}/verify` | Verify identity and read X-Road passport/visa assertions |
 | GET | `/api/v1/me` | Patient reads their own identity profile |
-| POST | `/api/v1/identities/{npi}/provincial-registrations` | Add a synthetic provincial foreigner-registration assertion |\n| POST | `/api/v1/identities/{npi}/provincial-registrations/{province_code}/verify` | Run the mock provincial Home Department/police adapter |\n| POST | `/api/v1/identities/{npi}/crosswalks` | Registrar links a synthetic health-exchange/EHR subject |
+| POST | `/api/v1/identities/{npi}/provincial-registrations` | Add a synthetic provincial foreigner-registration assertion |
+| POST | `/api/v1/identities/{npi}/provincial-registrations/{province_code}/verify` | Run the mock provincial Home Department/police adapter |
+| POST | `/api/v1/identities/{npi}/crosswalks` | Registrar links a synthetic health-exchange/EHR subject |
 | GET | `/api/v1/identities/{npi}/audit` | Registrar reads identity audit history |
 
 ## Government integration boundary
