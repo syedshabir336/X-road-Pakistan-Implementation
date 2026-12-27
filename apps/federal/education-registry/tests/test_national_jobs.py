@@ -148,3 +148,20 @@ def test_employer_cannot_review_other_employers_vacancies(client):
     # Student role cannot access employer application records.
     denied = client.get(f"/api/v1/national-jobs/jobs/{job_id}/applications", headers=h("student"))
     assert denied.status_code == 403
+
+
+def test_non_applicable_authority_is_not_treated_as_verification_failure(client, monkeypatch):
+    job_id = setup_job(client)
+    applied = client.post(f"/api/v1/national-jobs/jobs/{job_id}/applications", headers=h("student"), json={})
+    application_id = applied.json()["application_id"]
+    def verify(authority, student, credential_refs, consent_reference):
+        if authority == "IBCC":
+            return {"verified": False, "status": "NOT_IN_REMIT", "credentials": []}
+        return {"verified": True, "status": "VERIFIED", "credentials": [
+            {"qualification_level": "BS", "qualification_title": "Synthetic Bachelor's Degree"}
+        ]}
+    monkeypatch.setattr(national_jobs, "_provider_call", verify)
+    result = client.post(f"/api/v1/national-jobs/applications/{application_id}/verify-education",
+                         headers=h("student"), json={"consent": True, "consent_reference": "SYN-CONSENT-003"})
+    assert result.status_code == 200
+    assert result.json()["education_verification_status"] == "VERIFIED"
