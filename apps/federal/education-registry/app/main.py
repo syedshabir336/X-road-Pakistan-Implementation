@@ -963,12 +963,12 @@ def issue_credential(payload: CredentialIn, actor: Actor = Depends(require("BOAR
     enrollment = db.get(Enrollment, payload.enrollment_id)
     if not enrollment:
         raise HTTPException(status_code=404, detail="Enrollment not found")
-    if actor.role == "BOARD_OFFICER":
+    if actor.role in {"BOARD_OFFICER", "MADRASA_BOARD_OFFICER"}:
         if enrollment.institution_id != institution.institution_id:
             raise HTTPException(status_code=403, detail="Board may issue credentials only for its own examination enrollments")
         if institution.institution_type in {"BISE", "FBISE"}:
             if enrollment.level not in {"MATRIC", "INTERMEDIATE"} or payload.credential_type not in {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"}:
-                raise HTTPException(status_code=403, detail="BISE may issue only its own Matric/Intermediate examination credentials")
+                raise HTTPException(status_code=403, detail="BISE/FBISE may issue only their own Matric/Intermediate examination credentials")
             if payload.credential_type == "MATRIC_CERTIFICATE" and enrollment.level != "MATRIC":
                 raise HTTPException(status_code=422, detail="Matric credential requires a Matric enrollment")
             if payload.credential_type == "INTERMEDIATE_CERTIFICATE" and enrollment.level != "INTERMEDIATE":
@@ -985,7 +985,7 @@ def issue_credential(payload: CredentialIn, actor: Actor = Depends(require("BOAR
             if payload.credential_type == "D_COM_DIPLOMA" and enrollment.level != "D_COM":
                 raise HTTPException(status_code=422, detail="D.Com diploma requires a D.Com enrollment")
         else:
-            raise HTTPException(status_code=403, detail="Board officer must be bound to a BISE, FBISE, BBTE, or Wifaq issuer")
+            raise HTTPException(status_code=403, detail="Board officer must be bound to a supported examination board")
     elif enrollment.institution_id != institution.institution_id or payload.credential_type not in {"TRANSCRIPT", "DEGREE", "DIPLOMA"}:
         raise HTTPException(status_code=403, detail="University may issue credentials only for its own enrollments")
     elif payload.credential_type == "DEGREE":
