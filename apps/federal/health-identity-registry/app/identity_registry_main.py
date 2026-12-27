@@ -181,11 +181,25 @@ def me(npi:str=Depends(patient)):
 @app.post("/api/v1/identities/{npi}/crosswalks",status_code=201)
 def add_crosswalk(npi:str,p:CrosswalkIn,actor:str=Depends(registrar)):
     with connect() as d:
+        person=d.execute("SELECT 1 FROM identities WHERE npi=?",(npi,)).fetchone()
+        if not person: raise HTTPException(404,detail="Identity not found.")
+    if p.system=="HEALTH_EXCHANGE":
+        url=os.getenv("NHI_HEALTH_EXCHANGE_LINK_URL","").strip()
+        secret=os.getenv("NHI_HEALTH_EXCHANGE_LINK_TOKEN","").strip()
+        if not url or not secret: raise HTTPException(503,detail="Health-exchange identity linking is not configured.")
+        try:
+            response=httpx.post(url,json={"npi":npi,"patient_key":p.external_subject},headers={"X-Identity-Link-Key":secret,"Accept":"application/json"},timeout=httpx.Timeout(8,connect=3),follow_redirects=False,trust_env=False)
+            response.raise_for_status()
+            result=response.json()
+            if not isinstance(result,dict) or result.get("status")!="LINKED": raise ValueError("Invalid link response")
+        except (httpx.HTTPError,ValueError) as exc:
+            raise HTTPException(502,detail="Health-exchange identity link could not be established.") from exc
+    with connect() as d:
         if not d.execute("SELECT 1 FROM identities WHERE npi=?",(npi,)).fetchone(): raise HTTPException(404,detail="Identity not found.")
         try:d.execute("INSERT INTO crosswalks VALUES(?,?,?,?)",(npi,p.system,p.external_subject,iso()))
         except sqlite3.IntegrityError: raise HTTPException(409,detail="External subject is already linked or this NPI already has a link for that system.")
     audit(npi,actor,"IDENTITY_CROSSWALK_CREATED")
-    return {"npi":npi,"system":p.system,"external_subject":p.external_subject,"status":"LINKED","notice":"Synthetic crosswalk only; downstream health exchange does not yet consume this mapping automatically."}
+    return {"npi":npi,"system":p.system,"external_subject":p.external_subject,"status":"LINKED","notice":"Synthetic crosswalk linked to the health exchange; source clinical records remain with providers."}
 @app.get("/api/v1/identities/{npi}/audit")
 def identity_audit(npi:str,actor:str=Depends(registrar)):
     with connect() as d: rows=d.execute("SELECT actor,action,outcome,occurred_at FROM audit WHERE npi=? ORDER BY occurred_at DESC LIMIT 100",(npi,)).fetchall()
