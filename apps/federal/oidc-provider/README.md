@@ -39,3 +39,14 @@ The OIDC overlay also enables NADRA citizen/centre-staff routes, the federal Bus
 ## Security boundary
 
 Synthetic-only prototype. Not independently OIDC-conformance-tested or penetration-tested. No MFA, self-service registration, password reset, account recovery, federation, consent screen, client registration, asymmetric key rotation, or high-availability deployment is implemented. Use HTTPS in shared environments and establish backups and a tested key-rotation procedure before broader use. Never use real citizen/patient data or credentials.
+
+## Machine-to-machine clients
+
+OAuth 2.0 client_credentials is supported for confidential X-Road service identities. Provision clients with OIDC_CONFIDENTIAL_CLIENTS in the untracked environment file. Each client needs a unique client_id, a high-entropy client_secret of at least 32 characters, roles, and narrowly scoped claims. Secrets are stored as scrypt hashes in the OIDC database and are never returned by the provider.
+
+A service requests a short-lived access token from the same-origin token endpoint (or the internal provider endpoint) using HTTP Basic client authentication and scope xroad.service. The returned token has the shared API audience, client_id, service:<client_id> subject, roles and service claims; it does not include an ID token or refresh token. Rotate secrets through a controlled credential migration; bootstrap is insert-only. The HIE provider route accepts a PROVIDER role plus provider_id from such a token when OIDC_REQUIRED is enabled.
+
+Example client entry (replace with a randomly generated secret):
+
+    OIDC_CONFIDENTIAL_CLIENTS=[{"client_id":"hie-provider-demo","client_secret":"REPLACE-WITH-32-PLUS-RANDOM-CHARACTERS","roles":["PROVIDER"],"claims":{"provider_id":"demo-provider-1"}}]
+
