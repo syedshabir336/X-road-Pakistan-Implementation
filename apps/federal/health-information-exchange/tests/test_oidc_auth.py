@@ -35,3 +35,8 @@ def test_oidc_rejects_invalid_audience_and_role(oidc):
         api.clinician("Bearer "+oidc(aud="another-api",roles=["CLINICIAN"],organization_id="hospital-2"))
     with pytest.raises(HTTPException):
         api.patient("Bearer "+oidc(roles=["CLINICIAN"]))
+
+def test_provider_machine_identity_requires_service_scope(oidc):
+    assert api.provider(authorization="Bearer "+oidc(roles=["PROVIDER"],provider_id="provider-9",scope="xroad.service"))=="provider-9"
+    with pytest.raises(HTTPException):
+        api.provider(authorization="Bearer "+oidc(roles=["PROVIDER"],provider_id="provider-9",scope="openid"))
