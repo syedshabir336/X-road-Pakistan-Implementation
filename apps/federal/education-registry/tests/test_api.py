@@ -357,3 +357,22 @@ def test_balochistan_deo_is_limited_to_assigned_district(client):
  denied=client.post("/api/v1/education/staff-accounts/school",headers=h("deo"),json={"actor_id":"khuzdarschool-registrar","institution_id":"SYN-SCHOOL-KHZ"})
  assert denied.status_code==403
  assert client.get("/api/v1/education/deo/balochistan/schools",headers=h("school")).status_code==403
+
+
+def test_private_school_is_not_in_directorate_or_deo_school_scope(client):
+ for iid,name,kind in [
+  ("SYN-DEO-QUETTA","Synthetic Quetta DEO","DISTRICT_EDUCATION_OFFICE"),
+  ("SYN-PUBLIC-QTA","Synthetic Government School","SCHOOL"),
+  ("SYN-PRIVATE-QTA","Synthetic Private School","PRIVATE_SCHOOL"),
+ ]:
+  r=client.post("/api/v1/education/institutions",headers=h("admin"),json={"institution_id":iid,"name":name,"institution_type":kind,"province":"Balochistan","recognition_status":"RECOGNIZED"})
+  assert r.status_code==201,r.text
+ for iid in ["SYN-DEO-QUETTA","SYN-PUBLIC-QTA","SYN-PRIVATE-QTA"]:
+  assert client.post("/api/v1/education/institution-scopes",headers=h("admin"),json={"institution_id":iid,"division":"Quetta","district":"Quetta"}).status_code==200
+ directorate=client.get("/api/v1/education/directorate/balochistan/schools",headers=h("admin"))
+ assert directorate.status_code==403
+ deo=client.get("/api/v1/education/deo/balochistan/schools",headers=h("deo"))
+ assert deo.status_code==200
+ assert [row["institution_id"] for row in deo.json()]==["SYN-PUBLIC-QTA"]
+ denied=client.post("/api/v1/education/staff-accounts/school",headers=h("deo"),json={"actor_id":"private-school-user","institution_id":"SYN-PRIVATE-QTA"})
+ assert denied.status_code==404
