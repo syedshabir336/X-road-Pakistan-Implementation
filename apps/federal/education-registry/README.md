@@ -190,5 +190,9 @@ The provincial Directorate workspace is served at `http://localhost:8800/directo
 |---|---|---|
 | GET | `/api/v1/education/directorate/balochistan/summary` | `BALOCHISTAN_DIRECTORATE` |
 | GET | `/api/v1/education/directorate/balochistan/schools` | `BALOCHISTAN_DIRECTORATE` |
+| GET | `/api/v1/education/school/student-lookup/{student_ref}` | `SCHOOL_REGISTRAR` (authenticated school; existence-only response) |
 
 The national student reference is the persistent join key across school, board and university records. It must be allocated once by the authorized identity/registry process and retained when a learner transfers schools or progresses to higher education; institutions add their own enrolment records against that same reference rather than issuing a new student identity. At first school registration, the API now generates a globally unique opaque synthetic student reference and identity-subject reference when those fields are left blank. The generated student reference is returned to staff and must be reused for every transfer and later board/university enrolment; subsequent enrolments reference the existing student rather than creating a new identity. This is a prototype allocator, not a production-grade national identity-proofing or deduplication service.
+
+
+For student transfers, the School Registrar portal now includes an exact-reference lookup. It returns only the supplied synthetic student reference and an existence boolean, without returning a name, previous institution or academic history. After a positive match, staff use that same reference in the normal enrolment form; the new enrolment attaches to the existing student row rather than creating a second identity. The lookup is audit-logged.
