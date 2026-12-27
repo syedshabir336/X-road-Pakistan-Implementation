@@ -6,6 +6,7 @@ on:
       - "apps/federal/health-identity-registry/**"
       - "apps/federal/health-information-exchange/**"
       - "apps/federal/business-registry/**"
+      - "apps/provincial/balochistan/civil-registration/**"
       - "apps/federal/national-patient-portal/**"
       - "compose.oidc.yaml"
       - ".github/workflows/oidc-provider.yml"
@@ -14,6 +15,8 @@ on:
       - "apps/federal/oidc-provider/**"
       - "apps/federal/health-identity-registry/**"
       - "apps/federal/health-information-exchange/**"
+      - "apps/federal/business-registry/**"
+      - "apps/provincial/balochistan/civil-registration/**"
       - "apps/federal/national-patient-portal/**"
       - "compose.oidc.yaml"
       - ".github/workflows/oidc-provider.yml"
@@ -66,6 +69,19 @@ jobs:
     defaults:
       run:
         working-directory: apps/federal/business-registry
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+
+  balochistan-civil-oidc:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/provincial/balochistan/civil-registration
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
