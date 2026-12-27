@@ -3,7 +3,6 @@ import base64,copy,hashlib,hmac,json,os,uuid,urllib.parse,urllib.request
 from contextlib import asynccontextmanager
 from datetime import date,datetime,timezone
 from secrets import compare_digest
-from pathlib import Path
 from fastapi import FastAPI,Header,HTTPException,Depends
 from pydantic import BaseModel,Field
 import jwt
