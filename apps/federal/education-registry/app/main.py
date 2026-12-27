@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any
 
@@ -957,4 +958,4 @@ def audit_log(actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = D
              "resource_id": e.resource_id, "occurred_at": e.occurred_at, "details": json.loads(e.details)} for e in rows]
 
 
-app.mount("/hec", StaticFiles(directory="portal", html=True), name="hec-portal")
+app.mount("/hec", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "portal"), html=True), name="hec-portal")
