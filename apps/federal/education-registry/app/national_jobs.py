@@ -1,3 +1,8 @@
+@router.get("/session")
+def portal_session(actor: Actor = Depends(require("JOB_EMPLOYER", "STUDENT", "NATIONAL_ADMIN"))):
+    return {"actor_id": actor.actor_id, "role": actor.role, "student_ref": actor.student_ref}
+
+
 """National Jobs Portal workflow for the synthetic Pakistan X-Road demonstrator.
 
 Employer onboarding, vacancy publication, quota declarations and citizen applications.
