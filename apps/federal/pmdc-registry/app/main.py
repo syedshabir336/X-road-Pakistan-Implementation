@@ -74,10 +74,16 @@ def application_status(application_id:str,email:str):
  if not row: raise HTTPException(404,"Application not found.")
  return dict(row)
 @app.get("/api/v1/staff/applications")
-def list_applications(status:str="",category:str="",x_council_token:str|None=Header(default=None)):
+def list_applications(status:str="",category:str="",limit:int=50,offset:int=0,x_council_token:str|None=Header(default=None)):
  staff_auth(x_council_token)
- with db() as c: rows=c.execute("SELECT id,full_name,email,qualification,institution,graduation_year,category,details,evidence_refs,status,submitted_at FROM applications WHERE (?='' OR status=?) AND (?='' OR category=?) ORDER BY submitted_at DESC LIMIT 500",(status,status,category,category)).fetchall()
- return {"applications":[dict(r) for r in rows]}
+ if limit<1 or limit>100: raise HTTPException(422,"limit must be between 1 and 100.")
+ if offset<0: raise HTTPException(422,"offset must be zero or greater.")
+ with db() as c:
+  filters="WHERE (?='' OR status=?) AND (?='' OR category=?)"
+  params=(status,status,category,category)
+  total=c.execute("SELECT COUNT(*) FROM applications "+filters,params).fetchone()[0]
+  rows=c.execute("SELECT id,full_name,email,qualification,institution,graduation_year,category,details,evidence_refs,status,submitted_at FROM applications "+filters+" ORDER BY submitted_at DESC,id DESC LIMIT ? OFFSET ?",(*params,limit,offset)).fetchall()
+ return {"applications":[dict(r) for r in rows],"total":total,"limit":limit,"offset":offset}
 
 @app.post("/api/v1/staff/applications/{application_id}/review-notes",status_code=201)
 def add_review_note(application_id:str,payload:ReviewNoteIn,x_council_token:str|None=Header(default=None)):
