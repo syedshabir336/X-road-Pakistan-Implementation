@@ -14,6 +14,7 @@ from .database import Base, engine, get_db
 from .enrolment_schemas import EnrolmentAuditOut, EnrolmentCreate, EnrolmentDecision, EnrolmentOut
 from .citizen_schemas import ActivationCodeOut, CitizenActivate, CitizenLogin, CitizenSessionOut, CitizenSelfOut, ProfileChangeCreate, CardRequestCreate, ServiceRequestOut, ServiceDecision
 from .citizen_security import hash_password, verify_password, token_hash, new_token, require_citizen
+OIDC_REQUIRED = os.getenv("OIDC_REQUIRED", "false").lower() == "true"
 from .models import Citizen, EnrolmentApplication, EnrolmentAuditEvent, CitizenActivation, CitizenAccount, CitizenServiceRequest, CitizenServiceAuditEvent
 from .schemas import CitizenOut, IdentityVerifyRequest, IdentityVerifyResponse
 from .seed import seed_database
@@ -282,6 +283,8 @@ def activate_citizen_account(payload: CitizenActivate, db: Session = Depends(get
 
 @app.post("/api/v1/citizen-accounts/login", response_model=CitizenSessionOut, tags=["citizen-accounts"])
 def citizen_login(payload: CitizenLogin, db: Session = Depends(get_db)):
+    if OIDC_REQUIRED:
+        raise HTTPException(status_code=410, detail="Local citizen password login is disabled; authenticate with the Pakistan X-Road OIDC provider.")
     account = db.get(CitizenAccount, payload.citizen_id)
     if not account or not verify_password(payload.password, account.password_hash):
         raise HTTPException(status_code=401, detail="Invalid citizen credentials")
@@ -300,6 +303,8 @@ def citizen_login(payload: CitizenLogin, db: Session = Depends(get_db)):
 
 @app.post("/api/v1/citizen-accounts/logout", tags=["citizen-accounts"])
 def citizen_logout(citizen_id: str = Depends(require_citizen), db: Session = Depends(get_db)):
+    if OIDC_REQUIRED:
+        raise HTTPException(status_code=410, detail="Use the OIDC relying-party logout and refresh-token revocation flow.")
     account = db.get(CitizenAccount, citizen_id)
     if account:
         account.session_token_hash = None
