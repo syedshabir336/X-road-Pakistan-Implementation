@@ -195,12 +195,18 @@ class IBCCApplication(Base):
     credential_id: Mapped[str] = mapped_column(ForeignKey("education_credentials.credential_id"), index=True)
     requested_equivalence: Mapped[str] = mapped_column(String(80))
     purpose: Mapped[str] = mapped_column(String(200), default="")
-    evidence_json: Mapped[str] = mapped_column(Text, default="{}")
     status: Mapped[str] = mapped_column(String(24), default="PENDING", index=True)
     decision_by: Mapped[str | None] = mapped_column(String(80), nullable=True)
     decision_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     decision_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class IBCCApplicationEvidence(Base):
+    __tablename__ = "education_ibcc_application_evidence"
+    application_id: Mapped[str] = mapped_column(ForeignKey("education_ibcc_applications.application_id"), primary_key=True)
+    additional_subjects_json: Mapped[str] = mapped_column(Text, default="[]")
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
 class CredentialAuthorityCase(Base):
@@ -1307,8 +1313,10 @@ def submit_ibcc_application(payload: IBCCApplicationIn, actor: Actor = Depends(r
     if existing:
         raise HTTPException(status_code=409, detail="A pending application already exists for this credential")
     row = IBCCApplication(application_id=str(uuid.uuid4()), student_ref=actor.student_ref, credential_id=credential.credential_id,
-                          requested_equivalence=payload.requested_equivalence, purpose=payload.purpose, evidence_json=json.dumps({"additional_subjects_passed": sorted(supplied_subjects)}), status="PENDING")
+                          requested_equivalence=payload.requested_equivalence, purpose=payload.purpose, status="PENDING")
     db.add(row)
+    db.add(IBCCApplicationEvidence(application_id=row.application_id,
+        additional_subjects_json=json.dumps(sorted(supplied_subjects))))
     audit(db, actor, "IBCC_EQUIVALENCE_APPLIED", "ibcc_application", row.application_id,
           {"credential_id": credential.credential_id, "requested_equivalence": row.requested_equivalence})
     db.commit()
@@ -1324,7 +1332,7 @@ def list_ibcc_applications(actor: Actor = Depends(require("STUDENT", "IBCC_OFFIC
         query = query.where(IBCCApplication.student_ref == actor.student_ref)
     rows = db.scalars(query.limit(200)).all()
     return [{"application_id": row.application_id, "credential_id": row.credential_id, "requested_equivalence": row.requested_equivalence,
-             "purpose": row.purpose, "additional_subjects_passed": json.loads(row.evidence_json or "{}").get("additional_subjects_passed", []), "status": row.status, "decision_reason": row.decision_reason,
+             "purpose": row.purpose, "additional_subjects_passed": (json.loads(db.get(IBCCApplicationEvidence, row.application_id).additional_subjects_json) if db.get(IBCCApplicationEvidence, row.application_id) else []), "status": row.status, "decision_reason": row.decision_reason,
              "created_at": row.created_at, "decision_at": row.decision_at} for row in rows]
 
 
