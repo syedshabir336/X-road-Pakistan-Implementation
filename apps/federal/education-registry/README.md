@@ -92,8 +92,14 @@ Start with `docker compose up --build education-registry-api`. OpenAPI documenta
 | POST | `/api/v1/education/hec/deeni-equivalence/{application_id}/decision` | HEC_OFFICER (reasoned approve/reject) |
 | POST | `/api/v1/education/hec/attestations/{id}/decision` | HEC_OFFICER |
 | GET | `/api/v1/education/students/{ref}/history` | NATIONAL_ADMIN (all); institution registrars (their own institution only) |
-| GET | `/api/v1/education/credentials/{id}/public-verification` | Public, minimal response |
+| GET | `/api/v1/education/credentials/{id}/public-verification` | Allow-listed X-Road consumer only; trusted ingress required |
 | GET | `/api/v1/education/audit` | NATIONAL_ADMIN |
+
+## X-Road provider access boundary
+
+The public-verification path is no longer an anonymous public endpoint. It requires a trusted `XRoadCallerContext` injected into the request by a future authenticated Security Server ingress adapter. The implementation deliberately ignores caller-supplied `X-Road-Client` headers. Until that adapter and its network isolation are deployed, the endpoint returns `503 Trusted X-Road ingress is not configured` (fail closed). A valid trusted context is then checked against `xroad/policies/education-provider-access.json` for the exact client, service, operation, purpose, and one-record scope. Allow and deny decisions are written to the education audit log with client/service, purpose, correlation ID, resource reference, decision, timestamp, and reason.
+
+This is application-side authorization scaffolding, not proof that an X-Road Security Server or cryptographic identity validation is deployed. Do not mark the service operational or connect real data until the ingress adapter is security-reviewed, bound to the provider network path, and tested end-to-end with a registered Security Server. All current allowed examples remain synthetic-only.
 
 ## HEC program and campus recognition workflow
 
