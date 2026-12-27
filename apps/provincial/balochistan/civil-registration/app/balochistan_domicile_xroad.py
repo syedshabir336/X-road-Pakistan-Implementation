@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .balochistan_civil_main import get_db, xroad_client_dependency
+from .balochistan_civil_main import get_db, security_event, xroad_client_dependency
 from .balochistan_domicile_models import DomicileApplication
 
 router = APIRouter()
@@ -22,7 +22,7 @@ class HECVerifyRequest(BaseModel):
 @router.post("/api/v1/balochistan/domicile/xroad/verify", tags=["xroad-domicile-verification"])
 def verify_for_hec(payload: HECVerifyRequest, _consumer: str = Depends(xroad_client_dependency), db: Session = Depends(get_db)):
     """Return only a match/validity result and authoritative geography; never identity data."""
-    record = db.scalar(select(DomicileApplication).where(
+    security_event(db, f"xroad:{_consumer}", "HEC_DOMICILE_VERIFICATION_REQUEST", "HEC scholarship eligibility",\n                   f"certificate_type={payload.certificate_type}; consent_reference={payload.consent_reference}")\n    record = db.scalar(select(DomicileApplication).where(
         DomicileApplication.certificate_number == payload.certificate_number,
         DomicileApplication.cnic_last4 == payload.cnic_last4,
         DomicileApplication.certificate_type == payload.certificate_type,
