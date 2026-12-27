@@ -25,6 +25,8 @@ Swagger UI: http://localhost:8900/docs
 NHI_REGISTRAR_TOKENS={"replace-with-random-token":{"actor_id":"registrar-demo","roles":["REGISTRAR"]}}
 NHI_PATIENT_TOKENS={"replace-with-random-patient-token":"npi-demo-patient1"}
 NHI_FINGERPRINT_SECRET=replace-with-a-long-random-secret
+NHI_HEALTH_EXCHANGE_LINK_TOKEN=replace-with-a-separate-high-entropy-secret
+NHI_HEALTH_EXCHANGE_LINK_URL=http://health-exchange-api:8000/api/v1/identity-links
 NHI_XROAD_CLIENT_ID=TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY
 NHI_XROAD_PASSPORT_VERIFY_URL=http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/passports/verify
 NHI_XROAD_VISA_VERIFY_URL=http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/visas/verify
@@ -45,7 +47,7 @@ Empty credential maps fail closed. Tokens are local demo mappings, not governmen
 | GET | `/api/v1/me` | Patient reads their own identity profile |
 | POST | `/api/v1/identities/{npi}/provincial-registrations` | Add a synthetic provincial foreigner-registration assertion |
 | POST | `/api/v1/identities/{npi}/provincial-registrations/{province_code}/verify` | Run the mock provincial Home Department/police adapter |
-| POST | `/api/v1/identities/{npi}/crosswalks` | Registrar links a synthetic health-exchange/EHR subject |
+| POST | `/api/v1/identities/{npi}/crosswalks` | Registrar links a synthetic health-exchange/EHR subject and registers the HEALTH_EXCHANGE mapping |
 | GET | `/api/v1/identities/{npi}/audit` | Registrar reads identity audit history |
 
 ## Government integration boundary
@@ -66,7 +68,8 @@ These are separate authorities and datasets. This project has no access to their
 - NPI is an internal random opaque identifier; CNIC/passport numbers are not database primary keys.
 - Duplicate detection uses a keyed fingerprint for the same document type/country/document combination. It does not automatically merge people based on name or date of birth.
 - Temporary identities can later be reconciled only through an authorized, audited human workflow; automated merge is not implemented.
-- Crosswalks are currently stored in this registry only. The health-exchange API does not yet resolve NPI crosswalks automatically; the integration contract is a future adapter task.
+- A registrar-created HEALTH_EXCHANGE crosswalk is synchronously registered in the health exchange using a separate shared service secret. The exchange stores only the NPI-to-synthetic-patient-key mapping; clinical payloads remain in provider stores.
+- The NHI callback uses the private Compose network in this sandbox, not X-Road. A production deployment should expose this operation through an authenticated, least-privilege X-Road service contract rather than reuse the local callback.
 - The mock verification route is not cryptographic proof and does not contact NADRA, FIA, DGIP, Ministry of Interior or provincial police.
 - This is not production-ready. Legal authority, privacy impact assessment, data-sharing agreements, identity proofing, MFA, key management, operational monitoring, incident response, clinical safety review and independent security testing are prerequisites.
 
