@@ -163,7 +163,7 @@ def authorize(response_type:str,client_id:str,redirect_uri:str,scope:str,state:s
     if not set(scope.split()).issubset({"openid","profile"}) or "openid" not in scope.split() or code_challenge_method!="S256" or not re.fullmatch(r"[A-Za-z0-9_-]{43,128}",code_challenge) or not state or not nonce: raise HTTPException(400,"OIDC scope, state, nonce and S256 PKCE are required")
     t=random_token()
     with connect() as c: c.execute("INSERT INTO tickets(ticket,client,redirect,state,nonce,challenge,scope,expires) VALUES(?,?,?,?,?,?,?,?)",(digest(t),client_id,redirect_uri,state,nonce,code_challenge,scope,int(time.time())+300))
-    return HTMLResponse(f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pakistan X-Road sign in</title><h1>Pakistan X-Road</h1><p>Sign in to your prototype account</p><form method="post" action="{ISSUER}/login"><input type="hidden" name="ticket" value="{t}"><label>Username <input name="username" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>""")
+    return HTMLResponse(f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pakistan X-Road sign in</title><h1>Pakistan X-Road</h1><p>Sign in to your prototype account</p><form method="post" action="/oidc/login"><input type="hidden" name="ticket" value="{t}"><label>Username <input name="username" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>""")
 
 @app.post("/login")
 async def login(request:Request):
@@ -195,7 +195,7 @@ async def login(request:Request):
             pending=random_token()
             c.execute("INSERT INTO mfa_pending(id,ticket,sub,expires,attempts) VALUES(?,?,?,?,0)",(digest(pending),digest(t),user["sub"],now+180))
             audit(user["sub"],"MFA_CHALLENGE","PENDING")
-            return HTMLResponse(f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Verify sign in</title><h1>Verify your sign in</h1><p>Enter the current code from your authenticator app, or a recovery code.</p><form method="post" action="{ISSUER}/login/mfa"><input type="hidden" name="pending" value="{pending}"><label>Authenticator or recovery code <input name="code" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" required></label><button>Verify</button></form>""")
+            return HTMLResponse(f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Verify sign in</title><h1>Verify your sign in</h1><p>Enter the current code from your authenticator app, or a recovery code.</p><form method="post" action="/oidc/login/mfa"><input type="hidden" name="pending" value="{pending}"><label>Authenticator or recovery code <input name="code" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" required></label><button>Verify</button></form>""")
         c.execute("DELETE FROM tickets WHERE ticket=?",(digest(t),))
         code=random_token()
         c.execute("INSERT INTO codes VALUES(?,?,?,?,?,?,?,?,0)",(digest(code),user["sub"],ticket["client"],ticket["redirect"],ticket["challenge"],ticket["nonce"],ticket["scope"],now+120))
