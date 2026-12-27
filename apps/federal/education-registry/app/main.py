@@ -744,7 +744,7 @@ def register_student(payload: StudentIn, actor: Actor = Depends(require("SCHOOL_
 
 @app.post("/api/v1/education/enrollments", status_code=201)
 def create_enrollment(payload: EnrollmentIn, actor: Actor = Depends(require("SCHOOL_REGISTRAR", "BOARD_OFFICER", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
-    allowed_institutions = {"SCHOOL"} if actor.role == "SCHOOL_REGISTRAR" else {"BISE"} if actor.role == "BOARD_OFFICER" else {"UNIVERSITY"}
+    allowed_institutions = {"SCHOOL"} if actor.role == "SCHOOL_REGISTRAR" else {"BISE", "BBTE"} if actor.role == "BOARD_OFFICER" else {"UNIVERSITY"}
     institution = owned_institution(db, actor, allowed_institutions)
     if not db.get(Student, payload.student_ref):
         raise HTTPException(status_code=404, detail="Student not found")
