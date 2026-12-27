@@ -186,6 +186,8 @@ Both portals use tab-scoped session storage for the demo API key and clear it on
 
 ## Balochistan governance boundaries — first provincial implementation
 
+See [the Balochistan governance boundary reference](../../../docs/balochistan-education-governance.md) for the statutory references, role boundaries and production limitations.
+
 The Balochistan pilot models the provincial school-administration chain without treating the national registry as a provincial owner:
 
 - **School Education Department, Government of Balochistan:** provincial policy, planning, administration and regulation for school education. The Directorate portal is an operational oversight interface, not a replacement for the Department's secretariat or statutory powers.
