@@ -10,11 +10,12 @@ import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+import os
 from typing import Any
 
 from fastapi import HTTPException, Request
 
-POLICY_PATH = Path(__file__).resolve().parents[4] / "xroad" / "policies" / "education-provider-access.json"
+POLICY_PATH = Path(os.getenv("EDUCATION_XROAD_POLICY_PATH", "/xroad/policies/education-provider-access.json"))
 SERVICE_ID = "PAKISTAN-FUTURE/GOV/EDUCATION-FEDERAL/EDUCATION/EDUCATION-CREDENTIAL-VERIFICATION/v1"
 OPERATION_ID = "getPublicEducationCredentialVerification"
 
