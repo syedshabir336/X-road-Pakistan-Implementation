@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "http://foreign-national-registry-api:8000"
+      "url": "https://foreign-national-xroad-ingress:8443"
     }
   ],
   "paths": {
