@@ -66,7 +66,7 @@ class OwnershipChangeCreate(BaseModel):
     paid_up_share_capital:int|None=Field(default=None,ge=0)
     currency:Literal["PKR"]="PKR"
     reason:str=Field(min_length=5,max_length=1000)
-    submitted_by:str=Field(min_length=3,max_length=120)
+    submitted_by:str|None=Field(default=None,min_length=3,max_length=120)
     @model_validator(mode="after")
     def validate_capital_and_shares(self):
         if self.authorized_share_capital is not None and self.paid_up_share_capital is not None and self.paid_up_share_capital>self.authorized_share_capital:
