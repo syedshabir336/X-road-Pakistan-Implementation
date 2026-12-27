@@ -162,6 +162,9 @@ def test_ibcc_equivalence_application_lifecycle(client):
  assert client.get("/api/v1/education/ibcc/applications",headers=h("ibcc")).status_code==200
  decision=client.post(f"/api/v1/education/ibcc/applications/{aid}/decision",headers=h("ibcc"),json={"decision":"APPROVED","reason":"Synthetic equivalence criteria satisfied"})
  assert decision.status_code==200 and decision.json()["status"]=="APPROVED"
+ revoked=client.post(f"/api/v1/education/credentials/{alia}/revoke",headers=h("wifaq"),json={"reason":"Synthetic source sanad withdrawn by issuer"})
+ assert revoked.status_code==200,revoked.text
+ assert client.get("/api/v1/education/hec/deeni-equivalence",headers=h("student_madrasa_alia")).json()[0]["status"]=="CREDENTIAL_REVOKED"
  duplicate=client.post(f"/api/v1/education/ibcc/applications/{aid}/decision",headers=h("ibcc"),json={"decision":"REJECTED","reason":"Second decision attempt"})
  assert duplicate.status_code==409
 
