@@ -1,17 +1,14 @@
-import json
 from pathlib import Path
 
-import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 
 from app.xroad_access import (
     SERVICE_ID, XRoadCallerContext, authorize_credential_verification,
     trusted_xroad_context,
 )
 
-POLICY = Path(__file__).resolve().parents[3] / "xroad" / "policies" / "education-provider-access.json"
+POLICY = Path(__file__).resolve().parents[4] / "xroad" / "policies" / "education-provider-access.json"
 CLIENT = "PAKISTAN-FUTURE/PROV/EDUCATION-SINDH/EDUCATION"
 PURPOSE = "Synthetic credential status check for a user-requested education workflow."
 
@@ -55,12 +52,12 @@ def test_allowlisted_single_record_request_allowed():
     assert result.allowed
     assert result.decision == "ALLOW"
     assert result.resource_ref == "synthetic-credential-001"
-    assert result.correlation_id if hasattr(result, "correlation_id") else True
+    assert result.correlation_id == "corr-synthetic-001"
 
 
 def test_missing_ingress_context_dependency_fails_closed():
     app = FastAPI()
-    app.add_api_route("/probe", lambda request: trusted_xroad_context(request).client_id)
+    app.add_api_route("/probe", lambda: "ok", dependencies=[Depends(trusted_xroad_context)])
     with TestClient(app) as client:
         response = client.get("/probe")
     assert response.status_code == 503
