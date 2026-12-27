@@ -161,6 +161,32 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Synthetic federated health exchange. Provider clinical payloads and
+  # exchange metadata use separate persistent volumes. No real health data.
+  health-exchange-api:
+    build: ./apps/federal/health-information-exchange
+    container_name: pakgov-health-exchange
+    environment:
+      HEALTH_EXCHANGE_DATABASE: /data/exchange.db
+      HEALTH_PROVIDER_DATABASE: /provider-data/provider.db
+      HEALTH_PROVIDER_API_KEYS: "${HEALTH_PROVIDER_API_KEYS:-{}}"
+      HEALTH_PATIENT_TOKENS: "${HEALTH_PATIENT_TOKENS:-{}}"
+      HEALTH_CLINICIAN_TOKENS: "${HEALTH_CLINICIAN_TOKENS:-{}}"
+      HEALTH_PHARMACY_TOKENS: "${HEALTH_PHARMACY_TOKENS:-{}}"
+    volumes:
+      - health-exchange-data:/data
+      - health-provider-data:/provider-data
+    ports:
+      - "127.0.0.1:8800:8000"
+    networks: [xroad-network]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
   # Independent synthetic national business registry; isolated persistent database.
   business-registry-api:
     build: ./apps/federal/business-registry
@@ -371,6 +397,8 @@ volumes:
   balochistan-data:
   balochistan-civil-data:
   business-registry-data:
+  health-exchange-data:
+  health-provider-data:
   education-registry-data:
   punjab-data:
   sindh-data:
