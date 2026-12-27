@@ -79,3 +79,14 @@ Use synthetic names, addresses, identity references, and evidence only. Never su
 
 
 The applicant may update a `DRAFT` or `CORRECTION_REQUESTED` application using `PUT /api/v1/business-registry/balochistan/partnership-applications/mine/{application_id}`. The update returns it to `DRAFT`; the applicant must explicitly submit it again.
+
+
+## Balochistan applicant portal (pilot UI)
+
+A minimal applicant-facing HTML interface is served at:
+
+`GET /api/v1/business-registry/balochistan/partnership-applications/portal`
+
+The page supports OIDC bearer-token authenticated applicant sessions, loading only the caller's own applications, creating drafts, editing drafts or correction-requested applications, and submitting them to the Registrar. The token remains in page memory and is not written to browser storage. This is a developer/pilot shell, not a production sign-in experience: production deployment must integrate the authority-approved OIDC authorization-code flow and session lifecycle rather than asking end users to paste tokens.
+
+The form deliberately accepts fictional data only. Evidence metadata may be referenced but there is no binary upload, malware scanning, document quarantine, retention enforcement, or object-storage integration in this increment. Do not deploy for public filings until those controls, approved identity proofing, accessibility/security review, and competent-authority approval are complete.
