@@ -147,3 +147,9 @@ def test_authentication_and_token_endpoints_reject_oversized_form_bodies(tmp_pat
             headers={**headers, "Content-Type": "text/plain"},
         )
         assert unsupported.status_code == 415
+        too_many_fields = client.post(
+            "/token",
+            content="&".join(f"field{i}=x" for i in range(65)),
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        assert too_many_fields.status_code == 400
