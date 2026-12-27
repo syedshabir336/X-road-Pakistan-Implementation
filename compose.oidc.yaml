@@ -86,5 +86,23 @@ services:
       oidc-provider:
         condition: service_healthy
 
+
+  interoperability-consumer:
+    build: ./apps/federal/interoperability-consumer
+    container_name: pakgov-xroad-consumer
+    environment:
+      OIDC_REQUIRED: "true"
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
+      OIDC_API_AUDIENCE: ${OIDC_API_AUDIENCE:-pakistan-xroad-apis}
+      OIDC_JWKS_URL: http://oidc-provider:8000/.well-known/jwks.json
+      XROAD_CLIENT_ID: ${XROAD_CLIENT_ID:-}
+      XROAD_NADRA_VERIFY_URL: ${XROAD_NADRA_VERIFY_URL:-}
+      XROAD_BALOCHISTAN_OFFICES_URL: ${XROAD_BALOCHISTAN_OFFICES_URL:-}
+    networks: [xroad-network]
+    depends_on:
+      oidc-provider:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   oidc-data:
