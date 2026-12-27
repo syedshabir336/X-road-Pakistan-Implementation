@@ -145,3 +145,52 @@ def test_xroad_openapi_exposes_only_the_three_consumer_verification_operations(c
  full_schema=client.get("/openapi.json").json()
  assert "/api/v1/registry/persons" in full_schema["paths"]
  assert "/api/v1/registry/visa-cases" in full_schema["paths"]
+
+
+@pytest.mark.parametrize("invalidated_record", ["passport_suspended", "passport_expired", "person_suspended"])
+def test_visa_approval_revalidates_linked_person_and_passport(client,monkeypatch,invalidated_record):
+ import time
+ import jwt
+ from types import SimpleNamespace
+ from cryptography.hazmat.primitives.asymmetric import rsa
+ private=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+ class StubJwks:
+  def get_signing_key_from_jwt(self,token): return SimpleNamespace(key=private.public_key())
+ monkeypatch.setattr(api,"OIDC_JWKS",StubJwks())
+ monkeypatch.setattr(api,"OIDC_ISSUER","https://identity.example.test")
+ monkeypatch.setattr(api,"OIDC_AUDIENCE","pakistan-xroad-apis")
+ monkeypatch.setattr(api,"oidc_session_is_active",lambda raw:True)
+ def auth(role):
+  claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"actor-"+role.lower(),
+   "iat":int(time.time()),"exp":int(time.time())+300,"roles":[role],"foreign_registry_role":role}
+  return {"Authorization":"Bearer "+jwt.encode(claims,private,algorithm="RS256")}
+ person=client.post("/api/v1/registry/persons",headers=auth("FOREIGN_REGISTRY_OFFICER"),json={
+  "display_name":"Synthetic Approval Resident","date_of_birth":"1990-01-01","nationality":"US"})
+ assert person.status_code==201,person.text
+ person_ref=person.json()["person_ref"]
+ passport_number="SYN-PASSPORT-APPROVE1"
+ passport=client.post(f"/api/v1/registry/persons/{person_ref}/passports",headers=auth("FOREIGN_REGISTRY_OFFICER"),json={
+  "passport_number":passport_number,"issuing_country":"US","issue_date":"2020-01-01","expiry":"2035-12-31"})
+ assert passport.status_code==201,passport.text
+ case=client.post("/api/v1/registry/visa-cases",headers=auth("IMMIGRATION_OFFICER"),json={
+  "person_ref":person_ref,"passport_number":passport_number,"issuing_country":"US",
+  "category":"WORK","valid_from":date.today().isoformat(),"valid_until":"2030-12-31"})
+ assert case.status_code==201,case.text
+ passport_fp=api.passport_fingerprint(passport_number,"US")
+ with api.connect() as db:
+  if invalidated_record=="passport_suspended":
+   db.execute("UPDATE foreign_passport_records SET status='SUSPENDED' WHERE passport_fp=?",(passport_fp,))
+  elif invalidated_record=="passport_expired":
+   db.execute("UPDATE foreign_passport_records SET expiry=? WHERE passport_fp=?",
+    ((date.today().replace(year=date.today().year-1)).isoformat(),passport_fp))
+  else:
+   db.execute("UPDATE foreign_persons SET status='SUSPENDED' WHERE person_ref=?",(person_ref,))
+ decision=client.post(f"/api/v1/registry/visa-cases/{case.json()['case_id']}/decision",
+  headers=auth("IMMIGRATION_OFFICER"),json={"decision":"APPROVED","reason":"Synthetic approval revalidation test"})
+ assert decision.status_code==409,decision.text
+ with api.connect() as db:
+  stored_case=db.execute("SELECT status FROM foreign_visa_cases WHERE case_id=?",(case.json()["case_id"],)).fetchone()
+  stored_assertion=db.execute("SELECT status FROM visa_assertions WHERE visa_fp=?",
+   (api.fp("VISA:"+case.json()["visa_reference"]),)).fetchone()
+ assert stored_case["status"]=="PENDING"
+ assert stored_assertion["status"]=="PENDING"
