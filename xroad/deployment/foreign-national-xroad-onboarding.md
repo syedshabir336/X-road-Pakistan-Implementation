@@ -19,7 +19,7 @@ Import `xroad/contracts/foreign-national-registry.openapi.json` into the provide
 - `verifyProvincialRegistration`
 - `listBorderMovements`
 
-Provider backend: `http://foreign-national-registry-api:8000` on the private X-Road development network. It has no published host port. Configure the Security Server provider service URL using the provider's supported REST adapter and only expose the provider API through that Security Server path in a hardened deployment.
+Provider backend: `foreign-national-registry-api:8000` on the isolated internal `foreign-registry-backend` network. It has no host port and cannot be reached directly from SS3. SS3 must reach the API only through the dedicated mTLS ingress at `https://foreign-national-xroad-ingress:8443`. Configure the provider Security Server information-system URL to this ingress and trust its server certificate.
 
 ## Consumer routing
 
@@ -31,7 +31,7 @@ Configure the health identity service to call the SS2 client proxy, never the pr
 
 The consumer sends its own X-Road client identifier and a correlation ID. The Security Server provides the transport identity and message integrity. Provider-side caller allow-list is an additional application control, not a substitute for Security Server registration, certificates and service ACLs.
 
-## Local synthetic fixture
+## mTLS ingress\n\nThe profile refuses to start without `FOREIGN_REGISTRY_INGRESS_TOKEN` and the three files in `secrets/foreign-registry-xroad-ingress/`. Follow [the ingress certificate and trust instructions](../../deploy/xroad-foreign-registry-ingress/README.md). The backend is not attached to the X-Road network.\n\n## Local synthetic fixture
 
 The provider seeds a fictional US passport `DEMO-VERIFIED`, a linked `DEMO-VISA-001`, one fictional entry movement at KHI, and one Sindh registration `DEMO-REGISTERED`. The fixture has no connection to a real traveller or government record.
 
