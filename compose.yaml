@@ -187,6 +187,28 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Synthetic national health identity registry. No live NADRA/FIA/visa connections.
+  health-identity-registry:
+    build: ./apps/federal/health-identity-registry
+    container_name: pakgov-health-identity
+    environment:
+      NHI_DATABASE: /data/nhi.db
+      NHI_FINGERPRINT_SECRET: ${NHI_FINGERPRINT_SECRET:-local-demo-only-change-me}
+      NHI_REGISTRAR_TOKENS: "${NHI_REGISTRAR_TOKENS:-}"
+      NHI_PATIENT_TOKENS: "${NHI_PATIENT_TOKENS:-}"
+    volumes:
+      - health-identity-data:/data
+    ports:
+      - "127.0.0.1:8900:8000"
+    networks: [xroad-network]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
   # Independent synthetic national business registry; isolated persistent database.
   business-registry-api:
     build: ./apps/federal/business-registry
@@ -399,6 +421,7 @@ volumes:
   business-registry-data:
   health-exchange-data:
   health-provider-data:
+  health-identity-data:
   education-registry-data:
   punjab-data:
   sindh-data:
