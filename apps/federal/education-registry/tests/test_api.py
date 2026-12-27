@@ -692,3 +692,23 @@ def test_hec_deeni_almiya_requires_ibcc_attestation_and_two_year_gaps(client):
  assert revoked.status_code==200,revoked.text
  own=client.get("/api/v1/education/hec/deeni-equivalence",headers=h("student_madrasa_almiya"))
  assert own.status_code==200 and own.json()[0]["status"]=="PREREQUISITE_REVOKED"
+
+
+def test_student_portal_uses_oidc_sign_in_not_api_keys(client):
+ response=client.get("/student/")
+ assert response.status_code==200
+ assert "Continue with secure sign in" in response.text
+ assert "Student API key" not in response.text
+ assert "studentDemoKey" not in response.text
+
+def test_student_self_service_is_scoped_to_authenticated_student_reference(client):
+ institution(client,"SYN-SCHOOL-1","Synthetic School","SCHOOL")
+ created=client.post("/api/v1/education/students",headers=h("school"),json={
+  "student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student"})
+ assert created.status_code==201,created.text
+ own=client.get("/api/v1/education/student/me",headers=h("student"))
+ assert own.status_code==200
+ assert own.json()["student_ref"]=="SYN-STU-0001"
+ assert own.json()["display_name"]=="Synthetic Student"
+ other=client.get("/api/v1/education/student/me",headers=h("student_fbise"))
+ assert other.status_code==404

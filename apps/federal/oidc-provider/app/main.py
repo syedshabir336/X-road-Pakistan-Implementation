@@ -163,7 +163,7 @@ def authorize(response_type:str,client_id:str,redirect_uri:str,scope:str,state:s
     if not set(scope.split()).issubset({"openid","profile"}) or "openid" not in scope.split() or code_challenge_method!="S256" or not re.fullmatch(r"[A-Za-z0-9_-]{43,128}",code_challenge) or not state or not nonce: raise HTTPException(400,"OIDC scope, state, nonce and S256 PKCE are required")
     t=random_token()
     with connect() as c: c.execute("INSERT INTO tickets(ticket,client,redirect,state,nonce,challenge,scope,expires) VALUES(?,?,?,?,?,?,?,?)",(digest(t),client_id,redirect_uri,state,nonce,code_challenge,scope,int(time.time())+300))
-    return HTMLResponse(f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pakistan X-Road sign in</title><h1>Pakistan X-Road</h1><p>Sign in to your prototype account</p><form method="post" action="{ISSUER}/login"><input type="hidden" name="ticket" value="{t}"><label>Username <input name="username" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>""")
+    return HTMLResponse(f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pakistan X-Road sign in</title><h1>Pakistan X-Road</h1><p>Sign in to your prototype account</p><form method="post" action="/oidc/login"><input type="hidden" name="ticket" value="{t}"><label>Username <input name="username" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>""")
 
 @app.post("/login")
 async def login(request:Request):
@@ -195,7 +195,7 @@ async def login(request:Request):
             pending=random_token()
             c.execute("INSERT INTO mfa_pending(id,ticket,sub,expires,attempts) VALUES(?,?,?,?,0)",(digest(pending),digest(t),user["sub"],now+180))
             audit(user["sub"],"MFA_CHALLENGE","PENDING")
-            return HTMLResponse(f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Verify sign in</title><h1>Verify your sign in</h1><p>Enter the current code from your authenticator app, or a recovery code.</p><form method="post" action="{ISSUER}/login/mfa"><input type="hidden" name="pending" value="{pending}"><label>Authenticator or recovery code <input name="code" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" required></label><button>Verify</button></form>""")
+            return HTMLResponse(f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Verify sign in</title><h1>Verify your sign in</h1><p>Enter the current code from your authenticator app, or a recovery code.</p><form method="post" action="/oidc/login/mfa"><input type="hidden" name="pending" value="{pending}"><label>Authenticator or recovery code <input name="code" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" required></label><button>Verify</button></form>""")
         c.execute("DELETE FROM tickets WHERE ticket=?",(digest(t),))
         code=random_token()
         c.execute("INSERT INTO codes VALUES(?,?,?,?,?,?,?,?,0)",(digest(code),user["sub"],ticket["client"],ticket["redirect"],ticket["challenge"],ticket["nonce"],ticket["scope"],now+120))
@@ -380,13 +380,22 @@ async def introspect(request:Request):
 
 @app.post("/revoke")
 async def revoke(request:Request):
-    client_id=authenticate_oauth_client(request)
-    d=await read_bounded_form(request); raw=(d.get("token") or [""])[0]
+    d=await read_bounded_form(request)
+    auth=request.headers.get("authorization","")
+    if auth.startswith("Basic "):
+        client_id=authenticate_oauth_client(request)
+    else:
+        # The first-party browser client is public and cannot safely hold a secret.
+        # Its client_id scopes revocation to its own tokens, as permitted for public clients.
+        client_id=(d.get("client_id") or [""])[0]
+        if client_id!=CLIENT_ID:
+            raise HTTPException(401,"invalid_client")
+    raw=(d.get("token") or [""])[0]
     if not raw: return Response(status_code=200)
     with connect() as c:
         refresh=c.execute("SELECT * FROM refresh WHERE token=? AND client=?",(digest(raw),client_id)).fetchone()
         if refresh:
-            c.execute("UPDATE refresh SET used=1 WHERE token=?",(digest(raw),))
+            c.execute("UPDATE refresh SET used=1 WHERE token=? AND client=?",(digest(raw),client_id))
             return Response(status_code=200)
         try:
             header=jwt.get_unverified_header(raw)
@@ -395,6 +404,5 @@ async def revoke(request:Request):
             claims=jwt.decode(raw,key,algorithms=["RS256"],issuer=ISSUER,audience=AUDIENCE,options={"verify_exp":False})
         except jwt.PyJWTError:
             return Response(status_code=200)
-        if claims.get("client_id",CLIENT_ID)==client_id:
-            c.execute("UPDATE access_sessions SET revoked=1 WHERE jti=? AND client=?",(claims.get("jti"),client_id))
+        c.execute("UPDATE access_sessions SET revoked=1 WHERE jti=? AND client=?",(claims.get("jti"),client_id))
     return Response(status_code=200)

@@ -64,3 +64,14 @@ def test_introspection_rejects_oversized_or_invalid_responses(oidc, monkeypatch,
     monkeypatch.setattr(api, "OIDC_INTROSPECTION_CLIENT_SECRET", "secret")
     monkeypatch.setattr(api.urllib.request, "urlopen", lambda request, timeout: Response())
     assert real_oidc_session_is_active("opaque-token") is expected
+
+
+def test_student_oidc_role_requires_reserved_student_reference(oidc):
+    token=oidc(roles=["STUDENT"],education_role="STUDENT",student_ref="SYN-STU-0009")
+    actor=api.actor_from_header(authorization="Bearer "+token)
+    assert actor.role=="STUDENT"
+    assert actor.student_ref=="SYN-STU-0009"
+    with pytest.raises(HTTPException):
+        api.actor_from_header(authorization="Bearer "+oidc(roles=["STUDENT"],education_role="STUDENT",student_ref="OTHER-0009"))
+    with pytest.raises(HTTPException):
+        api.actor_from_header(authorization="Bearer "+oidc(roles=["STUDENT"],education_role="STUDENT",student_ref=None))

@@ -72,6 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: node --check apps/federal/national-patient-portal/portal.js
+      - run: node --check apps/federal/education-registry/student-portal/app.js
       - run: docker compose --env-file .env.example -f compose.yaml -f compose.oidc.yaml config --quiet
 
   business-registry-oidc:
