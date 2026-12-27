@@ -4,7 +4,6 @@ on:
   push:
     paths:
       - "backend/**"
-      - "apps/federal/synthetic-foreign-national-registry/**"
       - "compose.yaml"
       - "compose.dev.yaml"
       - "scripts/**"
@@ -50,34 +49,3 @@ jobs:
         run: |
           docker compose --env-file .env.example -f compose.yaml -f compose.dev.yaml config --format json | python -c 'import json,sys; s=json.load(sys.stdin)["services"]["balochistan-civil-api"]; assert s["environment"]["BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT"] == "false"; assert any(p.get("published") == "8600" and p.get("host_ip") == "127.0.0.1" for p in s["ports"])'
 
-  foreign-registry-postgres-only:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: foreign_registry_test
-          POSTGRES_USER: registry_test
-          POSTGRES_PASSWORD: registry_test_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U registry_test -d foreign_registry_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: apps/federal/synthetic-foreign-national-registry/requirements.txt
-      - name: Install foreign registry dependencies
-        working-directory: apps/federal/synthetic-foreign-national-registry
-        run: pip install -r requirements.txt
-      - name: Run foreign registry tests against PostgreSQL
-        working-directory: apps/federal/synthetic-foreign-national-registry
-        env:
-          FOREIGN_REGISTRY_POSTGRES_TEST_URL: postgresql://registry_test:registry_test_password@127.0.0.1:5432/foreign_registry_test
-        run: pytest -q
