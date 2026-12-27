@@ -7,7 +7,7 @@ First-party OpenID Connect provider for the synthetic Pakistan X-Road prototype.
 - OIDC discovery and RSA JWKS publication.
 - Authorization Code flow with mandatory PKCE S256.
 - One public browser client (sehat-portal) with exact redirect-URI allowlisting.
-- Short-lived RS256 access and ID tokens; access tokens target pakistan-xroad-apis.
+- Short-lived RS256 access and ID tokens; access tokens target pakistan-xroad-apis. Provider-side access-session records, authenticated token introspection and revocation are available for confidential resource-server integrations.
 - Rotating one-use refresh tokens, one-time login tickets and single-use authorization codes.
 - Scrypt password hashing, disabled-account checks and basic login audit events.
 - Administrator-provisioned accounts only. Bootstrap is insert-only.
@@ -64,6 +64,10 @@ Create a registrar or staff account by changing the roles and signed claims. Dis
     docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin disable-user --username demo.patient
     docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin disable-client --client-id hie-provider-demo
 
+Revoke every active access session, refresh credential, unused authorization code and pending MFA challenge after a suspected compromise or verified recovery event:
+
+    docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin revoke-sessions --username demo.patient
+
 Reset an account password after verifying the account holder through an independent help-desk process:
 
     docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin reset-password --username demo.patient
@@ -72,6 +76,28 @@ The command requires a 14-character minimum password and confirmation. It invali
 
 Provision a machine client with create-client; the CLI generates a random secret and displays it once. Store it in a secret manager and pass it only to the calling service. Never put generated secrets in Git, command history, logs, or issue trackers. CLI operations are local to the container and add audit events.
 
+
+
+## Access-session introspection and revocation
+
+Every access token issued through authorization_code, refresh_token, or client_credentials now has a corresponding provider-side access_sessions record keyed by its JWT ID (jti). The provider exposes OAuth-style endpoints in discovery:
+
+- POST /introspect: requires HTTP Basic authentication by an active confidential client. Submit token as form data. The response reports active=false for invalid, expired, unknown, revoked, disabled-user or disabled-client tokens. Active responses include subject, client, scope, roles and standard timestamps. Responses are no-store.
+- POST /revoke: requires HTTP Basic authentication by an active confidential client. Submit token as form data. It revokes that client's refresh token or access-token session. Unknown tokens receive an empty success response to avoid token-state disclosure.
+
+Disabling a user, resetting their password, or using revoke-sessions revokes all stored access sessions and refresh credentials for that subject. Disabling a confidential client revokes its access sessions and refresh credentials. The provider checks account/client active state during introspection as a second guard.
+
+**Important integration boundary:** this provider feature does not make a resource server's already-running local JWT verification consult the introspection endpoint. A department API that only validates the JWT signature, issuer, audience and expiry will continue accepting a previously issued token until expiry. To obtain immediate revocation, each resource server must call introspection on each request or use a rigorously bounded positive cache and fail closed when the introspection service is unavailable. Resource servers need a dedicated confidential client credential provisioned out-of-band; do not reuse an end-user token or embed a shared secret in browser code. Until those departmental adapters are implemented and tested, the 10-minute access-token expiry remains the effective revocation bound for those APIs.
+
+For an introspection smoke test, provision a dedicated confidential resource-server client and call:
+
+    curl -u resource-server-demo:REPLACE_WITH_SECRET -d token="$ACCESS_TOKEN" http://oidc-provider:8000/introspect
+
+Revoke a token using the same authenticated channel:
+
+    curl -u resource-server-demo:REPLACE_WITH_SECRET -d token="$ACCESS_TOKEN" -X POST http://oidc-provider:8000/revoke
+
+The current implementation is a single-provider SQLite prototype. Multi-instance deployments require a shared transactional session store, high availability, operational monitoring and key management; this is not a production deployment design.
 
 ## Privileged-account MFA
 
