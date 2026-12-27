@@ -421,6 +421,10 @@ def search_businesses(q:str=Query(min_length=2,max_length=100),limit:int=Query(d
     return db.scalars(select(Business).where(Business.status=="ACTIVE",Business.name.ilike(f"%{q.strip()}%")).order_by(Business.name).limit(limit)).all()
 
 
+from .business_registry_partnerships import create_partnership_router
+
+app.include_router(create_partnership_router(get_db, require_business_applicant, require_registrar_key))
+
 from .business_registry_xroad_openapi import BUSINESS_REGISTRY_XROAD_OPENAPI
 
 @app.get("/xroad/openapi.json", include_in_schema=False)

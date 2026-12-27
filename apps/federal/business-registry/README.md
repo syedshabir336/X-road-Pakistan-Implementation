@@ -62,3 +62,17 @@ The jurisdiction catalogue is exposed at `GET /api/v1/business-registry/jurisdic
 The initial Balochistan partnership-firm entry records the Registrar of Firms, Partnership Act sections 57–59, the 2022 section 59 amendment, section 58 application particulars, and the 48-hour statutory wording. The 48-hour clock is deliberately disabled pending legal confirmation of the qualifying receipt event, incomplete-application treatment, calendar/working-hour computation, holidays, and pause rules. Do not treat this catalogue as production legal advice or enable statutory timers without approval from the competent authority.
 
 All current records and workflows remain synthetic. No legacy portal data is migrated and no government service is connected by this change.
+
+
+## Balochistan partnership application workflow (synthetic)
+
+The Balochistan pilot exposes an applicant draft/submit flow and a province-scoped Registrar queue under `/api/v1/business-registry/balochistan/partnership-applications`.
+
+- Captures section 58 particulars: firm name, principal and additional business places, partner names/addresses/joining dates, firm duration, signatures or authorised-agent particulars, and prescribed verification.
+- Evidence entries are metadata references (category, filename, media type, SHA-256 digest, and storage reference). This increment does not upload or store document binaries.
+- Applicant drafts are private to the authenticated applicant subject. The explicit local synthetic demo mode uses a shared synthetic identity and is not suitable for deployment.
+- Registrar queue/review/correction/final-decision operations require a Balochistan provincial Registrar scope. A final registration requires the Registrar role, a reasoned note, and the official registration number supplied by the Registrar.
+- Workflow events are append-only. The platform records the actor and decision timestamp; it does not generate a statutory registration number or make the legal decision.
+- No 48-hour clock is started. The statutory clock remains disabled pending competent-authority confirmation of its trigger and computation rules.
+
+Use synthetic names, addresses, identity references, and evidence only. Never submit real CNICs or confidential records to this demonstrator.

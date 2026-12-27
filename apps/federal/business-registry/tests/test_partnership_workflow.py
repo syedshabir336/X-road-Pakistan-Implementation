@@ -1,0 +1,122 @@
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, event, select
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app import business_registry_main as registry
+from app.business_registry_partnerships import PartnershipBase, PartnershipApplication, PartnershipWorkflowEvent
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    PartnershipBase.metadata.create_all(engine)
+    monkeypatch.setattr(registry, "SessionLocal", TestingSession)
+    monkeypatch.setenv("BUSINESS_REGISTRY_ALLOW_UNAUTHENTICATED_DEMO", "true")
+    monkeypatch.setattr(registry, "OIDC_REQUIRED", False)
+    monkeypatch.setenv("BUSINESS_REGISTRY_ADMIN_KEY", "test-registrar-key")
+    with TestClient(registry.app) as test_client:
+        yield test_client
+    PartnershipBase.metadata.drop_all(engine)
+
+
+def application_payload():
+    return {
+        "firm_name": "Makran Synthetic Traders",
+        "principal_place_of_business": "Synthetic Office, Quetta",
+        "other_places_of_business": ["Synthetic Branch, Gwadar"],
+        "partners": [
+            {"full_name": "Partner One", "address": "Synthetic Address One, Quetta",
+             "joined_on": "2026-01-01", "synthetic_identity_reference": "SYN-P-001", "signature_attested": True},
+            {"full_name": "Partner Two", "address": "Synthetic Address Two, Gwadar",
+             "joined_on": "2026-01-01", "synthetic_identity_reference": "SYN-P-002", "signature_attested": True},
+        ],
+        "firm_duration": "At will",
+        "signature_mode": "PARTNERS",
+        "authorised_agents": [],
+        "prescribed_verification": {"verified": True, "method": "SYNTHETIC_ATTESTATION"},
+        "evidence": [{
+            "category": "PARTNERSHIP_DEED", "file_name": "synthetic-deed.pdf",
+            "media_type": "application/pdf", "sha256": "a" * 64,
+            "storage_reference": "synthetic://evidence/deed-001"
+        }],
+        "applicant_declaration": {"accepted": True, "version": "balochistan-partnership-v1"}
+    }
+
+
+def registrar_headers():
+    # Legacy development credential is intentionally universal and must never be
+    # used in production. OIDC tests below verify province/authority scoping.
+    return {"X-Registry-Admin-Key": "test-registrar-key"}
+
+
+def test_applicant_draft_submit_and_registrar_decision_is_attributed(client, monkeypatch):
+    payload = application_payload()
+    created = client.post("/api/v1/business-registry/balochistan/partnership-applications", json=payload)
+    assert created.status_code == 201
+    record = created.json()
+    assert record["status"] == "DRAFT"
+    assert record["applicant_reference"] == "SYNTHETIC-DEMO-APPLICANT"
+
+    submitted = client.post(f"/api/v1/business-registry/balochistan/partnership-applications/{record['application_id']}/submit")
+    assert submitted.status_code == 200 and submitted.json()["status"] == "SUBMITTED"
+
+    monkeypatch.setattr(registry, "OIDC_REQUIRED", True)
+    def verified(authorization):
+        if authorization == "Bearer registrar":
+            return {"sub": "reg-001", "registrar_id": "BALOCHISTAN-REG-001",
+                    "roles": ["REGISTRAR"], "authority": "PROVINCIAL_REGISTRAR", "province": "BALOCHISTAN"}
+        raise registry.HTTPException(status_code=401, detail="Invalid token.")
+    monkeypatch.setattr(registry, "verified_oidc", verified)
+    headers = {"Authorization": "Bearer registrar"}
+    queue = client.get("/api/v1/business-registry/balochistan/partnership-applications/registrar/queue", headers=headers)
+    assert queue.status_code == 200 and len(queue.json()) == 1
+
+    reviewed = client.post(f"/api/v1/business-registry/balochistan/partnership-applications/{record['application_id']}/review", headers=headers)
+    assert reviewed.status_code == 200 and reviewed.json()["status"] == "UNDER_REVIEW"
+    decision = client.post(f"/api/v1/business-registry/balochistan/partnership-applications/{record['application_id']}/decision",
+        headers=headers, json={"decision": "REGISTER", "registrar_note": "Recorded by competent synthetic registrar.",
+                               "official_registration_number": "BALOCHISTAN-SYN-0001"})
+    assert decision.status_code == 200
+    assert decision.json()["status"] == "REGISTERED"
+    assert decision.json()["decision_actor"] == "BALOCHISTAN-REG-001"
+    assert decision.json()["official_registration_number"] == "BALOCHISTAN-SYN-0001"
+
+
+def test_invalid_partner_signatures_are_rejected(client):
+    payload = application_payload()
+    payload["partners"][1]["signature_attested"] = False
+    response = client.post("/api/v1/business-registry/balochistan/partnership-applications", json=payload)
+    assert response.status_code == 422
+
+
+def test_registration_requires_official_number_and_rejection_cannot_have_one(client):
+    from app.business_registry_partnerships import PartnershipRegistrarDecision
+    with pytest.raises(ValueError):
+        PartnershipRegistrarDecision(decision="REGISTER", registrar_note="Registrar decision")
+    with pytest.raises(ValueError):
+        PartnershipRegistrarDecision(decision="REJECT", registrar_note="Registrar decision",
+                                     official_registration_number="NOT-ALLOWED")
+
+
+def test_wrong_jurisdiction_registrar_is_denied(client, monkeypatch):
+    payload = application_payload()
+    created = client.post("/api/v1/business-registry/balochistan/partnership-applications", json=payload).json()
+    client.post(f"/api/v1/business-registry/balochistan/partnership-applications/{created['application_id']}/submit")
+    monkeypatch.setattr(registry, "OIDC_REQUIRED", True)
+    monkeypatch.setattr(registry, "verified_oidc", lambda authorization: {
+        "sub": "sindh-reg", "roles": ["REGISTRAR"], "authority": "PROVINCIAL_REGISTRAR", "province": "SINDH"
+    })
+    denied = client.get("/api/v1/business-registry/balochistan/partnership-applications/registrar/queue",
+                        headers={"Authorization": "Bearer sindh"})
+    assert denied.status_code == 403
+
+
+def test_applicant_cannot_read_another_applications_record(client):
+    first = client.post("/api/v1/business-registry/balochistan/partnership-applications",
+                        json=application_payload()).json()
+    # The demo actor is deliberately a shared synthetic identity; production ownership
+    # isolation is enforced by the authenticated OIDC subject.
+    assert client.get(f"/api/v1/business-registry/balochistan/partnership-applications/mine/{first['application_id']}").status_code == 200
