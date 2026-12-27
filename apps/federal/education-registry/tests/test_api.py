@@ -10,6 +10,13 @@ TOKENS = {
  "admin":{"actor_id":"admin-1","role":"NATIONAL_ADMIN"},
  "deo":{"actor_id":"deo-1","role":"BALOCHISTAN_DEO","institution_id":"SYN-DEO-QUETTA"},
  "school":{"actor_id":"school-1","role":"SCHOOL_REGISTRAR","institution_id":"SYN-SCHOOL-1"},
+ "school_unaffiliated":{"actor_id":"school-2","role":"SCHOOL_REGISTRAR","institution_id":"SYN-SCHOOL-2"},
+ "fbise":{"actor_id":"fbise-1","role":"BOARD_OFFICER","institution_id":"SYN-FBISE-1"},
+ "madrasa":{"actor_id":"madrasa-1","role":"MADRASA_REGISTRAR","institution_id":"SYN-MADRASA-1"},
+ "wifaq":{"actor_id":"wifaq-1","role":"MADRASA_BOARD_OFFICER","institution_id":"SYN-WIFAQ-1"},
+ "student_madrasa":{"actor_id":"student-madrasa-1","role":"STUDENT","student_ref":"SYN-STU-MADRASA-1"},
+ "student_madrasa_khasa":{"actor_id":"student-madrasa-khasa","role":"STUDENT","student_ref":"SYN-STU-MADRASA-KHASA-1"},
+ "student_fbise":{"actor_id":"student-fbise-1","role":"STUDENT","student_ref":"SYN-STU-FBISE-1"},
  "board":{"actor_id":"board-1","role":"BOARD_OFFICER","institution_id":"SYN-BISE-1"},
  "bbte":{"actor_id":"bbte-1","role":"BOARD_OFFICER","institution_id":"SYN-BBTE-1"},
  "ibcc":{"actor_id":"ibcc-1","role":"IBCC_OFFICER"},
@@ -434,3 +441,123 @@ def test_bbte_issues_own_technical_diplomas_and_ibcc_attests_separately(client):
   "award_date":"2026-06-01","source_hash":"e"*64
  })
  assert wrong_type.status_code==403
+
+
+def test_fbise_school_affiliation_issuer_verification_and_ibcc_attestation(client):
+ institution(client,"SYN-SCHOOL-1","Synthetic Federal School","SCHOOL")
+ institution(client,"SYN-FBISE-1","Synthetic FBISE","FBISE")
+ student={"student_ref":"SYN-STU-FBISE-1","identity_subject_ref":"SYN-SUBJECT-FBISE-1","display_name":"Synthetic Federal Board Student"}
+ assert client.post("/api/v1/education/students",headers=h("school"),json=student).status_code==201
+ affiliation=client.post("/api/v1/education/institution-affiliations",headers=h("admin"),
+  json={"institution_id":"SYN-SCHOOL-1","board_institution_id":"SYN-FBISE-1"})
+ assert affiliation.status_code==201,affiliation.text
+ own_affiliations=client.get("/api/v1/education/institution-affiliations",headers=h("school"))
+ assert own_affiliations.status_code==200 and own_affiliations.json()[0]["board_type"]=="FBISE"
+ enrollment=client.post("/api/v1/education/enrollments",headers=h("fbise"),json={
+  "student_ref":student["student_ref"],"program":"FBISE SSC Examination","level":"MATRIC","start_date":"2026-01-01"})
+ assert enrollment.status_code==201,enrollment.text
+ credential=client.post("/api/v1/education/credentials",headers=h("fbise"),json={
+  "enrollment_id":enrollment.json()["enrollment_id"],"credential_type":"MATRIC_CERTIFICATE",
+  "credential_number":"SYN-FBISE-SSC-0001","title":"FBISE SSC Certificate",
+  "award_date":"2026-06-01","source_hash":"f"*64})
+ assert credential.status_code==201,credential.text
+ verified=client.post(f"/api/v1/education/credentials/{credential.json()['credential_id']}/verify",headers=h("fbise"),
+  json={"decision":"VERIFIED","reason":"Synthetic FBISE examination register matched"})
+ assert verified.status_code==200,verified.text
+ case=client.post("/api/v1/education/ibcc/attestations",headers=h("student_fbise"),
+  json={"credential_id":credential.json()["credential_id"],"purpose":"Synthetic FBISE certificate attestation"})
+ assert case.status_code==201,case.text
+ ibcc_queue=client.get("/api/v1/education/ibcc/credentials",headers=h("ibcc"))
+ assert ibcc_queue.status_code==200 and any(x["credential_id"]==credential.json()["credential_id"] for x in ibcc_queue.json())
+ # FBISE cannot enroll a student who is not linked to an affiliated school.
+ institution(client,"SYN-SCHOOL-2","Synthetic Unaffiliated School","SCHOOL")
+ other={"student_ref":"SYN-STU-UNAFFILIATED-1","identity_subject_ref":"SYN-SUBJECT-UNAFFILIATED-1","display_name":"Synthetic Unaffiliated Student"}
+ assert client.post("/api/v1/education/students",headers=h("school_unaffiliated"),json=other).status_code==201
+ denied=client.post("/api/v1/education/enrollments",headers=h("fbise"),json={
+  "student_ref":other["student_ref"],"program":"FBISE SSC Examination","level":"MATRIC","start_date":"2026-01-01"})
+ assert denied.status_code==403
+
+
+def test_federal_board_and_madrasa_workspaces_are_served(client):
+ assert client.get("/board/").status_code==200
+ assert "Wifaq ul Madaris" in client.get("/board/").text
+ assert client.get("/madrasa/").status_code==200
+ assert "MADRASA_REGISTRAR" in client.get("/madrasa/").text
+ assert client.get("/school/").status_code==200
+
+
+def test_wifaq_madrasa_qualification_ibcc_attestation_and_equivalence(client):
+ institution(client,"SYN-MADRASA-1","Synthetic Madrasa","MADRASA")
+ institution(client,"SYN-WIFAQ-1","Synthetic Wifaq ul Madaris","WIFAQ_UL_MADARIS")
+ student={"student_ref":"SYN-STU-MADRASA-1","identity_subject_ref":"SYN-SUBJECT-MADRASA-1","display_name":"Synthetic Madrasa Student"}
+ assert client.post("/api/v1/education/students",headers=h("madrasa"),json=student).status_code==201
+ study_enrollment=client.post("/api/v1/education/enrollments",headers=h("madrasa"),json={
+  "student_ref":student["student_ref"],"program":"Dars-e-Nizami study record","level":"SANVIA_AAMA","start_date":"2022-09-01"})
+ assert study_enrollment.status_code==201,study_enrollment.text
+ affiliation=client.post("/api/v1/education/institution-affiliations",headers=h("admin"),
+  json={"institution_id":"SYN-MADRASA-1","board_institution_id":"SYN-WIFAQ-1"})
+ assert affiliation.status_code==201,affiliation.text
+ own_affiliations=client.get("/api/v1/education/institution-affiliations",headers=h("madrasa"))
+ assert own_affiliations.status_code==200 and own_affiliations.json()[0]["board_type"]=="WIFAQ_UL_MADARIS"
+ madrasa_students=client.get("/api/v1/education/madrasa/students",headers=h("madrasa"))
+ assert madrasa_students.status_code==200 and any(x["student_ref"]==student["student_ref"] for x in madrasa_students.json())
+
+ enrollment=client.post("/api/v1/education/enrollments",headers=h("wifaq"),json={
+  "student_ref":student["student_ref"],"program":"Shahadat us Sanwia Aama","level":"SANVIA_AAMA","start_date":"2022-09-01"})
+ assert enrollment.status_code==201,enrollment.text
+ madrasa_enrollments=client.get("/api/v1/education/madrasa/enrollments",headers=h("madrasa"))
+ assert madrasa_enrollments.status_code==200 and len(madrasa_enrollments.json())==1
+ wrong_type=client.post("/api/v1/education/credentials",headers=h("wifaq"),json={
+  "enrollment_id":enrollment.json()["enrollment_id"],"credential_type":"SANVIA_KHASA_CERTIFICATE",
+  "credential_number":"SYN-WIFAQ-WRONG-0001","title":"Wrong Khasa sanad",
+  "award_date":"2026-06-01","source_hash":"b"*64})
+ assert wrong_type.status_code==403
+ credential=client.post("/api/v1/education/credentials",headers=h("wifaq"),json={
+  "enrollment_id":enrollment.json()["enrollment_id"],"credential_type":"SANVIA_AAMA_CERTIFICATE",
+  "credential_number":"SYN-WIFAQ-AAMA-0001","title":"Shahadat us Sanwia Aama",
+  "award_date":"2026-06-01","source_hash":"a"*64})
+ assert credential.status_code==201,credential.text
+ verified=client.post(f"/api/v1/education/credentials/{credential.json()['credential_id']}/verify",headers=h("wifaq"),
+  json={"decision":"VERIFIED","reason":"Synthetic Wifaq sanad register matched"})
+ assert verified.status_code==200,verified.text
+ case=client.post("/api/v1/education/ibcc/attestations",headers=h("student_madrasa"),
+  json={"credential_id":credential.json()["credential_id"],"purpose":"Synthetic Wifaq sanad attestation"})
+ assert case.status_code==201,case.text
+ queue=client.get("/api/v1/education/ibcc/madaris-credentials",headers=h("ibcc"))
+ assert queue.status_code==200 and any(x["credential_id"]==credential.json()["credential_id"] for x in queue.json())
+ missing=client.post("/api/v1/education/ibcc/applications",headers=h("student_madrasa"),json={
+  "credential_id":credential.json()["credential_id"],"requested_equivalence":"SSC"})
+ assert missing.status_code==422
+ application=client.post("/api/v1/education/ibcc/applications",headers=h("student_madrasa"),json={
+  "credential_id":credential.json()["credential_id"],"requested_equivalence":"SSC",
+  "additional_subjects_passed":["Urdu","English","Pakistan Studies"]})
+ assert application.status_code==201,application.text
+ own_applications=client.get("/api/v1/education/ibcc/applications",headers=h("student_madrasa"))
+ assert own_applications.status_code==200
+ assert own_applications.json()[0]["additional_subjects_passed"]==["ENGLISH","PAKISTAN_STUDIES","URDU"]
+ # Wifaq's Aama credential is not allowed to be submitted as HSSC equivalence.
+ wrong_equivalence=client.post("/api/v1/education/ibcc/applications",headers=h("student_madrasa"),json={
+  "credential_id":credential.json()["credential_id"],"requested_equivalence":"HSSC",
+  "additional_subjects_passed":["Urdu","English","Pakistan Studies"]})
+ assert wrong_equivalence.status_code==422
+
+ khasa_student={"student_ref":"SYN-STU-MADRASA-KHASA-1","identity_subject_ref":"SYN-SUBJECT-MADRASA-KHASA-1","display_name":"Synthetic Khasa Student"}
+ assert client.post("/api/v1/education/students",headers=h("madrasa"),json=khasa_student).status_code==201
+ khasa_enrollment=client.post("/api/v1/education/enrollments",headers=h("wifaq"),json={
+  "student_ref":khasa_student["student_ref"],"program":"Shahadat us Sanwia Khasa","level":"SANVIA_KHASA","start_date":"2022-09-01"})
+ assert khasa_enrollment.status_code==201,khasa_enrollment.text
+ khasa_credential=client.post("/api/v1/education/credentials",headers=h("wifaq"),json={
+  "enrollment_id":khasa_enrollment.json()["enrollment_id"],"credential_type":"SANVIA_KHASA_CERTIFICATE",
+  "credential_number":"SYN-WIFAQ-KHASA-0001","title":"Shahadat us Sanwia Khasa",
+  "award_date":"2026-06-01","source_hash":"c"*64})
+ assert khasa_credential.status_code==201,khasa_credential.text
+ assert client.post(f"/api/v1/education/credentials/{khasa_credential.json()['credential_id']}/verify",headers=h("wifaq"),
+  json={"decision":"VERIFIED","reason":"Synthetic Wifaq Khasa register matched"}).status_code==200
+ khasa_missing=client.post("/api/v1/education/ibcc/applications",headers=h("student_madrasa_khasa"),json={
+  "credential_id":khasa_credential.json()["credential_id"],"requested_equivalence":"HSSC",
+  "additional_subjects_passed":["Urdu","English","Arabic"]})
+ assert khasa_missing.status_code==422
+ khasa_application=client.post("/api/v1/education/ibcc/applications",headers=h("student_madrasa_khasa"),json={
+  "credential_id":khasa_credential.json()["credential_id"],"requested_equivalence":"HSSC",
+  "additional_subjects_passed":["Urdu","English","Arabic","History"]})
+ assert khasa_application.status_code==201,khasa_application.text

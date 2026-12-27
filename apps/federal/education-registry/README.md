@@ -5,12 +5,14 @@ Independent, synthetic-data proof of concept for a federated Pakistani education
 ## Authority boundaries
 
 - Schools and universities create their own student enrollment records and append academic events. Each learner has one globally unique national `student_ref` (synthetic `SYN-STU-` in this demonstrator); school, board and university enrolments all reference that same key so the education history can continue from Grade 1 through university.
-- BISE-authorized board operators issue Matric and Intermediate examination credentials from their own examination registers.
+- Provincial BISE and federal FBISE board operators issue Matric and Intermediate examination credentials from their own examination registers. FBISE is a distinct federal statutory board; schools must have an active registry affiliation with FBISE before FBISE can create examination enrolments for their students.
 - BBTE-authorized board operators issue only the supported synthetic DAE and D.Com technical diplomas from BBTE-owned examination enrollments; BBTE remains distinct from BBISE.
+- Wifaq ul Madaris is modeled as a separate federal-level Deeni examination authority. Recognized madrasas register their own students and study enrolments; Wifaq can create examination enrolments only for students linked to an actively affiliated madrasa and issue only matching Deeni qualification credentials.
+- A school or madrasa owns its student record. Board examination enrolments are separate records, linked through a National Registry-approved school-to-FBISE or madrasa-to-Wifaq affiliation; board users do not gain access to the institution's full student register.
 - University registrars issue transcripts, degrees, and diplomas for their own enrollments.
-- A BISE verifies its own issued SSC/HSSC source credentials against its examination records; IBCC does not replace the issuing board's verification.
+- Each BISE/FBISE verifies its own issued SSC/HSSC source credentials; Wifaq verifies its own Deeni Asnad. IBCC does not replace an issuer's source verification.
 - A university verifies its own transcripts/degrees against its academic records; HEC does not replace the issuing university's verification.
-- IBCC separately decides eligible SSC/HSSC attestation and equivalence cases; HEC separately decides eligible higher-education degree-attestation cases.
+- IBCC separately decides eligible SSC/HSSC and recognized Deeni sanad attestation/equivalence cases; HEC separately decides eligible higher-education degree-attestation cases and its distinct Deeni Asnad equivalence remit.
 - The original institution remains the source of truth. A submitted credential is **PENDING** until the relevant authority makes a recorded decision.
 - The API deliberately accepts only reserved `SYN-STU-` and `SYN-SUBJECT-` identifiers. It does not accept or store CNICs.
 
@@ -38,7 +40,7 @@ Start with `docker compose up --build education-registry-api`. OpenAPI documenta
 
 ## Roles
 
-`NATIONAL_ADMIN`, `BALOCHISTAN_DIRECTORATE`, `BALOCHISTAN_DEO`, `SCHOOL_REGISTRAR`, `BOARD_OFFICER`, `IBCC_OFFICER`, `UNIVERSITY_REGISTRAR`, `HEC_OFFICER`, `STUDENT` (student keys must be bound to a synthetic student_ref).
+`NATIONAL_ADMIN`, `BALOCHISTAN_DIRECTORATE`, `BALOCHISTAN_DEO`, `SCHOOL_REGISTRAR`, `MADRASA_REGISTRAR`, `BOARD_OFFICER`, `MADRASA_BOARD_OFFICER`, `IBCC_OFFICER`, `UNIVERSITY_REGISTRAR`, `HEC_OFFICER`, `STUDENT` (student keys must be bound to a synthetic student_ref).
 
 ## Initial endpoints
 
@@ -46,6 +48,9 @@ Start with `docker compose up --build education-registry-api`. OpenAPI documenta
 |---|---|---|
 | POST | `/api/v1/education/institutions` | NATIONAL_ADMIN |
 | POST | `/api/v1/education/institution-scopes` | NATIONAL_ADMIN (Balochistan school/DEO administrative metadata) |
+| POST | `/api/v1/education/institution-affiliations` | NATIONAL_ADMIN (recognized SCHOOL→FBISE or MADRASA→WIFAQ_UL_MADARIS) |
+| POST | `/api/v1/education/institution-student-links` | NATIONAL_ADMIN (link an existing synthetic student to a school/madrasa after source/transfer checks) |
+| GET | `/api/v1/education/institution-affiliations` | SCHOOL_REGISTRAR or MADRASA_REGISTRAR (own institution only) |
 | GET | `/api/v1/education/deo/balochistan/schools` | BALOCHISTAN_DEO (assigned district only) |
 | POST | `/api/v1/education/institutions/{id}/status` | HEC_OFFICER (university suspend/reinstate) |
 | POST/GET | `/api/v1/education/campuses` | UNIVERSITY_REGISTRAR (submit/list own); HEC_OFFICER (list all) |
@@ -55,17 +60,21 @@ Start with `docker compose up --build education-registry-api`. OpenAPI documenta
 | GET | `/api/v1/education/program-recognitions` | Owning university; HEC (all) |
 | POST | `/api/v1/education/program-recognitions/{id}/decision` | HEC_OFFICER (initial approval/rejection) |
 | POST | `/api/v1/education/program-recognitions/{id}/status` | HEC_OFFICER (suspend/reinstate) |
-| POST | `/api/v1/education/students` | SCHOOL_REGISTRAR, UNIVERSITY_REGISTRAR |
-| POST | `/api/v1/education/enrollments` | SCHOOL_REGISTRAR, BOARD_OFFICER, UNIVERSITY_REGISTRAR |
+| POST | `/api/v1/education/students` | SCHOOL_REGISTRAR, MADRASA_REGISTRAR, UNIVERSITY_REGISTRAR |
+| POST | `/api/v1/education/enrollments` | SCHOOL_REGISTRAR, MADRASA_REGISTRAR, BOARD_OFFICER, MADRASA_BOARD_OFFICER, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/enrollments/{id}/events` | Owning school/university |
 | POST/GET | `/api/v1/education/enrollments/{id}/semesters` | Owning university; HEC; owning student (GET) |
 | POST | `/api/v1/education/enrollments/{id}/graduation-assessment` | Owning university |
-| POST | `/api/v1/education/credentials` | BOARD_OFFICER, UNIVERSITY_REGISTRAR |
-| POST | `/api/v1/education/credentials/{id}/verify` | Issuing BOARD_OFFICER or UNIVERSITY_REGISTRAR only; issuer must match the credential |
-| POST | `/api/v1/education/credentials/{id}/revoke` | Issuing BOARD_OFFICER or UNIVERSITY_REGISTRAR |
-| POST | `/api/v1/education/ibcc/attestations` | STUDENT (own issuer-verified Matric/Intermediate credential) |
+| POST | `/api/v1/education/credentials` | BOARD_OFFICER (BISE/FBISE/BBTE), MADRASA_BOARD_OFFICER (Wifaq), UNIVERSITY_REGISTRAR |
+| POST | `/api/v1/education/credentials/{id}/verify` | Issuing board officer (including Wifaq) or UNIVERSITY_REGISTRAR only; issuer must match the credential |
+| POST | `/api/v1/education/credentials/{id}/revoke` | Issuing board officer (including Wifaq) or UNIVERSITY_REGISTRAR |
+| POST | `/api/v1/education/ibcc/attestations` | STUDENT (own issuer-verified BISE/FBISE SSC/HSSC, BBTE technical or Wifaq Aama/Khasa credential) |
 | GET | `/api/v1/education/ibcc/attestations` | STUDENT (own); IBCC_OFFICER (all) |
 | GET | `/api/v1/education/ibcc/technical-credentials` | IBCC_OFFICER (BBTE DAE/D.Com only) |
+| GET | `/api/v1/education/ibcc/madaris-credentials` | IBCC_OFFICER (Wifaq Sanvia Aama/Khasa only) |
+| GET | `/api/v1/education/ibcc/credentials` | IBCC_OFFICER (BISE/FBISE SSC/HSSC only) |
+| GET | `/api/v1/education/madrasa/students` | Owning MADRASA_REGISTRAR |
+| GET | `/api/v1/education/madrasa/enrollments` | Owning MADRASA_REGISTRAR |
 | POST | `/api/v1/education/ibcc/attestations/{id}/decision` | IBCC_OFFICER |
 | POST | `/api/v1/education/hec/attestations` | STUDENT (own issuer-verified university credential) |
 | GET | `/api/v1/education/hec/attestations` | STUDENT (own); HEC_OFFICER (all) |
@@ -103,9 +112,30 @@ University registrars can record one result per academic period with attempted/e
 | GET | /api/v1/education/enrollments/{id}/semesters | Owning UNIVERSITY_REGISTRAR; HEC_OFFICER; owning STUDENT |
 | POST | /api/v1/education/enrollments/{id}/graduation-assessment | Owning UNIVERSITY_REGISTRAR |
 
+## Federal examination boards and Deeni Madaris
+
+The board portal is served at `/board/` for BISE, FBISE, BBTE and Wifaq institution-bound accounts. `BOARD_OFFICER` is used for BISE/FBISE/BBTE; Wifaq uses the separate `MADRASA_BOARD_OFFICER` role. Issuer verification and revocation remain bound to the exact issuing institution.
+
+- **FBISE:** institution type `FBISE`; issues only `MATRIC_CERTIFICATE` and `INTERMEDIATE_CERTIFICATE` for its own SSC/HSSC examination enrolments. Before creating those enrolments, the school must be registered as `SCHOOL`, the board as `FBISE`, both recognized, and the National Registry administrator must create an active school-to-FBISE affiliation. A student is eligible for that board enrolment only if the student's synthetic student record was registered by the affiliated school. This models the board's affiliated-school examination relationship; it does not claim FBISE jurisdiction over every school in Pakistan.
+- **Wifaq ul Madaris:** institution type `WIFAQ_UL_MADARIS`; registrar role `MADRASA_REGISTRAR`; board role `MADRASA_BOARD_OFFICER`. Madrasas are registered as `MADRASA`. National Registry administration must create an active madrasa-to-Wifaq affiliation before Wifaq can create the student's board examination enrolment. Supported qualification levels are `SANVIA_AAMA`, `SANVIA_KHASA`, `SHAHADAT_UL_ALIA`, and `SHAHADAT_UL_ALAMIA`; the board can issue only the matching credential type. `MUTAWASSITA` is represented as a study level, not an issuable sanad in this pilot.
+- **School and madrasa workspaces:** `/school/` displays each school's active FBISE affiliation; `/madrasa/` lets a madrasa registrar maintain its own synthetic student register, study enrolments and view its active Wifaq affiliation. `/board/` provides the shared issuer workflow for the relevant board roles.
+- **IBCC:** issuer-verified FBISE SSC/HSSC and Wifaq Sanvia Aama/Khasa credentials can be submitted for separate IBCC attestation. IBCC's Wifaq queue is `GET /api/v1/education/ibcc/madaris-credentials`. Wifaq Aama/Khasa equivalence applications require the corresponding additional-subject evidence: Urdu, English and Pakistan Studies for Aama; Urdu, English and two elective-subject passes for Khasa. The API records the evidence labels supplied by the synthetic student in a separate evidence table; it does not validate external examination results or documents. The real IBCC documentary process, including original sanads, Kashf-ul-Darajat and sealed issuer verification, is not implemented.
+- **Higher Deeni qualifications:** Shahadat ul Alia/Alamia credentials are issued and source-verified by Wifaq in this pilot, but their HEC equivalence procedure is not implemented here. HEC's published Deeni Asnad pathway depends on prerequisite IBCC verification/equivalence for Aama and Khasa and separate documentary review. Do not treat an IBCC sanad attestation as an HEC degree-equivalence decision.
+
+All board affiliations and student references in this demonstrator are synthetic. National administrator provisioning is a development control, not a replacement for official affiliation notifications, recognition records, or live board APIs.
+
+### Official scope references
+
+- [FBISE — Introduction and statutory role](https://www.fbise.edu.pk/introduction.php): federal autonomous board, affiliated institutions and SSC/HSSC examinations. FBISE affiliation is modeled explicitly rather than assumed for every school.
+- [IBCC — Requirements for attestation](https://ibcc.edu.pk/attestation/requirements-for-attestation/): includes SSC/HSSC credentials issued by BISEs/BTEs and Shahadat ul Sanwia Aama/Khasa issued by recognized Wafaqs/Tanzeem/Madaris; includes issuer verification requirements for Deeni sanads.
+- [IBCC — Equivalence FAQs](https://ibcc.edu.pk/faqs/equivalence-faqs/): lists recognized Deeni qualification-awarding bodies and describes Aama-to-SSC and Khasa-to-HSSC conditional-subject requirements.
+- [HEC — Deeni Asnad equivalence FAQs](https://www.hec.gov.pk/english/services/students/DES/Pages/FAQs/FAQs-Deeni.aspx): Shahadat ul Almiya and Alia follow a distinct HEC equivalence pathway after relevant IBCC prerequisites. That HEC Deeni equivalence workflow is not implemented in this pilot.
+
+The portal records declared subject evidence for the synthetic IBCC equivalence case; it does not replace IBCC document checks, original sanad inspection, sealed verification from the Wafaq, or final authority review.
+
 ## IBCC equivalence workflow
 
-A synthetic student API key is bound to a student_ref. The demonstrator permits an equivalence case to be recorded against an issuer-verified BISE credential, but this must not be interpreted to mean every domestic Matric/Intermediate award requires IBCC equivalence. Actual eligibility is determined under IBCC rules and includes foreign and other eligible qualification pathways; external qualification intake and documentary scrutiny are not fully modeled here. IBCC officers record equivalence decisions independently. IBCC attestation is a separate application and decision workflow; neither IBCC attestation nor equivalence is used as a substitute for the issuing board's source verification. BBTE-issued DAE and D.Com diplomas have their own issuer verification path and may be submitted for a separate IBCC attestation case after BBTE verification. The pilot does not infer equivalence for BBTE diplomas; eligibility must be assessed against current IBCC rules. Duplicate pending applications and repeat decisions are rejected.
+A synthetic student API key is bound to a student_ref. The demonstrator permits an equivalence case to be recorded against issuer-verified BISE/FBISE credentials and eligible Wifaq Sanvia Aama/Khasa credentials, but this must not be interpreted to mean every domestic Matric/Intermediate award requires IBCC equivalence. Actual eligibility is determined under IBCC rules and includes foreign and other eligible qualification pathways; external qualification intake and documentary scrutiny are not fully modeled here. IBCC officers record equivalence decisions independently. IBCC attestation is a separate application and decision workflow; neither IBCC attestation nor equivalence is used as a substitute for the issuing board's source verification. BBTE-issued DAE and D.Com diplomas have their own issuer verification path and may be submitted for a separate IBCC attestation case after BBTE verification. The pilot does not infer equivalence for BBTE diplomas; eligibility must be assessed against current IBCC rules. Duplicate pending applications and repeat decisions are rejected.
 
 | Method | Endpoint | Access |
 |---|---|---|
@@ -115,7 +145,7 @@ A synthetic student API key is bound to a student_ref. The demonstrator permits 
 
 ## Student self-service portal
 
-The responsive student workspace is served at `http://localhost:8800/student/`. A provisioned `STUDENT` API key must be bound to a reserved synthetic `student_ref`. The portal calls `GET /api/v1/education/student/me`; the server derives the student reference from the authenticated actor and does not accept a student reference in the request. The response contains only that student’s synthetic enrolments, progress events, semester results, latest graduation assessment, issued credential statuses and IBCC applications. Students can submit the synthetic IBCC equivalence demonstration for their own issuer-verified Matric or Intermediate board credential; this is not a claim that every local BISE award requires equivalence. The API independently enforces ownership, issuer/type, verification status and duplicate-pending checks. The browser stores the demo key in tab-scoped `sessionStorage`; sign out clears it. This API-key login is a development shim, not production student authentication.
+The responsive student workspace is served at `http://localhost:8800/student/`. A provisioned `STUDENT` API key must be bound to a reserved synthetic `student_ref`. The portal calls `GET /api/v1/education/student/me`; the server derives the student reference from the authenticated actor and does not accept a student reference in the request. The response contains only that student’s synthetic enrolments, progress events, semester results, latest graduation assessment, issued credential statuses and IBCC applications. Students can submit the synthetic IBCC equivalence demonstration for their own issuer-verified BISE/FBISE Matric or Intermediate credential, or Wifaq Sanvia Aama/Khasa sanad when the required additional-subject evidence is supplied; this is not a claim that every local BISE award requires equivalence. The API independently enforces ownership, issuer/type, verification status and duplicate-pending checks. The browser stores the demo key in tab-scoped `sessionStorage`; sign out clears it. This API-key login is a development shim, not production student authentication.
 
 ## Data model
 
@@ -164,14 +194,14 @@ The school registrar portal is served at `http://localhost:8800/school/`. A reco
 | GET | `/api/v1/education/school/students` | Owning `SCHOOL_REGISTRAR` school |
 | GET | `/api/v1/education/school/enrollments` | Owning `SCHOOL_REGISTRAR` school |
 
-## BISE and BBTE examination board workspaces
+## Examination board workspaces
 
-The board officer portal is served at `http://localhost:8800/board/`. A recognized, institution-bound `BOARD_OFFICER` key can register synthetic Matric/Intermediate examination enrolments for a BISE or DAE/D.Com technical enrolments for BBTE. It can issue only the credential types belonging to its own board and list only its own source records. Board credential listings omit student identifiers. Issued credentials remain `PENDING` until an authorized officer of the issuing board verifies the source record against that board's own examination register. The board portal provides this issuer-verification action. IBCC later handles its own attestation/equivalence remit and cannot alter the board's source-verification decision. The portal does not let boards view another board's records. Assets are packaged in the API container and use tab-scoped session storage for the demo key.
+The board officer portal is served at `http://localhost:8800/board/`. A recognized, institution-bound `BOARD_OFFICER` key can register synthetic Matric/Intermediate enrolments for a BISE/FBISE or DAE/D.Com technical enrolments for BBTE. A recognized, institution-bound `MADRASA_BOARD_OFFICER` key can register Wifaq's own Deeni examination enrolments. Each issuer can issue only credential types belonging to its institution and list only its own source records. Board credential listings omit student identifiers. Issued credentials remain `PENDING` until an authorized officer of the issuing board verifies the source record against that board's own examination register. The board portal provides this issuer-verification action. IBCC later handles its own attestation/equivalence remit and cannot alter the board's source-verification decision. The portal does not let boards view another board's records. Assets are packaged in the API container and use tab-scoped session storage for the demo key.
 
 | Method | Endpoint | Access |
 |---|---|---|
-| GET | `/api/v1/education/board/enrollments` | Owning `BOARD_OFFICER` BISE |
-| GET | `/api/v1/education/board/credentials` | Owning `BOARD_OFFICER` BISE or BBTE |
+| GET | `/api/v1/education/board/enrollments` | Owning `BOARD_OFFICER` BISE/FBISE/BBTE or `MADRASA_BOARD_OFFICER` Wifaq |
+| GET | `/api/v1/education/board/credentials` | Owning `BOARD_OFFICER` BISE/FBISE/BBTE or `MADRASA_BOARD_OFFICER` Wifaq |
 
 ## National education authority directory
 
@@ -186,7 +216,7 @@ The same API container serves two additional role-specific browser workspaces:
 - School registrar: `http://localhost:8800/school/` — register synthetic students, create school enrolments and record progression events for the authenticated school only.
 - BISE board officer: `http://localhost:8800/board/` — register examination enrolments and issue Matric/Intermediate credentials for the authenticated board only. The API enforces IBCC's issuer remit.
 
-Both portals use tab-scoped session storage for the demo API key and clear it on sign-out. Registrar operations call existing university-owned API routes; IBCC decisions call the separate IBCC attestation/equivalence case routes. BISE-only issuer verification is unavailable to IBCC officers. The browser interfaces do not expand either authority's backend permissions. The registrar workspace requires a recognized university-bound `UNIVERSITY_REGISTRAR` key; the IBCC workspace requires an `IBCC_OFFICER` key. These remain synthetic demonstrations, not official institutional services.
+Both portals use tab-scoped session storage for the demo API key and clear it on sign-out. Registrar operations call existing university-owned API routes; IBCC decisions call the separate IBCC attestation/equivalence case routes. Issuer-only verification is unavailable to IBCC officers. The browser interfaces do not expand either authority's backend permissions. The registrar workspace requires a recognized university-bound `UNIVERSITY_REGISTRAR` key; the IBCC workspace requires an `IBCC_OFFICER` key. These remain synthetic demonstrations, not official institutional services.
 
 ## Balochistan governance boundaries — first provincial implementation
 
