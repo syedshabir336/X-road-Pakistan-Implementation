@@ -41,3 +41,15 @@ def test_nadra_citizen_requires_active_linked_account(signed):
     assert citizen_security.require_citizen("Bearer "+token,FakeDB())=="SYN-CIT-001"
     with pytest.raises(HTTPException):
         citizen_security.require_citizen("Bearer "+signed(roles=["PATIENT"]),FakeDB())
+
+def test_nadra_centre_staff_rejects_revoked_session(signed, monkeypatch):
+    monkeypatch.setattr(centre_security,"oidc_session_is_active",lambda raw:False)
+    token=signed(roles=["CENTRE_SUPERVISOR"],staff_id="staff-1",centre_id="centre-1")
+    with pytest.raises(HTTPException):
+        centre_security.require_centre_staff("Bearer "+token)
+
+
+def test_nadra_citizen_rejects_revoked_session(signed, monkeypatch):
+    monkeypatch.setattr(citizen_security,"oidc_session_is_active",lambda raw:False)
+    with pytest.raises(HTTPException):
+        citizen_security.require_citizen("Bearer "+signed(),FakeDB())
