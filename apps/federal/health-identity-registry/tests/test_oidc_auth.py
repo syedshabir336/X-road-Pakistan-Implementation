@@ -35,6 +35,14 @@ def test_oidc_rejects_wrong_issuer_and_missing_patient_role(oidc):
     with pytest.raises(HTTPException):
         api.patient("Bearer "+oidc(roles=["CLINICIAN"]))
 
+def test_health_identity_rejects_malformed_role_claims(oidc):
+    with pytest.raises(HTTPException) as patient_error:
+        api.patient("Bearer " + oidc(roles=[["PATIENT"]]))
+    assert patient_error.value.status_code == 403
+    with pytest.raises(HTTPException) as registrar_error:
+        api.registrar("Bearer " + oidc(roles="REGISTRAR", npi=None))
+    assert registrar_error.value.status_code == 403
+
 def test_health_identity_rejects_revoked_oidc_session(oidc, monkeypatch):
     monkeypatch.setattr(api, "oidc_session_is_active", lambda raw: False)
     with pytest.raises(HTTPException):
