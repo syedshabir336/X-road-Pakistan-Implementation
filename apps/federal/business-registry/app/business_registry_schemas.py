@@ -13,7 +13,7 @@ class BusinessCreate(BaseModel):
     name:str=Field(min_length=3,max_length=200); entity_type:EntityType; jurisdiction_province:Province|None=None
     registered_address:str=Field(min_length=5,max_length=500); district:str|None=Field(default=None,max_length=100)
     business_activity:str=Field(min_length=3,max_length=500); email:str=Field(min_length=5,max_length=254)
-    phone:str|None=Field(default=None,max_length=32); applicant_reference:str=Field(min_length=3,max_length=120)
+    phone:str|None=Field(default=None,max_length=32); applicant_reference:str|None=Field(default=None,min_length=3,max_length=120)
     owners:list[BusinessOwnerCreate]=Field(min_length=1,max_length=100)
     @model_validator(mode="after")
     def validate_ownership(self):
@@ -43,7 +43,7 @@ class StatutoryFilingCreate(BaseModel):
     filing_type:FilingType
     reporting_period:str|None=Field(default=None,min_length=4,max_length=20)
     details:dict[str,object]=Field(default_factory=dict,description="Synthetic filing metadata only; do not attach real identity or confidential records.")
-    submitted_by:str=Field(min_length=3,max_length=120)
+    submitted_by:str|None=Field(default=None,min_length=3,max_length=120)
 class StatutoryFilingDecision(BaseModel):
     decision:Literal["ACCEPTED","REJECTED"]
     registrar_note:str|None=Field(default=None,max_length=2000)
