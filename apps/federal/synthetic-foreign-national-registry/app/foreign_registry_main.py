@@ -1,5 +1,5 @@
 """Independent synthetic foreign-national authority provider for X-Road PoC."""
-import base64,hashlib,hmac,json,os,sqlite3,uuid,urllib.parse,urllib.request
+import base64,copy,hashlib,hmac,json,os,sqlite3,uuid,urllib.parse,urllib.request
 from contextlib import asynccontextmanager
 from datetime import date,datetime,timezone
 from secrets import compare_digest
@@ -67,7 +67,7 @@ def ready():
  return {"status":"ready","classification":"SYNTHETIC","xroad_provider":"PK-DEMO-FOREIGN-REGISTRY"}
 @app.get("/xroad/openapi.json",include_in_schema=False)
 def xroad_openapi():
- schema=app.openapi()
+ schema=copy.deepcopy(app.openapi())
  allowed={"/api/v1/passports/verify","/api/v1/visas/verify","/api/v1/provincial-registrations/verify"}
  schema["paths"]={path:operation for path,operation in schema.get("paths",{}).items() if path in allowed}
  return schema
