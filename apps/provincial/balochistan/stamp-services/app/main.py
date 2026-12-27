@@ -9,12 +9,13 @@ import json
 import os
 import secrets
 from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 from enum import Enum
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import Boolean, DateTime, Integer, String, Text, create_engine, select, or_
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
 from sqlalchemy.exc import IntegrityError
@@ -25,6 +26,12 @@ engine = create_engine(DATABASE_URL, connect_args=CONNECT_ARGS, pool_pre_ping=Tr
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 TREASURY_WEBHOOK_SECRET = os.getenv("BALOCHISTAN_TREASURY_WEBHOOK_SECRET", "")
 OFFICER_API_KEY = os.getenv("BALOCHISTAN_STAMP_OFFICER_API_KEY", "")
+PAKISTAN_TZ = ZoneInfo("Asia/Karachi")
+
+
+def pakistan_today() -> date:
+    """Return the civil date used by provincial fee notifications."""
+    return datetime.now(PAKISTAN_TZ).date()
 
 
 class Base(DeclarativeBase):
@@ -122,6 +129,16 @@ class FeeScheduleCreate(BaseModel):
     approved_by: str = Field(min_length=3, max_length=120)
 
 
+    @field_validator("effective_from", "effective_to")
+    @classmethod
+    def validate_calendar_date(cls, value):
+        if value is not None:
+            try:
+                date.fromisoformat(value)
+            except ValueError as exc:
+                raise ValueError("must be a real calendar date in YYYY-MM-DD format") from exc
+        return value
+
 class AppointmentCreate(BaseModel):
     appointment_at: str = Field(min_length=10, max_length=40)
     appointment_location: str = Field(min_length=3, max_length=200)
@@ -174,7 +191,7 @@ def health():
 
 @app.get("/api/v1/balochistan/stamp-services/catalogue")
 def catalogue(db: Session = Depends(get_db)):
-    today = date.today().isoformat()
+    today = pakistan_today().isoformat()
     schedules = db.scalars(select(FeeSchedule).where(
         FeeSchedule.active.is_(True),
         FeeSchedule.effective_from <= today,
