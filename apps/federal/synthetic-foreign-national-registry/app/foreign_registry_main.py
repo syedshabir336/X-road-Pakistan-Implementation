@@ -89,3 +89,209 @@ def verify_province(p:ProvinceQuery,ctx=Depends(caller_context)):
  status=row["status"] if row else "NOT_FOUND"
  audit(ctx,"ProvincialForeignerRegistration",status)
  return {"province_code":p.province_code,"registration_status":status,"assertion_source":"SYNTHETIC_PROVINCIAL_REGISTRATION_REGISTRY","data_classification":"SYNTHETIC"}
+
+
+def oidc_session_is_active(raw: str) -> bool:
+ if not OIDC_INTROSPECTION_REQUIRED: return True
+ if not OIDC_INTROSPECTION_CLIENT_ID or not OIDC_INTROSPECTION_CLIENT_SECRET: return False
+ try:
+  credentials=base64.b64encode((OIDC_INTROSPECTION_CLIENT_ID+":"+OIDC_INTROSPECTION_CLIENT_SECRET).encode()).decode()
+  body=urllib.parse.urlencode({"token":raw}).encode()
+  request=urllib.request.Request(OIDC_INTROSPECTION_URL,data=body,headers={"Authorization":"Basic "+credentials,"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"})
+  with urllib.request.urlopen(request,timeout=2) as response:
+   if response.headers.get("Content-Type","").split(";",1)[0].strip().lower()!="application/json": return False
+   payload=response.read(65537)
+   if len(payload)>65536: return False
+   result=json.loads(payload.decode("utf-8"))
+  return isinstance(result,dict) and result.get("active") is True
+ except Exception:
+  return False
+
+class RegistryActor:
+ def __init__(self,actor_id,role):
+  self.actor_id=actor_id
+  self.role=role
+
+REGISTRY_ROLES={"FOREIGN_REGISTRY_OFFICER","IMMIGRATION_OFFICER","PROVINCIAL_REGISTRATION_OFFICER","REGISTRY_AUDITOR"}
+
+def registry_actor(authorization: str|None=Header(default=None)):
+ if not authorization or not authorization.startswith("Bearer "):
+  raise HTTPException(401,detail="Bearer authentication required.")
+ raw=authorization[7:].strip()
+ try:
+  key=OIDC_JWKS.get_signing_key_from_jwt(raw).key
+  claims=jwt.decode(raw,key,algorithms=["RS256"],issuer=OIDC_ISSUER,audience=OIDC_AUDIENCE,options={"require":["exp","iat","sub","iss","aud"]})
+  if not oidc_session_is_active(raw): raise ValueError("Inactive OIDC session")
+ except Exception as exc:
+  raise HTTPException(401,detail="First-party OIDC access token validation failed.") from exc
+ roles=claims.get("roles",[])
+ role=claims.get("foreign_registry_role")
+ if not isinstance(roles,list) or role not in REGISTRY_ROLES or role not in roles:
+  raise HTTPException(403,detail="A valid foreign-registry role claim is required.")
+ actor_id=claims.get("actor_id") or claims.get("sub")
+ if not isinstance(actor_id,str) or not actor_id:
+  raise HTTPException(403,detail="Registry actor identity is missing.")
+ return RegistryActor(actor_id,role)
+
+def require_registry_role(*roles):
+ def dependency(actor:RegistryActor=Depends(registry_actor)):
+  if actor.role not in roles:
+   raise HTTPException(403,detail="Insufficient foreign-registry permissions.")
+  return actor
+ return dependency
+
+def registry_audit(actor,action,resource_type,resource_id,details=None):
+ with connect() as d:
+  d.execute("INSERT INTO foreign_registry_audit VALUES(?,?,?,?,?,?,?)",(str(uuid.uuid4()),actor.actor_id,action,resource_type,resource_id,json.dumps(details or {},sort_keys=True),datetime.now(timezone.utc).isoformat()))
+
+def passport_fingerprint(passport_number,issuing_country):
+ return fp("PASSPORT:"+issuing_country+":"+passport_number)
+
+def active_person_passport(person_ref,passport_number,issuing_country):
+ key=passport_fingerprint(passport_number,issuing_country)
+ with connect() as d:
+  person=d.execute("SELECT status FROM foreign_persons WHERE person_ref=?",(person_ref,)).fetchone()
+  passport=d.execute("SELECT expiry,status FROM foreign_passport_records WHERE passport_fp=? AND person_ref=?",(key,person_ref)).fetchone()
+ if not person: raise HTTPException(404,detail="Foreign-national record not found.")
+ if person["status"]!="ACTIVE": raise HTTPException(409,detail="Foreign-national record is not active.")
+ if not passport or passport["status"]!="ACTIVE" or date.fromisoformat(passport["expiry"])<date.today():
+  raise HTTPException(422,detail="An active, unexpired passport record is required.")
+ return key,passport
+
+class PersonCreate(BaseModel):
+ display_name:str=Field(min_length=2,max_length=160)
+ date_of_birth:date
+ nationality:str=Field(pattern=r"^[A-Z]{2,3}$")
+
+class PassportIssue(BaseModel):
+ passport_number:str=Field(pattern=r"^SYN-PASSPORT-[A-Z0-9-]{4,32}$")
+ issuing_country:str=Field(pattern=r"^[A-Z]{2,3}$")
+ issue_date:date
+ expiry:date
+
+class VisaCaseCreate(BaseModel):
+ person_ref:str=Field(min_length=8,max_length=64)
+ passport_number:str=Field(pattern=r"^SYN-PASSPORT-[A-Z0-9-]{4,32}$")
+ issuing_country:str=Field(pattern=r"^[A-Z]{2,3}$")
+ category:str=Field(min_length=2,max_length=32,pattern=r"^[A-Z][A-Z0-9_]*$")
+ valid_from:date
+ valid_until:date
+
+class VisaDecision(BaseModel):
+ decision:str=Field(pattern=r"^(APPROVED|REJECTED)$")
+ reason:str=Field(min_length=8,max_length=500)
+
+class ProvincialRegistrationCreate(BaseModel):
+ person_ref:str=Field(min_length=8,max_length=64)
+ passport_number:str=Field(pattern=r"^SYN-PASSPORT-[A-Z0-9-]{4,32}$")
+ issuing_country:str=Field(pattern=r"^[A-Z]{2,3}$")
+ province_code:str=Field(pattern=r"^[A-Z]{2,3}$")
+ valid_from:date
+ valid_until:date
+
+class RegistrationStatusChange(BaseModel):
+ action:str=Field(pattern=r"^(SUSPEND|REINSTATE|CLOSE)$")
+ reason:str=Field(min_length=8,max_length=500)
+
+@app.post("/api/v1/registry/persons",status_code=201)
+def create_foreign_person(payload:PersonCreate,actor:RegistryActor=Depends(require_registry_role("FOREIGN_REGISTRY_OFFICER"))):
+ if payload.date_of_birth>=date.today(): raise HTTPException(422,detail="Date of birth must be in the past.")
+ now=datetime.now(timezone.utc).isoformat()
+ person_ref="SYN-FN-"+uuid.uuid4().hex[:20].upper()
+ with connect() as d:
+  d.execute("INSERT INTO foreign_persons VALUES(?,?,?,?,?,?,?)",(person_ref,payload.display_name.strip(),payload.date_of_birth.isoformat(),payload.nationality,"ACTIVE",now,now))
+ registry_audit(actor,"FOREIGN_PERSON_REGISTERED","foreign_person",person_ref,{"nationality":payload.nationality})
+ return {"person_ref":person_ref,"status":"ACTIVE","data_classification":"SYNTHETIC"}
+
+@app.post("/api/v1/registry/persons/{person_ref}/passports",status_code=201)
+def issue_foreign_passport(person_ref:str,payload:PassportIssue,actor:RegistryActor=Depends(require_registry_role("FOREIGN_REGISTRY_OFFICER"))):
+ if payload.issue_date>date.today() or payload.expiry<=payload.issue_date: raise HTTPException(422,detail="Passport dates are invalid.")
+ key=passport_fingerprint(payload.passport_number,payload.issuing_country)
+ now=datetime.now(timezone.utc).isoformat()
+ with connect() as d:
+  person=d.execute("SELECT status FROM foreign_persons WHERE person_ref=?",(person_ref,)).fetchone()
+  if not person: raise HTTPException(404,detail="Foreign-national record not found.")
+  if person["status"]!="ACTIVE": raise HTTPException(409,detail="Foreign-national record is not active.")
+  if d.execute("SELECT 1 FROM foreign_passport_records WHERE passport_fp=?",(key,)).fetchone(): raise HTTPException(409,detail="Passport is already registered.")
+  d.execute("INSERT INTO foreign_passport_records VALUES(?,?,?,?,?,?,?,?)",(key,person_ref,payload.issuing_country,payload.issue_date.isoformat(),payload.expiry.isoformat(),"ACTIVE",now,now))
+  d.execute("INSERT INTO passport_assertions VALUES(?,?,?,?,?)",(key,payload.issuing_country,payload.expiry.isoformat(),"ACTIVE",person_ref))
+ registry_audit(actor,"FOREIGN_PASSPORT_RECORDED","passport",key,{"person_ref":person_ref,"issuing_country":payload.issuing_country,"expiry":payload.expiry.isoformat()})
+ return {"person_ref":person_ref,"issuing_country":payload.issuing_country,"issue_date":payload.issue_date,"expiry":payload.expiry,"status":"ACTIVE","data_classification":"SYNTHETIC"}
+
+@app.get("/api/v1/registry/persons/{person_ref}")
+def get_foreign_person(person_ref:str,actor:RegistryActor=Depends(require_registry_role("FOREIGN_REGISTRY_OFFICER","IMMIGRATION_OFFICER","PROVINCIAL_REGISTRATION_OFFICER","REGISTRY_AUDITOR"))):
+ with connect() as d:
+  person=d.execute("SELECT * FROM foreign_persons WHERE person_ref=?",(person_ref,)).fetchone()
+  if not person: raise HTTPException(404,detail="Foreign-national record not found.")
+  passports=d.execute("SELECT issuing_country,issue_date,expiry,status FROM foreign_passport_records WHERE person_ref=? ORDER BY issue_date DESC",(person_ref,)).fetchall()
+  visas=d.execute("SELECT case_id,visa_ref,category,valid_from,valid_until,status,decision_reason,created_at,decided_at FROM foreign_visa_cases WHERE person_ref=? ORDER BY created_at DESC",(person_ref,)).fetchall()
+  registrations=d.execute("SELECT registration_ref,province_code,valid_from,valid_until,status,decision_reason FROM foreign_provincial_records WHERE person_ref=? ORDER BY created_at DESC",(person_ref,)).fetchall()
+ registry_audit(actor,"FOREIGN_PERSON_VIEWED","foreign_person",person_ref)
+ return {"person_ref":person["person_ref"],"display_name":person["display_name"],"date_of_birth":person["date_of_birth"],"nationality":person["nationality"],"status":person["status"],"passports":[dict(x) for x in passports],"visa_cases":[dict(x) for x in visas],"provincial_registrations":[dict(x) for x in registrations],"data_classification":"SYNTHETIC"}
+
+@app.post("/api/v1/registry/visa-cases",status_code=201)
+def create_visa_case(payload:VisaCaseCreate,actor:RegistryActor=Depends(require_registry_role("IMMIGRATION_OFFICER"))):
+ if payload.valid_from<date.today() or payload.valid_until<=payload.valid_from: raise HTTPException(422,detail="Visa validity dates are invalid.")
+ passport_fp,passport=active_person_passport(payload.person_ref,payload.passport_number,payload.issuing_country)
+ if payload.valid_until>date.fromisoformat(passport["expiry"]): raise HTTPException(422,detail="Visa cannot extend beyond passport expiry.")
+ case_id=str(uuid.uuid4()); visa_ref="SYN-VISA-"+uuid.uuid4().hex[:16].upper(); visa_fp=fp("VISA:"+visa_ref); now=datetime.now(timezone.utc).isoformat()
+ with connect() as d:
+  d.execute("INSERT INTO foreign_visa_cases VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(case_id,visa_fp,visa_ref,payload.person_ref,passport_fp,payload.category,payload.valid_from.isoformat(),payload.valid_until.isoformat(),"PENDING",actor.actor_id,None,None,now,None))
+  d.execute("INSERT INTO visa_assertions VALUES(?,?,?,?,?,?)",(visa_fp,passport_fp,payload.category,payload.valid_until.isoformat(),"PENDING",visa_ref))
+ registry_audit(actor,"VISA_CASE_SUBMITTED","visa_case",case_id,{"person_ref":payload.person_ref,"visa_ref":visa_ref,"category":payload.category})
+ return {"case_id":case_id,"visa_reference":visa_ref,"status":"PENDING","data_classification":"SYNTHETIC"}
+
+@app.get("/api/v1/registry/visa-cases")
+def list_visa_cases(status:str|None=None,limit:int=20,offset:int=0,actor:RegistryActor=Depends(require_registry_role("IMMIGRATION_OFFICER","FOREIGN_REGISTRY_OFFICER","REGISTRY_AUDITOR"))):
+ if limit<1 or limit>100 or offset<0: raise HTTPException(422,detail="Pagination bounds are invalid.")
+ with connect() as d:
+  if status:
+   rows=d.execute("SELECT case_id,visa_ref,person_ref,category,valid_from,valid_until,status,decision_reason,created_at,decided_at FROM foreign_visa_cases WHERE status=? ORDER BY created_at DESC LIMIT ? OFFSET ?",(status,limit,offset)).fetchall()
+  else:
+   rows=d.execute("SELECT case_id,visa_ref,person_ref,category,valid_from,valid_until,status,decision_reason,created_at,decided_at FROM foreign_visa_cases ORDER BY created_at DESC LIMIT ? OFFSET ?",(limit,offset)).fetchall()
+ return [dict(x) for x in rows]
+
+@app.post("/api/v1/registry/visa-cases/{case_id}/decision")
+def decide_visa_case(case_id:str,payload:VisaDecision,actor:RegistryActor=Depends(require_registry_role("IMMIGRATION_OFFICER"))):
+ now=datetime.now(timezone.utc).isoformat()
+ with connect() as d:
+  row=d.execute("SELECT * FROM foreign_visa_cases WHERE case_id=?",(case_id,)).fetchone()
+  if not row: raise HTTPException(404,detail="Visa case not found.")
+  if row["status"]!="PENDING": raise HTTPException(409,detail="Visa case has already been decided.")
+  target="VALID" if payload.decision=="APPROVED" else "REJECTED"
+  d.execute("UPDATE foreign_visa_cases SET status=?,decided_by=?,decision_reason=?,decided_at=? WHERE case_id=? AND status='PENDING'",(target,actor.actor_id,payload.reason,now,case_id))
+  d.execute("UPDATE visa_assertions SET status=? WHERE visa_fp=?",(target,row["visa_fp"]))
+ registry_audit(actor,"VISA_CASE_"+payload.decision,"visa_case",case_id,{"reason":payload.reason,"visa_ref":row["visa_ref"]})
+ return {"case_id":case_id,"visa_reference":row["visa_ref"],"status":target,"decided_by":actor.actor_id,"decided_at":now}
+
+@app.post("/api/v1/registry/provincial-registrations",status_code=201)
+def create_provincial_registration(payload:ProvincialRegistrationCreate,actor:RegistryActor=Depends(require_registry_role("PROVINCIAL_REGISTRATION_OFFICER"))):
+ if payload.valid_from<date.today() or payload.valid_until<=payload.valid_from: raise HTTPException(422,detail="Registration validity dates are invalid.")
+ passport_fp,_=active_person_passport(payload.person_ref,payload.passport_number,payload.issuing_country)
+ registration_ref="SYN-REG-"+uuid.uuid4().hex[:16].upper(); registration_fp=fp("PROV:"+payload.province_code+":"+registration_ref); now=datetime.now(timezone.utc).isoformat()
+ with connect() as d:
+  d.execute("INSERT INTO foreign_provincial_records VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(registration_fp,registration_ref,payload.person_ref,passport_fp,payload.province_code,payload.valid_from.isoformat(),payload.valid_until.isoformat(),"ACTIVE",actor.actor_id,now,now,None))
+  d.execute("INSERT INTO provincial_assertions VALUES(?,?,?,?,?)",(registration_fp,passport_fp,payload.province_code,"ACTIVE",registration_ref))
+ registry_audit(actor,"PROVINCIAL_FOREIGNER_REGISTERED","provincial_registration",registration_ref,{"person_ref":payload.person_ref,"province_code":payload.province_code})
+ return {"registration_reference":registration_ref,"person_ref":payload.person_ref,"province_code":payload.province_code,"status":"ACTIVE","valid_until":payload.valid_until,"data_classification":"SYNTHETIC"}
+
+@app.post("/api/v1/registry/provincial-registrations/{registration_ref}/status")
+def change_provincial_registration_status(registration_ref:str,payload:RegistrationStatusChange,actor:RegistryActor=Depends(require_registry_role("PROVINCIAL_REGISTRATION_OFFICER","FOREIGN_REGISTRY_OFFICER"))):
+ transitions={"SUSPEND":("ACTIVE","SUSPENDED"),"REINSTATE":("SUSPENDED","ACTIVE"),"CLOSE":(("ACTIVE","SUSPENDED"),"CLOSED")}
+ now=datetime.now(timezone.utc).isoformat()
+ with connect() as d:
+  row=d.execute("SELECT * FROM foreign_provincial_records WHERE registration_ref=?",(registration_ref,)).fetchone()
+  if not row: raise HTTPException(404,detail="Provincial registration not found.")
+  expected,target=transitions[payload.action]
+  if row["status"] not in ((expected,) if isinstance(expected,str) else expected): raise HTTPException(409,detail="Invalid registration status transition.")
+  d.execute("UPDATE foreign_provincial_records SET status=?,updated_at=?,decision_reason=? WHERE registration_ref=?",(target,now,payload.reason,registration_ref))
+  d.execute("UPDATE provincial_assertions SET status=? WHERE reference_fp=?",(target,row["registration_fp"]))
+ registry_audit(actor,"PROVINCIAL_REGISTRATION_"+payload.action,"provincial_registration",registration_ref,{"reason":payload.reason,"from_status":row["status"],"to_status":target})
+ return {"registration_reference":registration_ref,"status":target,"updated_at":now}
+
+@app.get("/api/v1/registry/audit")
+def list_registry_audit(limit:int=100,offset:int=0,actor:RegistryActor=Depends(require_registry_role("REGISTRY_AUDITOR","FOREIGN_REGISTRY_OFFICER"))):
+ if limit<1 or limit>500 or offset<0: raise HTTPException(422,detail="Pagination bounds are invalid.")
+ with connect() as d:
+  rows=d.execute("SELECT event_id,actor_id,action,resource_type,resource_id,details_json,occurred_at FROM foreign_registry_audit ORDER BY occurred_at DESC LIMIT ? OFFSET ?",(limit,offset)).fetchall()
+ return [dict(x) for x in rows]
