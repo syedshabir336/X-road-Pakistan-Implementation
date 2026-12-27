@@ -169,10 +169,10 @@ services:
     environment:
       HEALTH_EXCHANGE_DATABASE: /data/exchange.db
       HEALTH_PROVIDER_DATABASE: /provider-data/provider.db
-      HEALTH_PROVIDER_API_KEYS: "${HEALTH_PROVIDER_API_KEYS:-{}}"
-      HEALTH_PATIENT_TOKENS: "${HEALTH_PATIENT_TOKENS:-{}}"
-      HEALTH_CLINICIAN_TOKENS: "${HEALTH_CLINICIAN_TOKENS:-{}}"
-      HEALTH_PHARMACY_TOKENS: "${HEALTH_PHARMACY_TOKENS:-{}}"
+      HEALTH_PROVIDER_API_KEYS: "${HEALTH_PROVIDER_API_KEYS:-}"
+      HEALTH_PATIENT_TOKENS: "${HEALTH_PATIENT_TOKENS:-}"
+      HEALTH_CLINICIAN_TOKENS: "${HEALTH_CLINICIAN_TOKENS:-}"
+      HEALTH_PHARMACY_TOKENS: "${HEALTH_PHARMACY_TOKENS:-}"
     volumes:
       - health-exchange-data:/data
       - health-provider-data:/provider-data
