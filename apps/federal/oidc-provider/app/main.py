@@ -380,13 +380,22 @@ async def introspect(request:Request):
 
 @app.post("/revoke")
 async def revoke(request:Request):
-    client_id=authenticate_oauth_client(request)
-    d=await read_bounded_form(request); raw=(d.get("token") or [""])[0]
+    d=await read_bounded_form(request)
+    auth=request.headers.get("authorization","")
+    if auth.startswith("Basic "):
+        client_id=authenticate_oauth_client(request)
+    else:
+        # The first-party browser client is public and cannot safely hold a secret.
+        # Its client_id scopes revocation to its own tokens, as permitted for public clients.
+        client_id=(d.get("client_id") or [""])[0]
+        if client_id!=CLIENT_ID:
+            raise HTTPException(401,"invalid_client")
+    raw=(d.get("token") or [""])[0]
     if not raw: return Response(status_code=200)
     with connect() as c:
         refresh=c.execute("SELECT * FROM refresh WHERE token=? AND client=?",(digest(raw),client_id)).fetchone()
         if refresh:
-            c.execute("UPDATE refresh SET used=1 WHERE token=?",(digest(raw),))
+            c.execute("UPDATE refresh SET used=1 WHERE token=? AND client=?",(digest(raw),client_id))
             return Response(status_code=200)
         try:
             header=jwt.get_unverified_header(raw)
@@ -395,6 +404,5 @@ async def revoke(request:Request):
             claims=jwt.decode(raw,key,algorithms=["RS256"],issuer=ISSUER,audience=AUDIENCE,options={"verify_exp":False})
         except jwt.PyJWTError:
             return Response(status_code=200)
-        if claims.get("client_id",CLIENT_ID)==client_id:
-            c.execute("UPDATE access_sessions SET revoked=1 WHERE jti=? AND client=?",(claims.get("jti"),client_id))
+        c.execute("UPDATE access_sessions SET revoked=1 WHERE jti=? AND client=?",(claims.get("jti"),client_id))
     return Response(status_code=200)
