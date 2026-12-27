@@ -82,6 +82,11 @@ def submit_record(provider_id:str,patient_key:str,payload:RecordIn,actor:str=Dep
     if not patient_key.startswith("demo-"): raise HTTPException(422,detail="Only synthetic patient keys accepted.")
     resource=payload.resource; kind=resource.get("resourceType"); rid=resource.get("id")
     if kind not in RESOURCE_TYPES or not isinstance(rid,str) or not rid: raise HTTPException(422,detail="Supported FHIR resourceType and id required.")
+    subject=resource.get("subject") or resource.get("patient") or {}
+    subject_ref=subject.get("reference") if isinstance(subject,dict) else None
+    subject_key=subject.get("identifier",{}).get("value") if isinstance(subject,dict) and isinstance(subject.get("identifier"),dict) else None
+    if subject_ref != f"Patient/{patient_key}" and subject_key != patient_key:
+        raise HTTPException(422,detail="FHIR subject must match the synthetic patient key in the request path.")
     created=iso()
     try:
         with dbopen(PROVIDER_DB) as d:d.execute("INSERT INTO clinical_resources VALUES(?,?,?,?,?,?)",(provider_id,rid,patient_key,kind,json.dumps(resource,separators=(",",":")),created))
