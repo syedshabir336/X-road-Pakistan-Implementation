@@ -139,6 +139,9 @@ def main():
             c.execute("DELETE FROM mfa_pending WHERE sub=?",(user["sub"],))
             c.execute("DELETE FROM mfa_recovery WHERE sub=?",(user["sub"],))
             c.execute("DELETE FROM mfa_state WHERE sub=?",(user["sub"],))
+            c.execute("UPDATE access_sessions SET revoked=1 WHERE sub=?",(user["sub"],))
+            c.execute("UPDATE refresh SET used=1 WHERE sub=?",(user["sub"],))
+            c.execute("DELETE FROM codes WHERE sub=?",(user["sub"],))
         oidc.audit(user["sub"],"MFA_DISABLED_BY_ADMIN","SUCCESS")
         print("MFA disabled. For privileged roles, subsequent login remains blocked until MFA is re-enrolled.")
     elif args.command=="rotate-signing-key":
