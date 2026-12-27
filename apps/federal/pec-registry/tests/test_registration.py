@@ -51,3 +51,41 @@ def test_professional_engineer_requires_experience_and_epe(tmp_path, monkeypatch
     assert client.post("/api/v1/applications", json=payload).status_code == 422
     payload["experience_years"] = 5
     assert client.post("/api/v1/applications", json=payload).status_code == 201
+
+def test_council_can_suspend_restore_renew_and_audit_register(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "lifecycle-test.sqlite3"))
+    monkeypatch.setattr(main, "STAFF_TOKEN", "test-council-secret")
+    main.init_db()
+    client = TestClient(main.app)
+    payload = {"full_name":"Test Engineer","email":"engineer-lifecycle@example.test","qualification":"BEng Civil","institution":"PEC Accredited University","graduation_year":2024,"category":"REGISTERED_ENGINEER","engineering_discipline":"Civil","experience_years":0,"epe_passed":False,"cpd_points":0,"evidence_refs":["DEGREE-REF-001"]}
+    created = client.post("/api/v1/applications", json=payload)
+    assert created.status_code == 201
+    app_id = created.json()["application_id"]
+    headers = {"X-Council-Token":"test-council-secret"}
+    approved = client.post(f"/api/v1/staff/applications/{app_id}/decision", headers=headers,
+        json={"decision":"APPROVE","note":"Synthetic lifecycle test approval"})
+    assert approved.status_code == 200
+    reg_no = approved.json()["registration_no"]
+    action_url = f"/api/v1/staff/register/{reg_no}/status"
+    suspended = client.post(action_url, params={"status":"SUSPENDED"}, headers=headers,
+        json={"reason":"Synthetic test suspension"})
+    assert suspended.status_code == 200
+    assert client.get(f"/api/v1/register/verify/{reg_no}").json()["record"]["status"] == "SUSPENDED"
+    restored = client.post(action_url, params={"status":"ACTIVE"}, headers=headers,
+        json={"reason":"Synthetic test restoration after review"})
+    assert restored.status_code == 200
+    renewed = client.post(f"/api/v1/staff/register/{reg_no}/renew", headers=headers,
+        json={"reason":"Synthetic renewal test","valid_until":"2030-12-31"})
+    assert renewed.status_code == 200
+    audit = client.get(f"/api/v1/staff/register/{reg_no}/audit", headers=headers)
+    assert audit.status_code == 200
+    actions = [event["action"] for event in audit.json()["events"]]
+    assert "REGISTER_SUSPENDED" in actions
+    assert "REGISTER_ACTIVE" in actions
+    assert "REGISTER_RENEWED" in actions
+    cancelled = client.post(action_url, params={"status":"CANCELLED"}, headers=headers,
+        json={"reason":"Synthetic test cancellation"})
+    assert cancelled.status_code == 200
+    blocked = client.post(action_url, params={"status":"ACTIVE"}, headers=headers,
+        json={"reason":"Attempt to reactivate cancelled record"})
+    assert blocked.status_code == 409
