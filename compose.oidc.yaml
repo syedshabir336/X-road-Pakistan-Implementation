@@ -12,7 +12,7 @@ services:
       OIDC_BOOTSTRAP_USERS: ${OIDC_BOOTSTRAP_USERS:-}
     volumes:
       - oidc-data:/data
-    networks: [xroad-network]
+    networks: [xroad-network, ss5-civil-backend]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
@@ -43,6 +43,17 @@ services:
 
 
   business-registry-api:
+    environment:
+      OIDC_REQUIRED: "true"
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
+      OIDC_API_AUDIENCE: ${OIDC_API_AUDIENCE:-pakistan-xroad-apis}
+      OIDC_JWKS_URL: http://oidc-provider:8000/.well-known/jwks.json
+    depends_on:
+      oidc-provider:
+        condition: service_healthy
+
+
+  balochistan-civil-api:
     environment:
       OIDC_REQUIRED: "true"
       OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
