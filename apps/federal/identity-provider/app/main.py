@@ -265,6 +265,8 @@ def issue_citizen_activation_code(application_id: str, staff: dict = Depends(req
 
 @app.post("/api/v1/citizen-accounts/activate", response_model=CitizenSessionOut, tags=["citizen-accounts"])
 def activate_citizen_account(payload: CitizenActivate, db: Session = Depends(get_db)):
+    if OIDC_REQUIRED:
+        raise HTTPException(status_code=410, detail="Citizen activation and sign-in are provisioned through the Pakistan X-Road OIDC identity service.")
     citizen = db.get(Citizen, payload.citizen_id)
     if not citizen or citizen.identity_status != "ACTIVE":
         raise HTTPException(status_code=400, detail="Activation could not be completed")
