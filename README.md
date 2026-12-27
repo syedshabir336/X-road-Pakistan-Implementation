@@ -171,6 +171,10 @@ The UK GDPR is included as a comparative reference; its applicability to this Pa
 
 
 
+### National health information exchange
+
+The proposed national health-record and e-prescription domain is specified in [the Pakistan National Health Information Exchange architecture](docs/national-health-information-exchange.md). It uses federated provider-held records, a minimal patient-linking index, FHIR R4 exchange contracts, explicit consent and purpose-based authorization, and an auditable e-prescription lifecycle. This is a design milestone only; no real patient data, national identity integration, participating hospitals, or production clinical services are connected.
+
 ### Education domain demonstrator
 
 The standalone education-domain application includes synthetic workflows for institutional records, examination credentials, IBCC-style equivalence and HEC Deeni Asnad policy cases. Its local officer and student portals are project-owned demonstration interfaces, not copies of or integrations with official portals. Policy rules are modeled from published material; decisions remain synthetic and have no legal effect. See [the education application design](apps/federal/education-registry/README.md).
