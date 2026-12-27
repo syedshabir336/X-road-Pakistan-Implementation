@@ -136,3 +136,6 @@ def test_xroad_openapi_exposes_only_the_three_consumer_verification_operations(c
  }
  assert "/api/v1/registry/persons" not in schema["paths"]
  assert "/api/v1/registry/visa-cases" not in schema["paths"]
+ full_schema=client.get("/openapi.json").json()
+ assert "/api/v1/registry/persons" in full_schema["paths"]
+ assert "/api/v1/registry/visa-cases" in full_schema["paths"]
