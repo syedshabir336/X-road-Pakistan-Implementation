@@ -4,7 +4,7 @@ Independent, synthetic-data proof of concept for a federated Pakistani education
 
 ## Authority boundaries
 
-- Schools and universities create their own student enrollment records and append academic events.
+- Schools and universities create their own student enrollment records and append academic events. Each learner has one globally unique national `student_ref` (synthetic `SYN-STU-` in this demonstrator); school, board and university enrolments all reference that same key so the education history can continue from Grade 1 through university.
 - BISE-authorized board operators issue Matric and Intermediate examination credentials.
 - University registrars issue transcripts, degrees, and diplomas for their own enrollments.
 - IBCC officers decide verification of board-issued credentials in this demonstrator.
@@ -36,7 +36,7 @@ Start with `docker compose up --build education-registry-api`. OpenAPI documenta
 
 ## Roles
 
-`NATIONAL_ADMIN`, `SCHOOL_REGISTRAR`, `BOARD_OFFICER`, `IBCC_OFFICER`, `UNIVERSITY_REGISTRAR`, `HEC_OFFICER`, `STUDENT` (student keys must be bound to a synthetic student_ref).
+`NATIONAL_ADMIN`, `BALOCHISTAN_DIRECTORATE`, `SCHOOL_REGISTRAR`, `BOARD_OFFICER`, `IBCC_OFFICER`, `UNIVERSITY_REGISTRAR`, `HEC_OFFICER`, `STUDENT` (student keys must be bound to a synthetic student_ref).
 
 ## Initial endpoints
 
@@ -180,3 +180,15 @@ Both portals use tab-scoped session storage for the demo API key and clear it on
 ## Production gates — not implemented
 
 This service is a starting demonstrator, not production-ready. Before real data or government connectivity: formal legal mandate and data-sharing agreements; privacy impact assessment and retention policy; institution onboarding and authoritative recognition registries; robust OIDC/mTLS service identity and X-Road member/service ACL integration; per-institution database isolation or row-level authorization; student/guardian consent and access delegation; immutable/WORM audit storage; cryptographic issuer signatures and key rotation; formal credential schemas and revocation/correction workflows; Alembic migrations; backups, monitoring, incident response, penetration testing, and independent security review. The current `create_all` startup is demo-only and must be replaced by reviewed migrations. The API-key header mechanism is a local development shim, not production authentication.
+
+
+## Directorate of Schools Balochistan
+
+The provincial Directorate workspace is served at `http://localhost:8800/directorate-balochistan/`. A separately provisioned `BALOCHISTAN_DIRECTORATE` officer key can view the Balochistan school directory and province-level aggregate counts (registered schools, recognition status, unique enrolled students and active enrolments). Directorate endpoints are province-filtered and return no individual student profiles. School staff continue to sign in through the School Registrar portal at `/school/`; provision each staff member with their own API key bound to their own school institution ID and the `SCHOOL_REGISTRAR` role. The server enforces institution ownership on school registers and writes, so a staff member cannot switch a browser field to access another school. The demo key configuration is an operator-managed JSON map; this UI does not create or issue staff credentials. Production rollout requires individual identity verification, secure credential provisioning/rotation, least-privilege roles and audit monitoring.
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/api/v1/education/directorate/balochistan/summary` | `BALOCHISTAN_DIRECTORATE` |
+| GET | `/api/v1/education/directorate/balochistan/schools` | `BALOCHISTAN_DIRECTORATE` |
+
+The national student reference is the persistent join key across school, board and university records. It must be allocated once by the authorized identity/registry process and retained when a learner transfers schools or progresses to higher education; institutions add their own enrolment records against that same reference rather than issuing a new student identity. This prototype uses manually provisioned synthetic references only and does not yet implement a production-grade national ID allocation or identity-proofing service.
