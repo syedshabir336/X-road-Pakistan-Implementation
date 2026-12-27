@@ -146,11 +146,11 @@ def test_fee_schedule_rejects_inverted_effective_dates(client, monkeypatch):
 
 
 def test_fee_schedule_rejects_overlapping_active_periods(client, monkeypatch):
-    from datetime import date, timedelta
+    from datetime import timedelta
     import app.main as service
     monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
-    start = date.today().isoformat()
-    end = (date.today() + timedelta(days=30)).isoformat()
+    start_date = service.pakistan_today()\n    start = start_date.isoformat()
+    end = (start_date + timedelta(days=30)).isoformat()
     headers = {"X-Officer-Key": "test-officer-secret"}
     first = client.post(
         "/api/v1/balochistan/stamp-services/fee-schedules",
@@ -168,7 +168,7 @@ def test_future_fee_schedule_is_not_quoted_before_effective_date(client, monkeyp
     from datetime import date, timedelta
     import app.main as service
     monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
-    future = (date.today() + timedelta(days=10)).isoformat()
+    future = (service.pakistan_today() + timedelta(days=10)).isoformat()
     response = client.post(
         "/api/v1/balochistan/stamp-services/fee-schedules",
         headers={"X-Officer-Key": "test-officer-secret"},
