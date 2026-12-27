@@ -337,6 +337,8 @@ def test_application_audit_history_requires_officer_and_returns_events(client, m
     assert len(events) == 1
     assert events[0]["event"] == "APPLICATION_CREATED"
     assert events[0]["actor_ref"] == "synthetic-subject-001"
+    assert response.json()["integrity"]["valid"] is True
+    assert len(events[0]["event_hash"]) == 64
 
 
 def test_application_audit_history_rejects_invalid_limit(client, monkeypatch):
@@ -349,3 +351,35 @@ def test_application_audit_history_rejects_invalid_limit(client, monkeypatch):
         headers={"X-Officer-Key": "test-officer-secret"},
     )
     assert response.status_code == 422
+
+
+
+def test_audit_hash_chain_links_events_and_detects_tampering(client, monkeypatch):
+    import app.main as service
+    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    created = create_application(client)
+    ref = created.json()["reference"]
+    submitted = client.post(
+        f"/api/v1/balochistan/stamp-services/applications/{ref}/submit"
+    )
+    assert submitted.status_code == 200
+    url = f"/api/v1/balochistan/stamp-services/applications/{ref}/audit"
+    headers = {"X-Officer-Key": "test-officer-secret"}
+    response = client.get(url, headers=headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["integrity"]["valid"] is True
+    assert len(body["events"]) == 2
+    assert body["events"][1]["previous_hash"] == body["events"][0]["event_hash"]
+
+    with service.SessionLocal() as db:
+        first_event = db.query(service.AuditEvent).filter_by(application_ref=ref).order_by(
+            service.AuditEvent.id.asc()
+        ).first()
+        first_event.detail = '{"tampered":true}'
+        db.commit()
+
+    tampered = client.get(url, headers=headers)
+    assert tampered.status_code == 200
+    assert tampered.json()["integrity"]["valid"] is False
+    assert tampered.json()["integrity"]["failed_event_id"] is not None
