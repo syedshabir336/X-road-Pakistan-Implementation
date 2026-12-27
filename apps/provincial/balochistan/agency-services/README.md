@@ -39,3 +39,13 @@ See [integration contract proposals](integration-contracts/README.md) and the fo
 ## Vehicle registry replacement
 
 The vehicle service is more advanced than the other pilots: it has a platform-owned registry and a complete internal ownership-transfer lifecycle. Controlled migration/import creates the initial vehicle records; transfer applications validate the current owner, chassis, tax and hold state; provider-authenticated evidence is required for both parties; authorised Excise staff approve or reject; and approval atomically updates the platform owner and ownership history. See the vehicle service README and the vehicle cutover contract for the production gates. The current HMAC biometric adapter and shared-token staff auth are development seams, not production-grade security.
+## Versioned agency contract files
+
+In addition to the negotiation notes in `integration-contracts/`, each standalone service now carries a machine-readable `integration-contract.yaml`. Every file is explicitly marked `PROPOSED_ONLY`; the schemas are design artefacts and do not enable an adapter or imply agency approval.
+
+- [Court e-filing](../court-efiling/integration-contract.yaml)
+- [Bar Council](../bar-council/integration-contract.yaml)
+- [Land registration and mutation](../land-transfer/integration-contract.yaml)
+- [Excise vehicle transfer](../vehicle-transfer/integration-contract.yaml)
+
+The portal pages and the underlying independent APIs were already included in the merged service baseline. This follow-up adds the versioned agency contracts and their automated presence/security checks without replacing newer service implementations from `main`.

@@ -32,3 +32,8 @@ Configure independent `DB_PATH`, a strong `AGENCY_TOKEN`, and the biometric adap
 The current provider adapter uses HMAC only as a development integration seam. Replace it with the biometric provider's approved asymmetric signature/mTLS scheme, certificate rotation, assertion freshness and replay controls before production. Add production-grade staff RBAC/MFA, rate limiting, database migrations, encrypted backups, tamper-evident external audit, monitoring, disaster recovery and security testing. The simple shared agency token is for the isolated pilot only.
 
 The application now performs ownership transfer **inside the replacement platform registry**. This does not by itself authorise legal cutover or prove that a migrated registry is complete. Before the replacement registry becomes the legally authoritative motor register, the Department/MRA must approve the data model and migration reconciliation, establish the biometric provider agreement, approve fee/tax/arrears and theft/lien checks, define exceptions and appeals, certify the platform, and formally declare cutover. Do not operate this pilot as a public production registry before those gates are met.
+
+
+## Citizen portal and proposed integration
+
+The responsive pilot portal is served at `/`; it supports synthetic transfer intake and privacy-minimised status lookup. The replacement-platform ownership lifecycle is described above; legal cutover remains subject to Excise/MRA approval. See [`integration-contract.yaml`](integration-contract.yaml) for a proposed Excise/MRA interface only. No Excise or biometric provider system is connected.

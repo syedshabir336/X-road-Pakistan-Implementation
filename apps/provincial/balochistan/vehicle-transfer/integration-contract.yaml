@@ -1,0 +1,32 @@
+contract_version: "1.0"
+service: "vehicle-transfer"
+provider_authority: "Excise, Taxation and Anti-Narcotics Department / Motor Registration Authority"
+consumer: "Citizen transfer portal and approved Motor Registration Authority clients"
+integration_state: "PROPOSED_ONLY"
+legal_effect: "Only the Motor Registration Authority can update registered ownership. Portal intake is not an ownership certificate."
+transport:
+  approved_gateway: "Excise designated gateway; X-Road only if separately approved"
+  authentication: "Mutual TLS plus Excise-issued OAuth2 client credentials"
+  message_integrity: "JWS signature over canonical request body"
+  idempotency: "Required Idempotency-Key for transfer commands"
+  correlation: "Required X-Correlation-ID"
+  biometric_boundary: "Portal receives verification result token only; biometric templates never transit or persist"
+resources:
+  vehicle_check:
+    direction: "excise-to-authorised-portal"
+    fields: [vehicle_reference_token, registration_district, tax_clearance_state, lien_or_block_indicator]
+  biometric_verification:
+    direction: "approved NADRA/e-Sahulat or Excise provider-to-Excise"
+    required_fields: [verification_event_id, party_role, subject_token, verified_at, provider_reference, signature]
+    guard: "Both seller and purchaser must independently pass the currently required official verification process"
+  ownership_transfer:
+    direction: "portal-to-excise"
+    required_fields: [client_reference, vehicle_reference_token, seller_identity_token, buyer_identity_token, seller_biometric_event, buyer_biometric_event, fee_receipt_reference]
+    response_fields: [client_reference, official_transfer_status, new_registration_reference, effective_date]
+    guard: "No official success until signed response from authoritative Excise registry"
+approval_gates:
+  - "Written Excise/MRA authorisation and approved provider integration"
+  - "Verified biometric event protocol and consent/legal basis"
+  - "Tax, lien, theft, arrears and cross-province checks"
+  - "Treasury/payment receipt integration and official certificate issuance"
+  - "Security, privacy, audit, exception handling and key rotation sign-off"
