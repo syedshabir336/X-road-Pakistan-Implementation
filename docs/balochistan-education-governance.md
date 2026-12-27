@@ -25,7 +25,8 @@ Status: synthetic pilot architecture; not an official government system or legal
 5. The issuing BISE verifies a BISE credential against its own register. IBCC attestation and equivalence are separate decisions and have separate case records.
 6. The issuing university verifies its transcript/degree against its own academic records. HEC degree attestation is a separate decision and has a separate case record.
 7. Revocation of an issuer credential invalidates linked attestation/equivalence cases, while preserving the audit trail.
-8. HEC recognition of an institution/campus/programme is not the same thing as professional accreditation by a statutory accreditation council. Those councils remain separate future integrations.
+8. BBISE and BBTE are distinct examination authorities. IBCC's published attestation rules cover eligible BISE and Board of Technical Education awards; the current API pilot models BBISE SSC/HSSC credentials only. BBTE/technical-diploma issuer verification and IBCC attestation are a separately scoped next integration.
+9. HEC recognition of an institution/campus/programme is not the same thing as professional accreditation by a statutory accreditation council. Those councils remain separate future integrations.
 
 ## Balochistan scope provisioning
 
