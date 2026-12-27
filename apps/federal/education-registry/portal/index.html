@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b3b35">
+<meta name="description" content="HEC higher education recognition and credential oversight portal — synthetic demonstration">
+<title>HEC | Higher Education Commission Portal</title>
+<link rel="stylesheet" href="/hec/styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/hec/" aria-label="HEC portal home"><span class="crest">HEC</span><span><strong>Higher Education Commission</strong><small>Islamabad · Pakistan</small></span></a><div class="top-actions"><span class="demo-tag">DEMO ENVIRONMENT</span><button id="signout" class="btn btn-quiet hidden">Sign out</button></div></header>
+<main class="wrap">
+<div class="notice"><strong>Prototype notice:</strong> Independent synthetic demonstration. Not an official HEC website or government service. Use fictional records only; never enter real student or institutional data.</div>
+<section id="login" class="login-layout"><div class="intro"><p class="eyebrow">NATIONAL HIGHER EDUCATION OVERSIGHT</p><h1>Recognition.<br><em>Quality. Trust.</em></h1><p>A unified workspace for university recognition, campus approvals, programme accreditation status and degree credential oversight.</p><div class="intro-points"><span>Secure role-based access</span><span>Auditable decisions</span><span>X-Road-ready service framework</span></div></div>
+<form id="login-form" class="panel login-panel"><div class="seal">HEC</div><p class="eyebrow">OFFICER ACCESS</p><h2>Sign in to HEC workspace</h2><p class="muted">Enter a provisioned HEC officer API key for this synthetic environment.</p><label>Officer API key<input name="api_key" type="password" autocomplete="off" required placeholder="Bearer key"></label><button class="btn btn-primary full">Open dashboard <span>→</span></button><p class="hint">The key is held in this browser tab's session storage and sent only to this registry API.</p><div id="login-error" class="error-text" role="alert"></div></form></section>
+<section id="workspace" class="hidden">
+<div class="page-heading"><div><p class="eyebrow">HEC OFFICER WORKSPACE</p><h1>National oversight dashboard</h1><p class="muted">Review recognition records and maintain an auditable decision trail.</p></div><span class="online"><i></i> Registry connected</span></div>
+<div class="stats" id="stats"><article class="stat"><small>Universities</small><strong>—</strong></article><article class="stat"><small>Pending campuses</small><strong>—</strong></article><article class="stat"><small>Pending programmes</small><strong>—</strong></article><article class="stat"><small>Degree credentials</small><strong>—</strong></article></div>
+<nav class="tabs" aria-label="HEC sections"><button class="tab active" data-view="overview">Overview</button><button class="tab" data-view="universities">Universities</button><button class="tab" data-view="campuses">Campus approvals</button><button class="tab" data-view="programmes">Programme recognition</button><button class="tab" data-view="credentials">Credentials</button><button class="tab" data-view="audit">Audit trail</button></nav>
+<div id="view" class="view"><div class="loading">Loading dashboard…</div></div>
+</section>
+<footer><span>Higher Education Commission · Framework prototype</span><span><a href="/docs" target="_blank" rel="noreferrer">API reference ↗</a> · <a href="/health">Service health ↗</a></span></footer>
+</main><div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="/hec/app.js" defer></script>
+</body></html>
