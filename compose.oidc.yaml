@@ -4,6 +4,7 @@ services:
     container_name: pakgov-oidc-provider
     environment:
       OIDC_DATABASE: /data/oidc.db
+      OIDC_ENVIRONMENT: ${OIDC_ENVIRONMENT:-development}
       OIDC_SIGNING_KEY: /data/signing-key.pem
       OIDC_PREVIOUS_SIGNING_KEYS: ${OIDC_PREVIOUS_SIGNING_KEYS:-}
       OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
