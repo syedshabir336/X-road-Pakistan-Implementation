@@ -5,6 +5,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 COPY portal ./portal
+COPY national-portal ./national-portal
 COPY university-portal ./university-portal
 COPY ibcc-portal ./ibcc-portal
 EXPOSE 8000
