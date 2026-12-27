@@ -200,7 +200,7 @@ BALOCHISTAN_CIVIL_XROAD_OPENAPI["paths"]["/api/v1/balochistan/domicile/xroad/ver
         "summary": "Verify an issued Local/Domicile certificate for an authorised HEC scholarship eligibility check",
         "description": "X-Road consumer allow-list required. Returns only verification status, certificate type, province and district code; never returns applicant identity or CNIC.",
         "parameters": [{"name": "X-Road-Client", "in": "header", "required": True, "schema": {"type": "string"}}],
-        "requestBody": {"required": True, "content": {"application/json": {"schema": {"type": "object", "required": ["certificate_type", "certificate_number", "cnic_last4", "consent_reference"], "properties": {"certificate_type": {"type": "string", "enum": ["LOCAL", "DOMICILE"]}, "certificate_number": {"type": "string"}, "identity_subject_ref": {"type": "string", "minLength": 8, "maxLength": 128}, "consent_reference": {"type": "string"}}}}}},
+        "requestBody": {"required": True, "content": {"application/json": {"schema": {"type": "object", "required": ["certificate_type", "certificate_number", "identity_subject_ref", "consent_reference"], "properties": {"certificate_type": {"type": "string", "enum": ["LOCAL", "DOMICILE"]}, "certificate_number": {"type": "string"}, "identity_subject_ref": {"type": "string", "minLength": 8, "maxLength": 128}, "consent_reference": {"type": "string"}}}}}},
         "responses": {"200": {"description": "Minimal certificate verification result"}, "403": {"description": "X-Road consumer not authorised"}}
     }
 }
