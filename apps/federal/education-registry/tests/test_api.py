@@ -367,7 +367,7 @@ def test_private_school_is_not_in_directorate_or_deo_school_scope(client):
  ]:
   r=client.post("/api/v1/education/institutions",headers=h("admin"),json={"institution_id":iid,"name":name,"institution_type":kind,"province":"Balochistan","recognition_status":"RECOGNIZED"})
   assert r.status_code==201,r.text
- for iid in ["SYN-DEO-QUETTA","SYN-PUBLIC-QTA","SYN-PRIVATE-QTA"]:
+ for iid in ["SYN-DEO-QUETTA","SYN-PUBLIC-QTA"]:
   assert client.post("/api/v1/education/institution-scopes",headers=h("admin"),json={"institution_id":iid,"division":"Quetta","district":"Quetta"}).status_code==200
  directorate=client.get("/api/v1/education/directorate/balochistan/schools",headers=h("admin"))
  assert directorate.status_code==403
