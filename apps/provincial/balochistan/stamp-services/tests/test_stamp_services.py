@@ -10,6 +10,7 @@ def client(tmp_path, monkeypatch):
     # gets a fresh SQLite file, including when run locally or in parallel CI.
     import app.main as service
 
+    monkeypatch.setenv("BALOCHISTAN_MFA_ENCRYPTION_KEY", "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=")
     original_engine = service.engine
     test_engine = create_engine(
         f"sqlite:///{tmp_path / 'stamp-services-test.db'}",
@@ -27,12 +28,56 @@ def client(tmp_path, monkeypatch):
 
 
 
-def officer_headers(client, monkeypatch):
-    monkeypatch.setenv("BALOCHISTAN_OFFICER_BOOTSTRAP_SECRET", "test-bootstrap-secret")
+def _totp_for_test(secret):
+    import base64
+    import hashlib
+    import hmac
+    import struct
+    import time
+    key = base64.b32decode(secret + "=" * ((8 - len(secret) % 8) % 8))
+    counter = int(time.time() // 30)
+    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    binary = struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF
+    return f"{binary % 1_000_000:06d}"
+
+
+def _finish_mfa_enrollment(client, access_token):
+    headers = {"Authorization": "Bearer " + access_token}
+    setup = client.post("/api/v1/balochistan/stamp-services/officer-mfa/setup", headers=headers)
+    assert setup.status_code == 200
+    secret = setup.json()["secret"]
+    confirmed = client.post("/api/v1/balochistan/stamp-services/officer-mfa/confirm",
+        headers=headers, json={"totp_code": _totp_for_test(secret)})
+    assert confirmed.status_code == 200
+    return secret
+
+
+def _login_with_mfa(client, username, password, monkeypatch):
+    import app.main as service
+    with service.SessionLocal() as db:
+        account = db.query(service.OfficerAccount).filter_by(username=username).one()
+        secret = service._officer_mfa_secret(account) if account.mfa_enabled else None
+    if secret is None:
+        initial = client.post("/api/v1/balochistan/stamp-services/officer-session",
+            json={"username": username, "password": password})
+        assert initial.status_code == 200
+        assert initial.json()["mfa_enrollment_required"] is True
+        secret = _finish_mfa_enrollment(client, initial.json()["access_token"])
     login = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
-        "username": "provincial-admin", "password": "test-admin-password-123"
+        "username": username, "password": password, "totp_code": _totp_for_test(secret)
     })
-    if login.status_code != 200:
+    assert login.status_code == 200
+    return {"Authorization": "Bearer " + login.json()["access_token"]}
+
+
+def officer_headers(client, monkeypatch):
+    monkeypatch.setenv("BALOCHISTAN_MFA_ENCRYPTION_KEY", "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=")
+    monkeypatch.setenv("BALOCHISTAN_OFFICER_BOOTSTRAP_SECRET", "test-bootstrap-secret")
+    import app.main as service
+    with service.SessionLocal() as db:
+        exists = db.query(service.OfficerAccount).filter_by(username="provincial-admin").first()
+    if exists is None:
         bootstrapped = client.post(
             "/api/v1/balochistan/stamp-services/officers/bootstrap",
             headers={"X-Bootstrap-Secret": "test-bootstrap-secret"},
@@ -40,11 +85,7 @@ def officer_headers(client, monkeypatch):
                   "password": "test-admin-password-123"},
         )
         assert bootstrapped.status_code == 201
-        login = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
-            "username": "provincial-admin", "password": "test-admin-password-123"
-        })
-    assert login.status_code == 200
-    return {"Authorization": "Bearer " + login.json()["access_token"]}
+    return _login_with_mfa(client, "provincial-admin", "test-admin-password-123", monkeypatch)
 
 
 
@@ -458,11 +499,7 @@ def test_officer_roles_district_scope_and_revocation(client, monkeypatch):
         "password": "reviewer-password-123", "role": "district_officer", "district": "Quetta",
     })
     assert created.status_code == 201
-    login = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
-        "username": "quetta-reviewer", "password": "reviewer-password-123",
-    })
-    assert login.status_code == 200
-    district_headers = {"Authorization": "Bearer " + login.json()["access_token"]}
+    district_headers = _login_with_mfa(client, "quetta-reviewer", "reviewer-password-123", monkeypatch)
 
     quetta = create_application(client)
     quetta_ref = quetta.json()["reference"]
@@ -514,6 +551,17 @@ def test_officer_bootstrap_is_one_time_and_passwords_are_not_returned(client, mo
     assert second.status_code == 409
     login = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
         "username": "root-admin", "password": "strong-password-123",
+    })
+    assert login.status_code == 200
+    assert login.json()["mfa_enrollment_required"] is True
+    _finish_mfa_enrollment(client, login.json()["access_token"])
+    secret = login.json()
+    import app.main as service
+    with service.SessionLocal() as db:
+        account = db.query(service.OfficerAccount).filter_by(username="root-admin").one()
+        totp_secret = service._officer_mfa_secret(account)
+    login = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
+        "username": "root-admin", "password": "strong-password-123", "totp_code": _totp_for_test(totp_secret),
     })
     assert login.status_code == 200
     listed = client.get("/api/v1/balochistan/stamp-services/officers",
