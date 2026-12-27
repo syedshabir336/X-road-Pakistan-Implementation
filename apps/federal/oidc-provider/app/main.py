@@ -56,10 +56,26 @@ def initialize():
         CREATE TABLE IF NOT EXISTS refresh(token TEXT PRIMARY KEY,sub TEXT,client TEXT,scope TEXT,expires INTEGER,used INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY,sub TEXT,action TEXT,outcome TEXT,at INTEGER);
         CREATE TABLE IF NOT EXISTS login_failures(username TEXT PRIMARY KEY,failures INTEGER NOT NULL,locked_until INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS oidc_clients(client_id TEXT PRIMARY KEY,secret_hash TEXT NOT NULL,roles TEXT NOT NULL,claims TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);
         """)
     with connect() as c:
         cols={row[1] for row in c.execute("PRAGMA table_info(tickets)").fetchall()}
         if "attempts" not in cols: c.execute("ALTER TABLE tickets ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
+    clients_raw=os.getenv("OIDC_CONFIDENTIAL_CLIENTS","").strip()
+    if clients_raw:
+        try: clients=json.loads(clients_raw)
+        except json.JSONDecodeError as exc: raise RuntimeError("OIDC_CONFIDENTIAL_CLIENTS must be valid JSON.") from exc
+        if not isinstance(clients,list): raise RuntimeError("OIDC_CONFIDENTIAL_CLIENTS must be a JSON array.")
+        with connect() as c:
+            for item in clients:
+                if not isinstance(item,dict) or not isinstance(item.get("client_id"),str) or not item["client_id"] or not isinstance(item.get("client_secret"),str) or len(item["client_secret"])<32:
+                    raise RuntimeError("Confidential clients need a client_id and a 32-character client_secret.")
+                roles=item.get("roles",[]); claims=item.get("claims",{})
+                reserved={"iss","sub","aud","exp","iat","nbf","jti","scope","roles","client_id"}
+                if not isinstance(roles,list) or not roles or not all(isinstance(role,str) and role for role in roles) or not isinstance(claims,dict) or reserved.intersection(claims):
+                    raise RuntimeError("Confidential client roles or claims are invalid.")
+                if not c.execute("SELECT 1 FROM oidc_clients WHERE client_id=?",(item["client_id"],)).fetchone():
+                    c.execute("INSERT INTO oidc_clients VALUES(?,?,?,?,1)",(item["client_id"],hash_password(item["client_secret"]),json.dumps(sorted(set(roles))),json.dumps(claims)))
     raw=os.getenv("OIDC_BOOTSTRAP_USERS","")
     if raw:
         users=json.loads(raw)
@@ -90,7 +106,7 @@ def health(): return {"status":"ok","classification":"SYNTHETIC"}
 
 @app.get("/.well-known/openid-configuration")
 def discovery():
-    return {"issuer":ISSUER,"authorization_endpoint":ISSUER+"/authorize","token_endpoint":ISSUER+"/token","userinfo_endpoint":ISSUER+"/userinfo","jwks_uri":ISSUER+"/.well-known/jwks.json","response_types_supported":["code"],"subject_types_supported":["public"],"id_token_signing_alg_values_supported":["RS256"],"scopes_supported":["openid","profile"],"token_endpoint_auth_methods_supported":["none"],"grant_types_supported":["authorization_code","refresh_token"],"code_challenge_methods_supported":["S256"]}
+    return {"issuer":ISSUER,"authorization_endpoint":ISSUER+"/authorize","token_endpoint":ISSUER+"/token","userinfo_endpoint":ISSUER+"/userinfo","jwks_uri":ISSUER+"/.well-known/jwks.json","response_types_supported":["code"],"subject_types_supported":["public"],"id_token_signing_alg_values_supported":["RS256"],"scopes_supported":["openid","profile","xroad.service"],"token_endpoint_auth_methods_supported":["none"],"grant_types_supported":["authorization_code","refresh_token","client_credentials"],"code_challenge_methods_supported":["S256"]}
 
 @app.get("/.well-known/jwks.json")
 def jwks():
@@ -138,6 +154,21 @@ async def token(request:Request,response:Response):
     response.headers["Pragma"]="no-cache"
     d=parse_qs((await request.body()).decode()); get=lambda k:(d.get(k) or [""])[0]
     client=get("client_id"); grant=get("grant_type"); now=int(time.time())
+    if grant=="client_credentials":
+        auth=request.headers.get("authorization","")
+        if not auth.startswith("Basic "): raise HTTPException(401,"client authentication required")
+        try:
+            decoded=base64.b64decode(auth[6:],validate=True).decode("utf-8")
+            machine_id,secret=decoded.split(":",1)
+        except Exception as exc: raise HTTPException(401,"invalid_client") from exc
+        with connect() as c:
+            machine=c.execute("SELECT * FROM oidc_clients WHERE client_id=? AND active=1",(machine_id,)).fetchone()
+            if not machine or not check_password(secret,machine["secret_hash"]): raise HTTPException(401,"invalid_client")
+            scope=get("scope") or "xroad.service"
+            if scope!="xroad.service": raise HTTPException(400,"invalid_scope")
+            machine_claims=json.loads(machine["claims"]); machine_roles=json.loads(machine["roles"])
+            access=sign({**machine_claims,"iss":ISSUER,"sub":"service:"+machine_id,"client_id":machine_id,"iat":now,"nbf":now-2,"exp":now+TTL,"jti":str(uuid.uuid4()),"aud":AUDIENCE,"scope":scope,"roles":machine_roles})
+        return {"access_token":access,"token_type":"Bearer","expires_in":TTL,"scope":scope}
     if client!=CLIENT_ID: raise HTTPException(400,"invalid_client")
     with connect() as c:
         if grant=="authorization_code":
