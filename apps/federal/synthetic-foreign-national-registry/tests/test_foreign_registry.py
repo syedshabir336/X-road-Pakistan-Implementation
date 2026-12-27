@@ -78,6 +78,17 @@ def test_native_foreign_national_lifecycle_and_xroad_assertions(client,monkeypat
  assert duplicate_registration.status_code==409
  reg_query={"registration_reference":registration.json()["registration_reference"],"province_code":"SD"}
  assert client.post("/api/v1/provincial-registrations/verify",headers=H,json=reg_query).json()["registration_status"]=="ACTIVE"
+ passport_suspended=client.post(f"/api/v1/registry/persons/{person_ref}/passports/status",headers=auth("FOREIGN_REGISTRY_OFFICER"),json={
+  **passport_query,"action":"SUSPEND","reason":"Synthetic passport security review"})
+ assert passport_suspended.status_code==200
+ assert client.post("/api/v1/passports/verify",headers=H,json=passport_query).json()["verified"] is False
+ assert client.post("/api/v1/visas/verify",headers=H,json=visa_query).json()["visa_status"]=="SUSPENDED"
+ assert client.post("/api/v1/provincial-registrations/verify",headers=H,json=reg_query).json()["registration_status"]=="SUSPENDED"
+ passport_reinstated=client.post(f"/api/v1/registry/persons/{person_ref}/passports/status",headers=auth("FOREIGN_REGISTRY_OFFICER"),json={
+  **passport_query,"action":"REINSTATE","reason":"Synthetic passport review completed"})
+ assert passport_reinstated.status_code==200
+ assert client.post("/api/v1/visas/verify",headers=H,json=visa_query).json()["visa_status"]=="VALID"
+ assert client.post("/api/v1/provincial-registrations/verify",headers=H,json=reg_query).json()["registration_status"]=="ACTIVE"
  suspended=client.post(f"/api/v1/registry/provincial-registrations/{reg_query['registration_reference']}/status",
   headers=auth("PROVINCIAL_REGISTRATION_OFFICER"),json={"action":"SUSPEND","reason":"Synthetic registration review pending"})
  assert suspended.status_code==200 and suspended.json()["status"]=="SUSPENDED"
