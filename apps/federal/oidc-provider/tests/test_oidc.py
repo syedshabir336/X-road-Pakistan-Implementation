@@ -82,3 +82,24 @@ def test_confidential_client_credentials_issue_service_token(tmp_path, monkeypat
         assert "id_token" not in response.json()
         bad = base64.b64encode(b"hie-provider-demo:incorrect-secret-value-long-enough").decode()
         assert client.post("/token",data={"grant_type":"client_credentials"},headers={"Authorization":"Basic "+bad}).status_code == 401
+
+
+def test_signing_key_rotation_publishes_old_and_new_keys_and_accepts_old_token(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "DB", str(tmp_path / "oidc.db"))
+    monkeypatch.setattr(api, "KEY", str(tmp_path / "signing.pem"))
+    monkeypatch.setattr(api, "ISSUER", "http://testserver/oidc")
+    monkeypatch.setattr(api, "AUDIENCE", "pakistan-xroad-apis")
+    monkeypatch.setenv("OIDC_PREVIOUS_SIGNING_KEYS", "")
+    monkeypatch.setenv("OIDC_BOOTSTRAP_USERS", "[]")
+    with TestClient(api.app) as client:
+        old_kid = api.KID
+        old_token = api.sign({"iss": api.ISSUER, "sub": "rotation-test", "aud": api.AUDIENCE, "iat": int(api.time.time()), "exp": int(api.time.time()) + 300, "roles": ["PATIENT"]})
+        archive, new_kid = api.rotate_signing_key(str(tmp_path / "keys"))
+        assert new_kid != old_kid
+        monkeypatch.setenv("OIDC_PREVIOUS_SIGNING_KEYS", archive)
+        api.initialize()
+        published = {key["kid"] for key in client.get("/.well-known/jwks.json").json()["keys"]}
+        assert published == {old_kid, new_kid}
+        assert client.get("/userinfo", headers={"Authorization": "Bearer " + old_token}).status_code == 200
+        new_token = api.sign({"iss": api.ISSUER, "sub": "new-token", "aud": api.AUDIENCE, "iat": int(api.time.time()), "exp": int(api.time.time()) + 300})
+        assert api.jwt.get_unverified_header(new_token)["kid"] == new_kid
