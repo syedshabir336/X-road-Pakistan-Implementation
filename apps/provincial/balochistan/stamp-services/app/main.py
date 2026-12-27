@@ -326,7 +326,7 @@ def officer_review(reference: str, decision: str, x_officer_key: str | None = He
         raise HTTPException(404, "Application not found")
     if decision not in ("APPROVE", "REJECT", "REVIEW"):
         raise HTTPException(422, "Decision must be APPROVE, REJECT or REVIEW")
-    if decision == "APPROVE" and record.status not in (ApplicationStatus.paid.value, ApplicationStatus.appointment_booked.value):
+    if decision == "APPROVE" and record.status not in (ApplicationStatus.paid.value, ApplicationStatus.appointment_requested.value):
         raise HTTPException(409, "Approval requires verified payment and, where applicable, the notary appointment workflow")
     record.status = {"APPROVE": ApplicationStatus.approved.value, "REJECT": ApplicationStatus.rejected.value, "REVIEW": ApplicationStatus.under_review.value}[decision]
     audit(db, reference, "OFFICER_" + decision, "PROVINCIAL_OFFICER")
