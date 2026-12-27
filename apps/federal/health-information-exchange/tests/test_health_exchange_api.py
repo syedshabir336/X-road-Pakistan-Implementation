@@ -173,3 +173,28 @@ def test_cross_hospital_patient_timeline_and_consent_allows_treating_hospital_to
         "/api/v1/clinicians/patients/demo-patient-0001/records",
         headers={"Authorization": "Bearer lahore-doctor-secret"}
     ).status_code == 403
+
+
+
+def test_npi_link_enables_patient_and_clinician_access_without_moving_records(client, monkeypatch):
+    add_record(client, "npi-linked-condition")
+    npi="npi-demo-0123456789abcdef0123456789abcdef"
+    monkeypatch.setenv("HEALTH_IDENTITY_LINK_TOKEN","link-secret")
+    link=client.post("/api/v1/identity-links",headers={"X-Identity-Link-Key":"link-secret"},
+        json={"npi":npi,"patient_key":"demo-patient-0001"})
+    assert link.status_code==201
+    assert client.post("/api/v1/identity-links",headers={"X-Identity-Link-Key":"link-secret"},
+        json={"npi":npi,"patient_key":"demo-patient-0001"}).status_code==201
+    assert client.post("/api/v1/identity-links",headers={"X-Identity-Link-Key":"wrong"},
+        json={"npi":"npi-demo-abcdef0123456789abcdef0123456789","patient_key":"demo-patient-0002"}).status_code==401
+    monkeypatch.setenv("HEALTH_PATIENT_TOKENS",json.dumps({"npi-patient-secret":npi}))
+    patient_headers={"Authorization":"Bearer npi-patient-secret"}
+    timeline=client.get(f"/api/v1/patients/{npi}/records",headers=patient_headers)
+    assert timeline.status_code==200 and timeline.json()["record_count"]==1
+    consent=client.post(f"/api/v1/patients/{npi}/consents",headers=patient_headers,json={
+        "organization_id":"hospital-demo-002","resource_types":["Condition"],
+        "expires_at":(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()})
+    assert consent.status_code==201
+    clinical=client.get(f"/api/v1/clinicians/patients/{npi}/records",
+        headers={"Authorization":"Bearer lahore-doctor-secret"})
+    assert clinical.status_code==200 and clinical.json()["record_count"]==1
