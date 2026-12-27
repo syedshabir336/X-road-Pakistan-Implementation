@@ -1,10 +1,15 @@
+import pytest
 from fastapi.testclient import TestClient
 from app.main import app
 
-client = TestClient(app)
+
+@pytest.fixture
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
 
 
-def create_application(service_type="AFFIDAVIT"):
+def create_application(client, service_type="AFFIDAVIT"):
     return client.post("/api/v1/balochistan/stamp-services/applications", json={
         "service_type": service_type,
         "instrument_code": "AFFIDAVIT_GENERAL",
@@ -17,7 +22,11 @@ def create_application(service_type="AFFIDAVIT"):
     })
 
 
-def test_health_and_catalogue_do_not_invent_fees():
+def test_health_and_catalogue_do_not_invent_fees(client):
+    import app.main as service
+    with service.SessionLocal() as db:
+        db.query(service.FeeSchedule).delete()
+        db.commit()
     assert client.get("/health").json()["mode"] == "SANDBOX"
     catalogue = client.get("/api/v1/balochistan/stamp-services/catalogue").json()
     assert catalogue["fee_status"] == "OFFICIAL_SCHEDULE_NOT_CONFIGURED"
@@ -25,8 +34,8 @@ def test_health_and_catalogue_do_not_invent_fees():
     assert catalogue["capabilities"]["treasury_payment"] is False
 
 
-def test_create_and_submit_application_without_fee_schedule():
-    created = create_application()
+def test_create_and_submit_application_without_fee_schedule(client):
+    created = create_application(client)
     assert created.status_code == 201
     ref = created.json()["reference"]
     submitted = client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/submit")
@@ -35,16 +44,16 @@ def test_create_and_submit_application_without_fee_schedule():
     assert submitted.json()["next_step"] == "PROVINCIAL_FEE_SCHEDULE_REQUIRED"
 
 
-def test_payment_is_not_marked_paid_without_treasury_integration():
-    created = create_application("STAMP_PAPER")
+def test_payment_is_not_marked_paid_without_treasury_integration(client):
+    created = create_application(client, "STAMP_PAPER")
     ref = created.json()["reference"]
     client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/submit")
     response = client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/payment-intent")
     assert response.status_code == 409  # no authorized fee schedule is configured
 
 
-def test_notary_appointment_is_not_misrepresented_as_notarization():
-    created = create_application("NOTARIZATION")
+def test_notary_appointment_is_not_misrepresented_as_notarization(client):
+    created = create_application(client, "NOTARIZATION")
     ref = created.json()["reference"]
     client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/submit")
     response = client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/appointment", json={
@@ -55,17 +64,17 @@ def test_notary_appointment_is_not_misrepresented_as_notarization():
     assert "notarization" in response.json()["notice"].lower()
 
 
-def test_unknown_application_is_404():
+def test_unknown_application_is_404(client):
     assert client.get("/api/v1/balochistan/stamp-services/applications/UNKNOWN").status_code == 404
 
 
-def test_officer_issuance_disabled_without_credentials():
-    created = create_application("STAMP_PAPER")
+def test_officer_issuance_disabled_without_credentials(client):
+    created = create_application(client, "STAMP_PAPER")
     ref = created.json()["reference"]
     response = client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/officer-review?decision=APPROVE")
     assert response.status_code == 503
 
-def test_authorized_officer_can_publish_a_notified_fee_schedule(monkeypatch):
+def test_authorized_officer_can_publish_a_notified_fee_schedule(client, monkeypatch):
     import app.main as service
     monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
     response = client.post("/api/v1/balochistan/stamp-services/fee-schedules", headers={
