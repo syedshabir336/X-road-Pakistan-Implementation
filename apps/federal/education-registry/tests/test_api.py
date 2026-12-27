@@ -35,6 +35,12 @@ def institution(c,iid,name,kind):
  r=c.post("/api/v1/education/institutions",headers=h("admin"),json={"institution_id":iid,"name":name,"institution_type":kind,"recognition_status":"RECOGNIZED"})
  assert r.status_code==201,r.text
 
+def approve_university_program(c, program="BS Computer Science", level="UNDERGRADUATE"):
+ submitted=c.post("/api/v1/education/program-recognitions",headers=h("uni"),json={"campus_code":"MAIN","program_code":"BSCS","program_title":program,"level":level,"valid_from":"2026-01-01","valid_until":"2035-12-31"})
+ assert submitted.status_code==201,submitted.text
+ decision=c.post(f"/api/v1/education/program-recognitions/{submitted.json()['recognition_id']}/decision",headers=h("hec"),json={"decision":"APPROVED","reason":"Synthetic program and campus approval"})
+ assert decision.status_code==200,decision.text
+
 def test_auth_required(client):
  assert client.get("/api/v1/education/audit").status_code==401
 
@@ -42,6 +48,7 @@ def test_full_school_bise_ibcc_university_hec_flow(client):
  institution(client,"SYN-SCHOOL-1","Synthetic School","SCHOOL")
  institution(client,"SYN-BISE-1","Synthetic Board","BISE")
  institution(client,"SYN-UNI-1","Synthetic University","UNIVERSITY")
+ approve_university_program(client)
  student={"student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student","date_of_birth":"2008-01-01"}
  assert client.post("/api/v1/education/students",headers=h("school"),json=student).status_code==201
  school=client.post("/api/v1/education/enrollments",headers=h("school"),json={"student_ref":student["student_ref"],"program":"Grade 9-10","level":"MATRIC","start_date":"2023-08-01"})
@@ -73,6 +80,24 @@ def test_full_school_bise_ibcc_university_hec_flow(client):
  assert len(all_history.json()["history"])==3
  public=client.get(f"/api/v1/education/credentials/{degree.json()['credential_id']}/public-verification")
  assert public.status_code==200 and "student_ref" not in public.json()
+
+def test_university_enrollment_requires_hec_program_approval(client):
+ institution(client,"SYN-UNI-1","Synthetic University","UNIVERSITY")
+ assert client.post("/api/v1/education/students",headers=h("uni"),json={"student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student"}).status_code==201
+ payload={"student_ref":"SYN-STU-0001","program":"BS Computer Science","level":"UNDERGRADUATE","start_date":"2027-01-01"}
+ assert client.post("/api/v1/education/enrollments",headers=h("uni"),json=payload).status_code==409
+ submitted=client.post("/api/v1/education/program-recognitions",headers=h("uni"),json={"campus_code":"MAIN","program_code":"BSCS","program_title":"BS Computer Science","level":"UNDERGRADUATE","valid_from":"2028-01-01","valid_until":"2030-12-31"})
+ assert submitted.status_code==201
+ rejected=client.post(f"/api/v1/education/program-recognitions/{submitted.json()['recognition_id']}/decision",headers=h("hec"),json={"decision":"REJECTED","reason":"Synthetic documentation incomplete"})
+ assert rejected.status_code==200
+ assert client.post("/api/v1/education/enrollments",headers=h("uni"),json=payload).status_code==409
+ approved=client.post("/api/v1/education/program-recognitions",headers=h("uni"),json={"campus_code":"MAIN","program_code":"BSCS-2","program_title":"BS Computer Science","level":"UNDERGRADUATE","valid_from":"2028-01-01","valid_until":"2030-12-31"})
+ decision=client.post(f"/api/v1/education/program-recognitions/{approved.json()['recognition_id']}/decision",headers=h("hec"),json={"decision":"APPROVED","reason":"Synthetic program approval"})
+ assert decision.status_code==200
+ assert client.post("/api/v1/education/enrollments",headers=h("uni"),json=payload).status_code==409
+ payload["start_date"]="2029-01-01"
+ assert client.post("/api/v1/education/enrollments",headers=h("uni"),json=payload).status_code==201
+
 
 def test_synthetic_identity_only(client):
  institution(client,"SYN-SCHOOL-1","Synthetic School","SCHOOL")
@@ -133,6 +158,7 @@ def test_student_cannot_apply_for_another_students_credential(client):
 
 def test_degree_requires_current_graduation_clearance(client):
  institution(client,"SYN-UNI-1","Synthetic University","UNIVERSITY")
+ approve_university_program(client)
  assert client.post("/api/v1/education/students",headers=h("uni"),json={"student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student"}).status_code==201
  enrollment=client.post("/api/v1/education/enrollments",headers=h("uni"),json={"student_ref":"SYN-STU-0001","program":"BS Computer Science","level":"UNDERGRADUATE","start_date":"2026-09-01"})
  eid=enrollment.json()["enrollment_id"]
