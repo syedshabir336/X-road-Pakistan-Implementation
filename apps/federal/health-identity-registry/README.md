@@ -71,3 +71,14 @@ Foreign-national registration calls passport and visa verification through the S
 The provider is `apps/federal/synthetic-foreign-national-registry`; it owns a separate synthetic database and is exposed only behind the SS3 mTLS ingress. Configure `FOREIGN_REGISTRY_INGRESS_TOKEN` and operator-provisioned ingress certificates, then follow [X-Road provider onboarding](../../../xroad/deployment/foreign-national-xroad-onboarding.md). The X-Road member/service registrations and ACLs still require operator action in the local Central Server.
 
 When SS2 or the provider service is unavailable, foreign-national verification fails closed with an upstream error. Emergency temporary identity creation remains available and is not blocked by immigration status.
+
+### X-Road provider activation
+
+The provider profile is deliberately fail-closed. Provision the ingress TLS certificate, SS3 internal TLS client certificate and private ingress token as described in [the ingress setup](../../../deploy/xroad-foreign-registry-ingress/README.md). Start the local consumer and provider Security Servers:
+
+```bash
+docker compose up -d cs ca ss2 health-identity-registry
+docker compose --profile xroad-foreign-registry up --build -d foreign-national-registry-api foreign-national-xroad-ingress ss3
+```
+
+Then register the proposed members/subsystems in the Central Server, configure SS3's information-system URL as `https://foreign-national-xroad-ingress:8443`, publish the service contract, and grant the exact operations to the NHI consumer on SS2. Until those operator steps are completed, X-Road verification returns an upstream error; there is no direct-provider or external-agency fallback.
