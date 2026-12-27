@@ -154,3 +154,30 @@ def test_authentication_and_token_endpoints_reject_oversized_form_bodies(tmp_pat
             headers={"Content-Type": "application/x-www-form-urlencoded"},
         )
         assert too_many_fields.status_code == 400
+
+
+def test_public_client_can_revoke_only_its_own_tokens(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "DB", str(tmp_path / "oidc.db"))
+    monkeypatch.setattr(api, "KEY", str(tmp_path / "signing.pem"))
+    monkeypatch.setattr(api, "ISSUER", "http://testserver/oidc")
+    monkeypatch.setattr(api, "CLIENT_ID", "sehat-portal")
+    monkeypatch.setattr(api, "AUDIENCE", "pakistan-xroad-apis")
+    monkeypatch.setenv("OIDC_REDIRECT_URIS", "http://testserver/student/")
+    monkeypatch.setenv("OIDC_BOOTSTRAP_USERS", '[{"username":"student","password":"a-long-test-password","display_name":"Synthetic Student","roles":["STUDENT"],"claims":{"education_role":"STUDENT","student_ref":"SYN-STU-0001"}}]')
+    verifier = "b" * 64
+    challenge = b64u(hashlib.sha256(verifier.encode()).digest())
+    with TestClient(api.app) as client:
+        params = {"response_type":"code","client_id":"sehat-portal","redirect_uri":"http://testserver/student/","scope":"openid profile","state":"s","nonce":"n","code_challenge":challenge,"code_challenge_method":"S256"}
+        page = client.get("/authorize",params=params)
+        ticket = re.search(r'name="ticket" value="([^"]+)"',page.text).group(1)
+        redirect = client.post("/login",data={"ticket":ticket,"username":"student","password":"a-long-test-password"},follow_redirects=False)
+        code = parse_qs(urlparse(redirect.headers["location"]).query)["code"][0]
+        tokens = client.post("/token",data={"grant_type":"authorization_code","client_id":"sehat-portal","redirect_uri":"http://testserver/student/","code":code,"code_verifier":verifier}).json()
+        denied = client.post("/revoke",data={"client_id":"another-public-client","token":tokens["refresh_token"]})
+        assert denied.status_code == 401
+        revoked_access = client.post("/revoke",data={"client_id":"sehat-portal","token":tokens["access_token"]})
+        assert revoked_access.status_code == 200
+        assert client.get("/userinfo",headers={"Authorization":"Bearer "+tokens["access_token"]}).status_code == 401
+        revoked_refresh = client.post("/revoke",data={"client_id":"sehat-portal","token":tokens["refresh_token"]})
+        assert revoked_refresh.status_code == 200
+        assert client.post("/token",data={"grant_type":"refresh_token","client_id":"sehat-portal","refresh_token":tokens["refresh_token"]}).status_code == 400
