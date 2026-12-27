@@ -1,6 +1,7 @@
 import importlib.util
 import tempfile
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -88,7 +89,7 @@ def test_vehicle_transfer_updates_platform_registry_only_after_verified_review(m
             event = {
                 "event_id": "EVENT-" + party, "transfer_reference": ref,
                 "party_reference": party, "provider_reference": "SYNTH-PROVIDER-1",
-                "outcome": "VERIFIED", "verified_at": "2026-12-27T12:00:00+00:00",
+                "outcome": "VERIFIED", "verified_at": datetime.now(timezone.utc).isoformat(),
             }
             event["signature"] = app.biometric_signature(
                 event["event_id"], ref, party, event["provider_reference"],
