@@ -95,6 +95,14 @@ def test_student_application_uses_provincial_authority_district_not_user_input(c
     assert result["eligibility_status"] == "ELIGIBLE"
     assert result["verified_district_code"] == "BA-DIST-QUETTA"
     assert "certificate_number" not in result
+    duplicate = client.post(
+        f"/api/v1/education/hec/scholarships/{draft['scholarship_id']}/applications",
+        headers=headers("student"),
+        json={"certificate_type": "LOCAL", "certificate_number": "SYN-LOCAL-0001",
+              "issuing_province": "BALOCHISTAN", "consent": True,
+              "consent_reference": "SYN-CONSENT-REF-0001"},
+    )
+    assert duplicate.status_code == 409
     mine = client.get("/api/v1/education/hec/scholarships/applications/mine", headers=headers("student"))
     assert len(mine.json()) == 1
 
