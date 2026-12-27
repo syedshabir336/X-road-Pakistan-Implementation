@@ -93,3 +93,28 @@ def test_authorized_officer_can_publish_a_notified_fee_schedule(client, monkeypa
     catalogue = client.get("/api/v1/balochistan/stamp-services/catalogue").json()
     assert catalogue["fee_status"] == "CONFIGURED"
     assert any(item["instrument_code"] == "TEST_INSTRUMENT" for item in catalogue["services"])
+
+
+
+def test_officer_review_handles_requested_appointment_without_fake_notarization(client, monkeypatch):
+    import app.main as service
+    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    created = create_application(client, "NOTARIZATION")
+    ref = created.json()["reference"]
+    client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/submit")
+    client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/appointment", json={
+        "appointment_at": "2026-12-30T10:00:00+05:00",
+        "appointment_location": "District notary office, Quetta"
+    })
+    reviewed = client.post(
+        f"/api/v1/balochistan/stamp-services/applications/{ref}/officer-review?decision=APPROVE",
+        headers={"X-Officer-Key": "test-officer-secret"},
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["status"] == "APPROVED"
+    issued = client.post(
+        f"/api/v1/balochistan/stamp-services/applications/{ref}/issue?document_reference=TEST-REF-001",
+        headers={"X-Officer-Key": "test-officer-secret"},
+    )
+    assert issued.status_code == 409
+    assert "Notarization cannot be self-issued" in issued.json()["detail"]
