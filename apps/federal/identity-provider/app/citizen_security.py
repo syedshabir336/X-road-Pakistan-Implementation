@@ -59,9 +59,8 @@ def require_citizen(authorization: str | None = Header(default=None), db: Sessio
         citizen_id = claims.get("citizen_id")
         if "CITIZEN" not in claims.get("roles", []) or not isinstance(citizen_id, str) or not citizen_id:
             raise HTTPException(status_code=403, detail="Citizen role and citizen_id claim required")
-        account = db.get(CitizenAccount, citizen_id)
         citizen = db.get(Citizen, citizen_id)
-        if account is None or citizen is None or citizen.identity_status != "ACTIVE":
+        if citizen is None or citizen.identity_status != "ACTIVE":
             raise HTTPException(status_code=403, detail="Citizen account is inactive or not activated")
         return citizen_id
     if scheme.lower() != "bearer" or not supplied:
