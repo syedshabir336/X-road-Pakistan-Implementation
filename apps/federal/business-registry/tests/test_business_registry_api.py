@@ -39,7 +39,9 @@ def test_oidc_applicant_identity_is_server_bound_and_records_are_owner_scoped(cl
             return {"sub":"applicant-001","roles":["CITIZEN"]}
         if authorization=="Bearer applicant-two":
             return {"sub":"applicant-002","roles":["CITIZEN"]}
-        return {"sub":"registrar-001","roles":["REGISTRAR"],"authority":"FEDERAL_SECP"}
+        if authorization=="Bearer registrar":
+            return {"sub":"registrar-001","roles":["REGISTRAR"],"authority":"FEDERAL_SECP"}
+        raise registry.HTTPException(status_code=401,detail="Invalid test token.")
     monkeypatch.setattr(registry,"verified_oidc",fake_verified_oidc)
     monkeypatch.setenv("BUSINESS_REGISTRY_ALLOW_UNAUTHENTICATED_DEMO","true")
     forged=payload()
@@ -403,3 +405,71 @@ def test_readiness_checks_database_connection(client):
         assert response.json()["detail"] == "Business registry database is unavailable."
     finally:
         registry.app.dependency_overrides.pop(registry.get_db, None)
+
+
+def test_applicant_dashboard_lists_only_owned_businesses_and_paginates(client,monkeypatch):
+    monkeypatch.setattr(registry,"OIDC_REQUIRED",True)
+    def fake_verified_oidc(authorization):
+        subjects={"Bearer applicant-one":"applicant-001","Bearer applicant-two":"applicant-002"}
+        if authorization in subjects:
+            return {"sub":subjects[authorization],"roles":["CITIZEN"]}
+        if authorization=="Bearer registrar":
+            return {"sub":"registrar-001","roles":["REGISTRAR"],"authority":"FEDERAL_SECP"}
+        raise registry.HTTPException(status_code=401,detail="Invalid test token.")
+    monkeypatch.setattr(registry,"verified_oidc",fake_verified_oidc)
+    one={"Authorization":"Bearer applicant-one"}
+    two={"Authorization":"Bearer applicant-two"}
+    first=payload(); first.pop("applicant_reference"); first["name"]="Applicant One Business"
+    second=payload(); second.pop("applicant_reference"); second["name"]="Applicant Two Business"
+    created_one=client.post("/api/v1/business-registry/businesses",headers=one,json=first)
+    created_two=client.post("/api/v1/business-registry/businesses",headers=two,json=second)
+    assert created_one.status_code==201 and created_two.status_code==201
+    first_id=created_one.json()["business_id"]
+    second_id=created_two.json()["business_id"]
+
+    own=client.get("/api/v1/business-registry/my/businesses",headers=one)
+    assert own.status_code==200
+    assert [item["business_id"] for item in own.json()]==[first_id]
+    assert own.json()[0]["applicant_reference"]=="applicant-001"
+    assert client.get("/api/v1/business-registry/my/businesses?limit=1&offset=1",headers=one).json()==[]
+    assert client.get(f"/api/v1/business-registry/my/businesses/{first_id}",headers=one).status_code==200
+    assert client.get(f"/api/v1/business-registry/my/businesses/{second_id}",headers=one).status_code==404
+    assert client.get("/api/v1/business-registry/my/businesses").status_code==401
+
+def test_applicant_dashboard_exposes_own_filing_and_ownership_history_only(client,monkeypatch):
+    monkeypatch.setattr(registry,"OIDC_REQUIRED",True)
+    def fake_verified_oidc(authorization):
+        if authorization=="Bearer applicant-one":
+            return {"sub":"applicant-001","roles":["BUSINESS_APPLICANT"]}
+        if authorization=="Bearer applicant-two":
+            return {"sub":"applicant-002","roles":["CITIZEN"]}
+        if authorization=="Bearer registrar":
+            return {"sub":"registrar-001","roles":["REGISTRAR"],"authority":"FEDERAL_SECP"}
+        raise registry.HTTPException(status_code=401,detail="Invalid test token.")
+    monkeypatch.setattr(registry,"verified_oidc",fake_verified_oidc)
+    applicant={"Authorization":"Bearer applicant-one"}
+    created=client.post("/api/v1/business-registry/businesses",headers=applicant,json=payload())
+    business_id=created.json()["business_id"]
+    assert client.post(f"/api/v1/business-registry/businesses/{business_id}/submit",headers=applicant).status_code==200
+    registrar={"Authorization":"Bearer registrar"}
+    assert client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=registrar,json={"action":"UNDER_REVIEW"}).status_code==200
+    assert client.post(f"/api/v1/business-registry/businesses/{business_id}/workflow",headers=registrar,json={"action":"ACTIVE"}).status_code==200
+    filing=client.post(f"/api/v1/business-registry/businesses/{business_id}/filings",headers=applicant,json={
+        "filing_type":"ANNUAL_RETURN","reporting_period":"2026","details":{"synthetic":True}})
+    assert filing.status_code==201 and filing.json()["submitted_by"]=="applicant-001"
+    change=client.post(f"/api/v1/business-registry/businesses/{business_id}/ownership-changes",headers=applicant,json={
+        "owners":[{"full_name":"Founder","identity_reference":"SYN-ID-1","role":"DIRECTOR","ownership_percent":100}],
+        "reason":"Synthetic ownership update"})
+    assert change.status_code==201 and change.json()["submitted_by"]=="applicant-001"
+    filings=client.get(f"/api/v1/business-registry/my/businesses/{business_id}/filings",headers=applicant)
+    changes=client.get(f"/api/v1/business-registry/my/businesses/{business_id}/ownership-changes",headers=applicant)
+    assert filings.status_code==200 and [x["filing_id"] for x in filings.json()]==[filing.json()["filing_id"]]
+    assert changes.status_code==200 and [x["change_id"] for x in changes.json()]==[change.json()["change_id"]]
+    other={"Authorization":"Bearer applicant-two"}
+    assert client.get(f"/api/v1/business-registry/my/businesses/{business_id}/filings",headers=other).status_code==404
+    assert client.get(f"/api/v1/business-registry/my/businesses/{business_id}/ownership-changes",headers=other).status_code==404
+
+def test_applicant_dashboard_is_unavailable_in_anonymous_demo_mode(client):
+    response=client.get("/api/v1/business-registry/my/businesses")
+    assert response.status_code==503
+    assert "authenticated OIDC identity" in response.json()["detail"]
