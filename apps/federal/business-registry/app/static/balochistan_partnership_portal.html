@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Balochistan Partnership Registration | National Business Registry</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#182230;background:#f4f6f8;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0}header{background:#123d35;color:white;padding:26px max(22px,calc((100% - 1040px)/2))}header p{margin:5px 0 0;color:#d7e7e1;font-size:14px}.eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:11px;font-weight:700;color:#a9c8bc}main{max-width:1040px;margin:26px auto;padding:0 20px 56px}.notice{border:1px solid #e6c77c;background:#fff9e9;border-radius:10px;padding:14px 16px;margin-bottom:18px;font-size:13px;line-height:1.55}.panel{background:white;border:1px solid #e1e6eb;border-radius:12px;padding:22px;margin:16px 0;box-shadow:0 2px 8px #172b3a08}h1{font-size:24px;margin:6px 0}h2{font-size:18px;margin:0 0 16px}h3{font-size:15px;margin:0 0 12px}.muted{color:#657382;font-size:13px;line-height:1.5}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px;margin-bottom:13px}.field.full{grid-column:1/-1}label{font-size:13px;font-weight:650}input,textarea,select{font:inherit;font-size:14px;padding:10px 11px;border:1px solid #cbd4dc;border-radius:7px;width:100%;background:white;color:#17212b}textarea{min-height:76px;resize:vertical}input:focus,textarea:focus,select:focus{outline:3px solid #d6e9e2;border-color:#32715f}.check{display:flex;align-items:flex-start;gap:9px;font-size:13px;margin:12px 0}.check input{width:auto;margin-top:2px}.actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.btn{border:0;border-radius:7px;padding:10px 14px;font-weight:650;cursor:pointer;background:#174d40;color:white}.btn.secondary{background:#e9eef1;color:#233342}.btn:disabled{opacity:.55;cursor:not-allowed}.partner{border:1px solid #e1e6eb;border-radius:9px;padding:14px;margin:12px 0}.partner-grid{display:grid;grid-template-columns:1.2fr 1.6fr .8fr;gap:10px}.status{display:inline-block;border-radius:20px;padding:4px 9px;background:#eef2f5;color:#405262;font-size:11px;font-weight:700}.application{border-top:1px solid #e7ebef;padding:15px 0}.application:first-child{border-top:0}.app-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.message{margin-top:12px;font-size:13px;white-space:pre-wrap}.error{color:#a12622}.success{color:#176343}.hidden{display:none!important}footer{font-size:12px;color:#697786;text-align:center;padding:20px}@media(max-width:650px){.grid,.partner-grid{grid-template-columns:1fr}header{padding:22px}main{padding:0 12px 40px}.panel{padding:16px}.app-head{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header><div class="eyebrow">Pakistan National Business Registry · Applicant service</div><h1>Balochistan partnership registration</h1><p>Prepare and track a partnership-firm application under the provincial Registrar's authority.</p></header>
+<main>
+<div class="notice"><strong>Prototype notice:</strong> This is a synthetic pilot interface, not an official government service or a legal registration channel. Use fictional names and addresses only. Do not enter CNICs, real personal data, confidential deeds, or real evidence. Binary document upload is not enabled; evidence records are metadata references only. The Registrar alone makes the statutory decision.</div>
+<section class="panel">
+<h2>Applicant session</h2>
+<p class="muted">This pilot expects a bearer token issued by an authorised OIDC identity provider. It is held only in this page's memory and is not saved in browser storage. Do not paste production credentials into an unapproved environment.</p>
+<div class="field"><label for="token">OIDC access token (pilot only)</label><input id="token" type="password" autocomplete="off" placeholder="Paste a short-lived synthetic test token"></div>
+<div class="actions"><button class="btn" id="connect">Load my applications</button><span class="muted" id="session">Not connected</span></div>
+</section>
+<section class="panel">
+<div class="app-head"><div><h2>My applications</h2><p class="muted">Only applications belonging to the authenticated applicant are shown.</p></div><button class="btn secondary" id="refresh">Refresh</button></div>
+<div id="applications"><p class="muted">Connect an applicant session to load applications.</p></div>
+</section>
+<section class="panel" id="editor">
+<div class="app-head"><div><h2 id="formTitle">Start a partnership application</h2><p class="muted">Fields reflect the section 58 particulars represented in this synthetic workflow.</p></div><span class="status">DRAFT</span></div>
+<form id="applicationForm">
+<div class="grid">
+<div class="field"><label for="firm">Firm name</label><input id="firm" required minlength="3" maxlength="200" placeholder="Fictional firm name"></div>
+<div class="field"><label for="duration">Duration of the firm</label><input id="duration" required placeholder="e.g. At will or stated term"></div>
+<div class="field full"><label for="principal">Principal place of business</label><textarea id="principal" required placeholder="Fictional business address"></textarea></div>
+<div class="field full"><label for="other">Other places of business (one per line)</label><textarea id="other" placeholder="Optional fictional branch addresses"></textarea></div>
+</div>
+<div class="app-head"><h3>Partners (minimum two)</h3><button type="button" class="btn secondary" id="addPartner">Add partner</button></div>
+<div id="partners"></div>
+<div class="field"><label for="signature">Signature arrangement</label><select id="signature"><option value="PARTNERS">All partners attest their signatures</option><option value="AUTHORISED_AGENTS">Authorised agents (requires legal authority details)</option></select></div>
+<div id="agentBox" class="field hidden"><label for="agents">Authorised agent details (JSON array; each item needs full_name and authority_reference)</label><textarea id="agents" placeholder='[{"full_name":"Synthetic Agent","authority_reference":"SYN-AUTH-001"}]'></textarea></div>
+<div class="field"><label for="evidence">Evidence metadata references (optional JSON array)</label><textarea id="evidence" placeholder='[]'></textarea><p class="muted">No files are uploaded or stored by this page. Each reference, if used, must contain category, file_name, media_type, 64-character SHA-256 digest, and storage_reference.</p></div>
+<label class="check"><input type="checkbox" id="verified" required><span>I affirm that prescribed verification has been completed for this synthetic application.</span></label>
+<label class="check"><input type="checkbox" id="declaration" required><span>I accept the applicant declaration for this synthetic pilot.</span></label>
+<div class="actions"><button class="btn" type="submit" id="save">Save draft</button><button class="btn secondary hidden" type="button" id="cancelEdit">Cancel edit</button></div>
+</form>
+<div id="message" class="message" role="status" aria-live="polite"></div>
+</section>
+<footer>National portal demonstrator · Jurisdiction: Balochistan · Statutory decision authority: Provincial Registrar</footer>
+</main>
+<script>
+(()=>{
+const base='/api/v1/business-registry/balochistan/partnership-applications';
+let token='',editingId=null,partnerCount=0,apps=[];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function headers(){return {'Authorization':'Bearer '+token,'Content-Type':'application/json'}}
+async function api(path,options={}){const r=await fetch(base+path,{...options,headers:{...headers(),...(options.headers||{})}});let data;try{data=await r.json()}catch{data={detail:await r.text()}}if(!r.ok)throw new Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail||data));return data}
+function message(text,error=false){$('message').textContent=text;$('message').className='message '+(error?'error':'success')}
+function addPartner(p={}){if(partnerCount>=100)return;partnerCount++;const n=partnerCount,div=document.createElement('div');div.className='partner';div.dataset.partner='1';div.innerHTML='<div class="app-head"><h3>Partner '+n+'</h3><button type="button" class="btn secondary remove">Remove</button></div><div class="partner-grid"><div class="field"><label>Full name</label><input class="p-name" required minlength="2" maxlength="160" value="'+esc(p.full_name||'')+'" placeholder="Fictional full name"></div><div class="field"><label>Address</label><input class="p-address" required minlength="5" maxlength="500" value="'+esc(p.address||'')+'" placeholder="Fictional address"></div><div class="field"><label>Joining date</label><input class="p-date" type="date" required value="'+esc(p.joined_on||'')+'"></div></div><div class="field"><label>Synthetic identity reference (optional; never a CNIC)</label><input class="p-ref" maxlength="80" value="'+esc(p.synthetic_identity_reference||'')+'" placeholder="SYN-P-001"></div><label class="check"><input class="p-sign" type="checkbox" '+(p.signature_attested?'checked':'')+'><span>Partner signature attested (pilot declaration)</span></label></div>';div.querySelector('.remove').addEventListener('click',()=>{div.remove();renumber()});$('partners').append(div);renumber()}
+function renumber(){[...$('partners').children].forEach((el,i)=>el.querySelector('h3').textContent='Partner '+(i+1));partnerCount=$('partners').children.length}
+function reset(){editingId=null;$('applicationForm').reset();$('partners').innerHTML='';partnerCount=0;addPartner();addPartner();$('formTitle').textContent='Start a partnership application';$('save').textContent='Save draft';$('cancelEdit').classList.add('hidden')}
+function collect(){const partners=[...$('partners').querySelectorAll('.partner')].map(el=>({full_name:el.querySelector('.p-name').value.trim(),address:el.querySelector('.p-address').value.trim(),joined_on:el.querySelector('.p-date').value,synthetic_identity_reference:el.querySelector('.p-ref').value.trim()||null,signature_attested:el.querySelector('.p-sign').checked}));let agents=[],evidence=[];try{agents=$('signature').value==='AUTHORISED_AGENTS'?JSON.parse($('agents').value||'[]'):[];evidence=JSON.parse($('evidence').value||'[]')}catch{throw new Error('Authorised-agent details and evidence metadata must be valid JSON.')}return {jurisdiction:'BALOCHISTAN',firm_name:$('firm').value.trim(),principal_place_of_business:$('principal').value.trim(),other_places_of_business:$('other').value.split('\n').map(x=>x.trim()).filter(Boolean),partners,firm_duration:$('duration').value.trim(),signature_mode:$('signature').value,authorised_agents:agents,prescribed_verification:{verified:true,method:'SYNTHETIC_APPLICANT_ATTESTATION'},evidence,applicant_declaration:{accepted:true,version:'balochistan-partnership-v1'}}}
+function edit(a){editingId=a.application_id;$('firm').value=a.firm_name;$('duration').value=a.firm_duration;$('principal').value=a.principal_place_of_business;$('other').value=(a.other_places_of_business||[]).join('\n');$('signature').value=a.signature_mode;$('agents').value=JSON.stringify(a.authorised_agents||[],null,2);$('evidence').value=JSON.stringify(a.evidence||[],null,2);$('partners').innerHTML='';partnerCount=0;(a.partners||[]).forEach(addPartner);$('verified').checked=!!a.prescribed_verification?.verified;$('declaration').checked=!!a.applicant_declaration?.accepted;$('formTitle').textContent='Edit application · '+a.application_id.slice(0,8);$('save').textContent='Save changes';$('cancelEdit').classList.remove('hidden');$('editor').scrollIntoView({behavior:'smooth'})}
+function render(){if(!apps.length){$('applications').innerHTML='<p class="muted">No applications found. Start a draft below.</p>';return}$('applications').innerHTML=apps.map(a=>'<div class="application"><div class="app-head"><div><strong>'+esc(a.firm_name)+'</strong><div class="muted">'+esc(a.application_id)+' · '+esc(a.updated_at||'')+'</div></div><span class="status">'+esc(a.status)+'</span></div>'+(a.registrar_note?'<p class="muted">Registrar note: '+esc(a.registrar_note)+'</p>':'')+(a.official_registration_number?'<p class="muted">Official number recorded by Registrar: '+esc(a.official_registration_number)+'</p>':'')+'<div class="actions">'+(['DRAFT','CORRECTION_REQUESTED'].includes(a.status)?'<button class="btn secondary" data-edit="'+esc(a.application_id)+'">Edit</button><button class="btn" data-submit="'+esc(a.application_id)+'">Submit to Registrar</button>':'')+'</div></div>').join('');$('applications').querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{const a=apps.find(x=>x.application_id===b.dataset.edit);if(a)edit(a)}));$('applications').querySelectorAll('[data-submit]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;try{await api('/'+encodeURIComponent(b.dataset.submit)+'/submit',{method:'POST'});message('Application submitted to the Balochistan Registrar.');await load()}catch(e){message(e.message,true);b.disabled=false}}))}
+async function load(){if(!token)throw new Error('Enter an OIDC pilot token first.');apps=await api('/mine');render();$('session').textContent='Authenticated session · '+apps.length+' application(s)'}
+$('connect').addEventListener('click',async()=>{token=$('token').value.trim();try{await load()}catch(e){$('session').textContent='Not connected';message(e.message,true)}});
+$('refresh').addEventListener('click',async()=>{try{await load()}catch(e){message(e.message,true)}});
+$('addPartner').addEventListener('click',()=>addPartner());
+$('signature').addEventListener('change',()=>{$('agentBox').classList.toggle('hidden',$('signature').value!=='AUTHORISED_AGENTS')});
+$('cancelEdit').addEventListener('click',reset);
+$('applicationForm').addEventListener('submit',async e=>{e.preventDefault();if(!token){message('Connect an applicant session first.',true);return}if($('partners').children.length<2){message('At least two partners are required.',true);return}const btn=$('save');btn.disabled=true;try{const payload=collect();const result=editingId?await api('/mine/'+encodeURIComponent(editingId),{method:'PUT',body:JSON.stringify(payload)}):await api('',{method:'POST',body:JSON.stringify(payload)});message(editingId?'Draft updated. Submit it again when ready.':'Draft saved. Review it in My applications and submit when ready.');reset();await load()}catch(e){message(e.message,true)}finally{btn.disabled=false}});
+reset();
+})();
+</script>
+</body></html>

@@ -11,6 +11,8 @@ from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import FileResponse
+from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import DateTime, ForeignKey, Index, JSON, String, Text, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, Session
@@ -338,5 +340,14 @@ def create_partnership_router(get_db, require_business_applicant, require_regist
         db.commit()
         db.refresh(record)
         return record
+
+    @router.get("/portal", include_in_schema=False)
+    def applicant_portal():
+        """Serve the synthetic applicant UI; authentication remains OIDC/API enforced."""
+        return FileResponse(
+            Path(__file__).parent / "static" / "balochistan_partnership_portal.html",
+            media_type="text/html",
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        )
 
     return router

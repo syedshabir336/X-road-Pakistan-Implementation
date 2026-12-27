@@ -169,3 +169,12 @@ def test_registrar_correction_can_be_edited_and_resubmitted(client, monkeypatch)
         headers=applicant_headers)
     assert resubmitted.status_code == 200
     assert resubmitted.json()["status"] == "SUBMITTED"
+
+
+def test_applicant_portal_is_served_without_cache(client):
+    response = client.get("/api/v1/business-registry/balochistan/partnership-applications/portal")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert response.headers["cache-control"] == "no-store"
+    assert "Balochistan partnership registration" in response.text
+    assert "synthetic" in response.text.lower()
