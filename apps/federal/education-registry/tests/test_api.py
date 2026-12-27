@@ -16,6 +16,7 @@ TOKENS = {
  "wifaq":{"actor_id":"wifaq-1","role":"MADRASA_BOARD_OFFICER","institution_id":"SYN-WIFAQ-1"},
  "student_madrasa":{"actor_id":"student-madrasa-1","role":"STUDENT","student_ref":"SYN-STU-MADRASA-1"},
  "student_madrasa_khasa":{"actor_id":"student-madrasa-khasa","role":"STUDENT","student_ref":"SYN-STU-MADRASA-KHASA-1"},
+ "student_madrasa_alia":{"actor_id":"student-madrasa-alia","role":"STUDENT","student_ref":"SYN-STU-MADRASA-ALIA-1"},
  "student_fbise":{"actor_id":"student-fbise-1","role":"STUDENT","student_ref":"SYN-STU-FBISE-1"},
  "board":{"actor_id":"board-1","role":"BOARD_OFFICER","institution_id":"SYN-BISE-1"},
  "bbte":{"actor_id":"bbte-1","role":"BOARD_OFFICER","institution_id":"SYN-BBTE-1"},
@@ -561,3 +562,62 @@ def test_wifaq_madrasa_qualification_ibcc_attestation_and_equivalence(client):
   "credential_id":khasa_credential.json()["credential_id"],"requested_equivalence":"HSSC",
   "additional_subjects_passed":["Urdu","English","Arabic","History"]})
  assert khasa_application.status_code==201,khasa_application.text
+
+
+def test_hec_deeni_alia_equivalence_requires_ibcc_and_bachelor_subjects(client):
+ institution(client,"SYN-MADRASA-1","Synthetic Madrasa","MADRASA")
+ institution(client,"SYN-WIFAQ-1","Wafaq-ul-Madaris Al-Arabia, Multan","WIFAQ_UL_MADARIS")
+ student={"student_ref":"SYN-STU-MADRASA-ALIA-1","identity_subject_ref":"SYN-SUBJECT-MADRASA-ALIA-1","display_name":"Synthetic Alia Applicant"}
+ assert client.post("/api/v1/education/students",headers=h("madrasa"),json=student).status_code==201
+ assert client.post("/api/v1/education/institution-affiliations",headers=h("admin"),
+  json={"institution_id":"SYN-MADRASA-1","board_institution_id":"SYN-WIFAQ-1"}).status_code==201
+
+ def issue(level, credential_type, number, award_date):
+  enrol=client.post("/api/v1/education/enrollments",headers=h("wifaq"),json={
+   "student_ref":student["student_ref"],"program":level,"level":level,"start_date":"2015-01-01"})
+  assert enrol.status_code==201,enrol.text
+  cred=client.post("/api/v1/education/credentials",headers=h("wifaq"),json={
+   "enrollment_id":enrol.json()["enrollment_id"],"credential_type":credential_type,
+   "credential_number":number,"title":level,"award_date":award_date,"source_hash":(number[-1].lower()*64)})
+  assert cred.status_code==201,cred.text
+  verified=client.post(f"/api/v1/education/credentials/{cred.json()['credential_id']}/verify",headers=h("wifaq"),
+   json={"decision":"VERIFIED","reason":"Synthetic Wifaq register matched"})
+  assert verified.status_code==200,verified.text
+  return cred.json()["credential_id"]
+
+ aama=issue("SANVIA_AAMA","SANVIA_AAMA_CERTIFICATE","SYN-HEC-AAMA-1","2017-01-01")
+ khasa=issue("SANVIA_KHASA","SANVIA_KHASA_CERTIFICATE","SYN-HEC-KHASA-1","2019-01-01")
+ alia=issue("SHAHADAT_UL_ALIA","SHAHADAT_UL_ALIA_CERTIFICATE","SYN-HEC-ALIA-1","2021-01-01")
+ aama_app=client.post("/api/v1/education/ibcc/applications",headers=h("student_madrasa_alia"),json={
+  "credential_id":aama,"requested_equivalence":"SSC","additional_subjects_passed":["Urdu","English","Pakistan Studies"]})
+ assert aama_app.status_code==201,aama_app.text
+ khasa_app=client.post("/api/v1/education/ibcc/applications",headers=h("student_madrasa_alia"),json={
+  "credential_id":khasa,"requested_equivalence":"HSSC","additional_subjects_passed":["Urdu","English","Arabic","History"]})
+ assert khasa_app.status_code==201,khasa_app.text
+ for app in (aama_app.json(),khasa_app.json()):
+  decision=client.post(f"/api/v1/education/ibcc/applications/{app['application_id']}/decision",headers=h("ibcc"),
+   json={"decision":"APPROVED","reason":"Synthetic IBCC equivalence review passed"})
+  assert decision.status_code==200,decision.text
+
+ base={
+  "credential_id":alia,"mode_of_study":"DARS_E_NIZAMI","e02_verified_by_nazim":True,
+  "identity_details_match":True,"sanad_copies_verified":True,"kashful_darajat_verified":True,
+  "yearwise_kashful_darajat_verified":True,"originals_submitted_by_courier":True,
+  "ibcc_aama_application_id":aama_app.json()["application_id"],
+  "ibcc_khasa_application_id":khasa_app.json()["application_id"],
+  "bachelor_english_passed":True,"bachelor_pakistan_studies_passed":True,
+  "sanad_periods":[
+   {"sanad":"SANVIA_AAMA","start_date":"2015-01-01","end_date":"2017-01-01"},
+   {"sanad":"SANVIA_KHASA","start_date":"2017-01-01","end_date":"2019-01-01"},
+   {"sanad":"SHAHADAT_UL_ALIA","start_date":"2019-01-01","end_date":"2021-01-01"}]}
+ missing_subject=client.post("/api/v1/education/hec/deeni-equivalence",headers=h("student_madrasa_alia"),
+  json={**base,"bachelor_pakistan_studies_passed":False})
+ assert missing_subject.status_code==422
+ application=client.post("/api/v1/education/hec/deeni-equivalence",headers=h("student_madrasa_alia"),json=base)
+ assert application.status_code==201,application.text
+ own=client.get("/api/v1/education/hec/deeni-equivalence",headers=h("student_madrasa_alia"))
+ assert own.status_code==200 and own.json()[0]["sanad_type"]=="SHAHADAT_UL_ALIA"
+ assert client.get("/api/v1/education/hec/deeni-equivalence",headers=h("hec")).json()[0]["application_id"]==application.json()["application_id"]
+ decision=client.post(f"/api/v1/education/hec/deeni-equivalence/{application.json()['application_id']}/decision",
+  headers=h("hec"),json={"decision":"APPROVED","reason":"Synthetic HEC documentary review passed"})
+ assert decision.status_code==200 and decision.json()["status"]=="APPROVED"
