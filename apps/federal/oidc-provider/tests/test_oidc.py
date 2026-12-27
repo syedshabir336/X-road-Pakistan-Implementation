@@ -61,3 +61,24 @@ def test_redirect_uri_must_be_registered(tmp_path, monkeypatch):
     with TestClient(api.app) as client:
         response = client.get("/authorize",params={"response_type":"code","client_id":"sehat-portal","redirect_uri":"https://attacker.invalid/callback","scope":"openid","state":"s","nonce":"n","code_challenge":"x"*43,"code_challenge_method":"S256"})
         assert response.status_code == 400
+
+def test_confidential_client_credentials_issue_service_token(tmp_path, monkeypatch):
+    import base64
+    monkeypatch.setattr(api, "DB", str(tmp_path / "oidc.db"))
+    monkeypatch.setattr(api, "KEY", str(tmp_path / "signing.pem"))
+    monkeypatch.setattr(api, "ISSUER", "http://testserver/oidc")
+    monkeypatch.setattr(api, "AUDIENCE", "pakistan-xroad-apis")
+    monkeypatch.setenv("OIDC_BOOTSTRAP_USERS", "[]")
+    secret = "client-secret-with-more-than-32-characters"
+    monkeypatch.setenv("OIDC_CONFIDENTIAL_CLIENTS", '[{"client_id":"hie-provider-demo","client_secret":"' + secret + '","roles":["PROVIDER"],"claims":{"provider_id":"demo-provider-1"}}]')
+    basic = base64.b64encode(("hie-provider-demo:" + secret).encode()).decode()
+    with TestClient(api.app) as client:
+        response = client.post("/token",data={"grant_type":"client_credentials","scope":"xroad.service"},headers={"Authorization":"Basic "+basic})
+        assert response.status_code == 200
+        claims = api.jwt.decode(response.json()["access_token"],api.PUBLIC,algorithms=["RS256"],issuer=api.ISSUER,audience=api.AUDIENCE)
+        assert claims["sub"] == "service:hie-provider-demo"
+        assert claims["roles"] == ["PROVIDER"]
+        assert claims["provider_id"] == "demo-provider-1"
+        assert "id_token" not in response.json()
+        bad = base64.b64encode(b"hie-provider-demo:incorrect-secret-value-long-enough").decode()
+        assert client.post("/token",data={"grant_type":"client_credentials"},headers={"Authorization":"Basic "+bad}).status_code == 401
