@@ -25,7 +25,6 @@ CONNECT_ARGS = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite")
 engine = create_engine(DATABASE_URL, connect_args=CONNECT_ARGS, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 TREASURY_WEBHOOK_SECRET = os.getenv("BALOCHISTAN_TREASURY_WEBHOOK_SECRET", "")
-OFFICER_API_KEY = os.getenv("BALOCHISTAN_STAMP_OFFICER_API_KEY", "")
 PAKISTAN_TZ = ZoneInfo("Asia/Karachi")
 
 
@@ -109,6 +108,48 @@ class AuditEvent(Base):
     event_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
+
+class OfficerAccount(Base):
+    __tablename__ = "stamp_officer_accounts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    display_name: Mapped[str] = mapped_column(String(160))
+    password_hash: Mapped[str] = mapped_column(String(256))
+    role: Mapped[str] = mapped_column(String(40), index=True)
+    district: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class OfficerSession(Base):
+    __tablename__ = "stamp_officer_sessions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    officer_id: Mapped[int] = mapped_column(Integer, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class OfficerLogin(BaseModel):
+    username: str = Field(min_length=3, max_length=80)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class OfficerBootstrap(BaseModel):
+    username: str = Field(min_length=3, max_length=80, pattern=r"^[a-zA-Z0-9._-]+$")
+    display_name: str = Field(min_length=2, max_length=160)
+    password: str = Field(min_length=12, max_length=256)
+
+
+class OfficerCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=80, pattern=r"^[a-zA-Z0-9._-]+$")
+    display_name: str = Field(min_length=2, max_length=160)
+    password: str = Field(min_length=12, max_length=256)
+    role: str = Field(pattern=r"^(district_officer|reviewer|fee_manager|issuer)$")
+    district: str | None = Field(default=None, min_length=2, max_length=80)
+
+
 class ApplicationCreate(BaseModel):
     service_type: ServiceType
     instrument_code: str = Field(min_length=2, max_length=80)
@@ -184,6 +225,147 @@ app = FastAPI(
 
 
 AUDIT_GENESIS_HASH = "0" * 64
+
+
+OFFICER_ROLES = {
+    "provincial_admin": {"officers.manage", "applications.audit", "applications.review", "fee_schedules.write", "documents.issue"},
+    "district_officer": {"applications.audit", "applications.review"},
+    "reviewer": {"applications.review"},
+    "fee_manager": {"fee_schedules.write"},
+    "issuer": {"documents.issue"},
+}
+PASSWORD_ITERATIONS = 310_000
+OFFICER_SESSION_HOURS = 8
+
+
+def _password_hash(password: str, salt: bytes | None = None) -> str:
+    salt = salt or secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS)
+    return f"pbkdf2_sha256\${PASSWORD_ITERATIONS}\${salt.hex()}\${digest.hex()}"
+
+
+def _password_matches(password: str, encoded: str) -> bool:
+    try:
+        scheme, rounds, salt_hex, expected = encoded.split("$", 3)
+        if scheme != "pbkdf2_sha256" or int(rounds) != PASSWORD_ITERATIONS:
+            return False
+        actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), int(rounds)).hex()
+        return hmac.compare_digest(actual, expected)
+    except (ValueError, TypeError):
+        return False
+
+
+def require_permission(permission: str):
+    def dependency(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        scheme, _, token = (authorization or "").partition(" ")
+        if scheme.lower() != "bearer" or not token:
+            raise HTTPException(401, "A valid officer bearer session is required")
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        session = db.scalar(select(OfficerSession).where(OfficerSession.token_hash == token_hash))
+        now = datetime.now(timezone.utc)
+        if session is None or session.revoked_at is not None:
+            raise HTTPException(401, "Officer session is invalid or revoked")
+        expires = session.expires_at
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        if expires <= now:
+            raise HTTPException(401, "Officer session has expired")
+        officer = db.get(OfficerAccount, session.officer_id)
+        if officer is None or not officer.active or officer.revoked_at is not None:
+            raise HTTPException(401, "Officer account is inactive or revoked")
+        if permission not in OFFICER_ROLES.get(officer.role, set()):
+            raise HTTPException(403, "Officer role does not permit this action")
+        return officer
+    return dependency
+
+
+def enforce_district_scope(officer: OfficerAccount, record: Application):
+    if officer.role != "provincial_admin" and officer.district != record.district:
+        raise HTTPException(403, "Officer is not authorized for this district")
+
+
+@app.post("/api/v1/balochistan/stamp-services/officers/bootstrap", status_code=201)
+def bootstrap_officer(payload: OfficerBootstrap, x_bootstrap_secret: str | None = Header(default=None), db: Session = Depends(get_db)):
+    configured = os.getenv("BALOCHISTAN_OFFICER_BOOTSTRAP_SECRET", "")
+    if not configured:
+        raise HTTPException(503, "Officer bootstrap is disabled until BALOCHISTAN_OFFICER_BOOTSTRAP_SECRET is configured")
+    if not x_bootstrap_secret or not hmac.compare_digest(configured, x_bootstrap_secret):
+        raise HTTPException(401, "Invalid bootstrap credential")
+    if db.scalar(select(OfficerAccount.id).limit(1)) is not None:
+        raise HTTPException(409, "Officer bootstrap has already been completed")
+    account = OfficerAccount(username=payload.username.lower(), display_name=payload.display_name,
+        password_hash=_password_hash(payload.password), role="provincial_admin", district=None, active=True)
+    db.add(account)
+    db.commit()
+    return {"username": account.username, "role": account.role, "active": account.active}
+
+
+@app.post("/api/v1/balochistan/stamp-services/officers", status_code=201)
+def create_officer(payload: OfficerCreate, actor: OfficerAccount = Depends(require_permission("officers.manage")), db: Session = Depends(get_db)):
+    if payload.role == "district_officer" and not payload.district:
+        raise HTTPException(422, "A district is required for district officers")
+    if payload.role != "district_officer" and payload.district:
+        raise HTTPException(422, "District scope is only valid for district_officer accounts")
+    if db.scalar(select(OfficerAccount.id).where(OfficerAccount.username == payload.username.lower())) is not None:
+        raise HTTPException(409, "Officer username already exists")
+    account = OfficerAccount(username=payload.username.lower(), display_name=payload.display_name,
+        password_hash=_password_hash(payload.password), role=payload.role, district=payload.district, active=True)
+    db.add(account)
+    db.commit()
+    return {"username": account.username, "display_name": account.display_name, "role": account.role,
+        "district": account.district, "active": account.active}
+
+
+@app.get("/api/v1/balochistan/stamp-services/officers")
+def list_officers(actor: OfficerAccount = Depends(require_permission("officers.manage")), db: Session = Depends(get_db)):
+    accounts = db.scalars(select(OfficerAccount).order_by(OfficerAccount.username)).all()
+    return {"officers": [{"username": x.username, "display_name": x.display_name, "role": x.role,
+        "district": x.district, "active": x.active, "created_at": x.created_at} for x in accounts]}
+
+
+@app.delete("/api/v1/balochistan/stamp-services/officers/{username}")
+def revoke_officer(username: str, actor: OfficerAccount = Depends(require_permission("officers.manage")), db: Session = Depends(get_db)):
+    account = db.scalar(select(OfficerAccount).where(OfficerAccount.username == username.lower()))
+    if account is None:
+        raise HTTPException(404, "Officer account not found")
+    if account.id == actor.id:
+        raise HTTPException(409, "Administrators cannot revoke their own account")
+    account.active = False
+    account.revoked_at = datetime.now(timezone.utc)
+    sessions = db.scalars(select(OfficerSession).where(OfficerSession.officer_id == account.id, OfficerSession.revoked_at.is_(None))).all()
+    for item in sessions:
+        item.revoked_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"username": account.username, "active": False, "revoked_sessions": len(sessions)}
+
+
+@app.post("/api/v1/balochistan/stamp-services/officer-session")
+def officer_login(payload: OfficerLogin, db: Session = Depends(get_db)):
+    account = db.scalar(select(OfficerAccount).where(OfficerAccount.username == payload.username.lower()))
+    if account is None or not account.active or account.revoked_at is not None or not _password_matches(payload.password, account.password_hash):
+        raise HTTPException(401, "Invalid officer username or password")
+    token = secrets.token_urlsafe(32)
+    expires = datetime.now(timezone.utc) + __import__("datetime").timedelta(hours=OFFICER_SESSION_HOURS)
+    db.add(OfficerSession(officer_id=account.id, token_hash=hashlib.sha256(token.encode("utf-8")).hexdigest(), expires_at=expires))
+    db.commit()
+    return {"access_token": token, "token_type": "bearer", "expires_at": expires,
+        "officer": {"username": account.username, "display_name": account.display_name, "role": account.role, "district": account.district}}
+
+
+@app.delete("/api/v1/balochistan/stamp-services/officer-session")
+def officer_logout(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(401, "A valid officer bearer session is required")
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    session = db.scalar(select(OfficerSession).where(OfficerSession.token_hash == token_hash))
+    if session is None or session.revoked_at is not None:
+        raise HTTPException(401, "Officer session is invalid or revoked")
+    session.revoked_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"revoked": True}
+
+
 
 
 def _audit_timestamp(value: datetime) -> str:
@@ -263,11 +445,6 @@ def verify_audit_chain(events: list[AuditEvent]) -> dict[str, Any]:
     }
 
 
-def require_officer(key: str | None):
-    if not OFFICER_API_KEY:
-        raise HTTPException(503, "Officer actions are disabled until a provincial officer credential is configured")
-    if not key or not hmac.compare_digest(key, OFFICER_API_KEY):
-        raise HTTPException(401, "Invalid provincial officer credential")
 
 
 @app.get("/health")
@@ -294,8 +471,7 @@ def catalogue(db: Session = Depends(get_db)):
 
 
 @app.post("/api/v1/balochistan/stamp-services/fee-schedules", status_code=201)
-def create_fee_schedule(payload: FeeScheduleCreate, x_officer_key: str | None = Header(default=None), db: Session = Depends(get_db)):
-    require_officer(x_officer_key)
+def create_fee_schedule(payload: FeeScheduleCreate, officer: OfficerAccount = Depends(require_permission("fee_schedules.write")), db: Session = Depends(get_db)):
     start = date.fromisoformat(payload.effective_from)
     end = date.fromisoformat(payload.effective_to) if payload.effective_to else None
     if end is not None and end < start:
@@ -356,13 +532,13 @@ def get_application(reference: str, db: Session = Depends(get_db)):
 def get_application_audit(
     reference: str,
     limit: int = Query(default=50, ge=1, le=100),
-    x_officer_key: str | None = Header(default=None),
+    officer: OfficerAccount = Depends(require_permission("applications.audit")),
     db: Session = Depends(get_db),
 ):
-    require_officer(x_officer_key)
     record = db.scalar(select(Application).where(Application.reference == reference))
     if record is None:
         raise HTTPException(404, "Application not found")
+    enforce_district_scope(officer, record)
     all_events = db.scalars(
         select(AuditEvent)
         .where(AuditEvent.application_ref == reference)
@@ -483,27 +659,27 @@ def request_appointment(reference: str, payload: AppointmentCreate, db: Session 
 
 
 @app.post("/api/v1/balochistan/stamp-services/applications/{reference}/officer-review")
-def officer_review(reference: str, decision: str, x_officer_key: str | None = Header(default=None), db: Session = Depends(get_db)):
-    require_officer(x_officer_key)
+def officer_review(reference: str, decision: str, officer: OfficerAccount = Depends(require_permission("applications.review")), db: Session = Depends(get_db)):
     record = db.scalar(select(Application).where(Application.reference == reference))
     if record is None:
         raise HTTPException(404, "Application not found")
+    enforce_district_scope(officer, record)
     if decision not in ("APPROVE", "REJECT", "REVIEW"):
         raise HTTPException(422, "Decision must be APPROVE, REJECT or REVIEW")
     if decision == "APPROVE" and record.status not in (ApplicationStatus.paid.value, ApplicationStatus.appointment_requested.value):
         raise HTTPException(409, "Approval requires verified payment and, where applicable, the notary appointment workflow")
     record.status = {"APPROVE": ApplicationStatus.approved.value, "REJECT": ApplicationStatus.rejected.value, "REVIEW": ApplicationStatus.under_review.value}[decision]
-    audit(db, reference, "OFFICER_" + decision, "PROVINCIAL_OFFICER")
+    audit(db, reference, "OFFICER_" + decision, officer.username)
     db.commit()
     return {"reference": reference, "status": record.status}
 
 
 @app.post("/api/v1/balochistan/stamp-services/applications/{reference}/issue")
-def issue_document(reference: str, document_reference: str = Query(min_length=6, max_length=120), x_officer_key: str | None = Header(default=None), db: Session = Depends(get_db)):
-    require_officer(x_officer_key)
+def issue_document(reference: str, document_reference: str = Query(min_length=6, max_length=120), officer: OfficerAccount = Depends(require_permission("documents.issue")), db: Session = Depends(get_db)):
     record = db.scalar(select(Application).where(Application.reference == reference))
     if record is None:
         raise HTTPException(404, "Application not found")
+    enforce_district_scope(officer, record)
     if record.status != ApplicationStatus.approved.value:
         raise HTTPException(409, "Only an approved application can be issued")
     if record.service_type == ServiceType.notarization.value:
@@ -512,7 +688,7 @@ def issue_document(reference: str, document_reference: str = Query(min_length=6,
         raise HTTPException(409, "Verified provincial treasury receipt is required")
     record.issued_document_ref = document_reference
     record.status = ApplicationStatus.issued.value
-    audit(db, reference, "DOCUMENT_ISSUED", "PROVINCIAL_OFFICER", {"document_reference": document_reference})
+    audit(db, reference, "DOCUMENT_ISSUED", officer.username, {"document_reference": document_reference})
     db.commit()
     return {"reference": reference, "status": record.status, "document_reference": document_reference}
 
