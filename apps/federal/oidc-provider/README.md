@@ -127,7 +127,7 @@ Emergency disable/re-enrollment is an offline administrator operation and must f
 
     docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin mfa-disable --username demo.admin
 
-Disabling MFA removes the enrolled seed and recovery codes. A privileged account remains blocked from login until it is enrolled and confirmed again. This command does not replace identity verification or dual-control procedures for real systems.
+Disabling MFA removes the enrolled seed and recovery codes and revokes that user's access sessions, refresh tokens and unused authorization codes. A privileged account remains blocked from login until it is enrolled and confirmed again. This command does not replace identity verification or dual-control procedures for real systems.
 
 MFA does not by itself provide phishing resistance; TOTP can be phished. Production deployments should evaluate WebAuthn/FIDO2, hardware-backed credentials, rate limiting at the edge, secure recovery workflows, key backup/rotation, and independent security review. No production assurance is implied.
 
