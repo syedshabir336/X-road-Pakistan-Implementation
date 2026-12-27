@@ -220,3 +220,39 @@ def test_expired_recognition_can_be_renewed_with_new_record(client):
  assert renewal.status_code==201,renewal.text
  pending=client.post("/api/v1/education/program-recognitions",headers=h("uni"),json={"campus_code":"MAIN","program_code":"BSCS","program_title":"BS Computer Science","level":"UNDERGRADUATE","valid_from":"2031-01-01","valid_until":"2035-12-31"})
  assert pending.status_code==409
+
+
+def test_hec_can_suspend_and_reinstate_university_institution(client):
+ institution(client,"SYN-UNI-1","Synthetic University","UNIVERSITY")
+ suspended=client.post("/api/v1/education/institutions/SYN-UNI-1/status",headers=h("hec"),json={"action":"SUSPEND","reason":"Synthetic institutional compliance review"})
+ assert suspended.status_code==200 and suspended.json()["recognition_status"]=="SUSPENDED"
+ blocked=client.post("/api/v1/education/students",headers=h("uni"),json={"student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student"})
+ assert blocked.status_code==403
+ assert client.post("/api/v1/education/institutions/SYN-UNI-1/status",headers=h("hec"),json={"action":"SUSPEND","reason":"Repeated suspension"}).status_code==409
+ reinstated=client.post("/api/v1/education/institutions/SYN-UNI-1/status",headers=h("hec"),json={"action":"REINSTATE","reason":"Synthetic review closed"})
+ assert reinstated.status_code==200 and reinstated.json()["recognition_status"]=="RECOGNIZED"
+ assert client.post("/api/v1/education/students",headers=h("uni"),json={"student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student"}).status_code==201
+ assert client.post("/api/v1/education/institutions/SYN-SCHOOL-1/status",headers=h("hec"),json={"action":"SUSPEND","reason":"Wrong authority scope"}).status_code==404
+ audit=client.get("/api/v1/education/audit",headers=h("admin")).json()
+ assert any(item["action"]=="INSTITUTION_SUSPENDED" for item in audit)
+ assert any(item["action"]=="INSTITUTION_REINSTATED" for item in audit)
+
+
+def test_issuing_board_can_revoke_credential_and_public_status_updates(client):
+ institution(client,"SYN-SCHOOL-1","Synthetic School","SCHOOL")
+ institution(client,"SYN-BISE-1","Synthetic Board","BISE")
+ student={"student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student"}
+ assert client.post("/api/v1/education/students",headers=h("school"),json=student).status_code==201
+ enrollment=client.post("/api/v1/education/enrollments",headers=h("board"),json={"student_ref":student["student_ref"],"program":"BISE Matric Examination","level":"MATRIC","start_date":"2025-01-01"})
+ credential=client.post("/api/v1/education/credentials",headers=h("board"),json={"enrollment_id":enrollment.json()["enrollment_id"],"credential_type":"MATRIC_CERTIFICATE","credential_number":"SYN-REVOKE-0001","title":"Matriculation Certificate","award_date":"2025-06-01","source_hash":"f"*64})
+ cid=credential.json()["credential_id"]
+ assert client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("ibcc"),json={"decision":"VERIFIED","reason":"Synthetic credential matched"}).status_code==200
+ assert client.post(f"/api/v1/education/credentials/{cid}/revoke",headers=h("uni"),json={"reason":"Not issuer"}).status_code==403
+ revoked=client.post(f"/api/v1/education/credentials/{cid}/revoke",headers=h("board"),json={"reason":"Synthetic source record correction required"})
+ assert revoked.status_code==200 and revoked.json()["verification_status"]=="REVOKED"
+ assert client.get(f"/api/v1/education/credentials/{cid}/public-verification").json()["verification_status"]=="REVOKED"
+ assert client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("ibcc"),json={"decision":"VERIFIED","reason":"Attempt to restore revoked credential"}).status_code==409
+ assert client.post(f"/api/v1/education/credentials/{cid}/revoke",headers=h("board"),json={"reason":"Repeated revocation"}).status_code==409
+ assert client.post("/api/v1/education/ibcc/applications",headers=h("student"),json={"credential_id":cid,"requested_equivalence":"SSC"}).status_code==409
+ audit=client.get("/api/v1/education/audit",headers=h("admin")).json()
+ assert any(item["action"]=="CREDENTIAL_REVOKED" and item["resource_id"]==cid for item in audit)
