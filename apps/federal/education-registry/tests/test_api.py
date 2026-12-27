@@ -13,6 +13,7 @@ TOKENS = {
  "ibcc":{"actor_id":"ibcc-1","role":"IBCC_OFFICER"},
  "uni":{"actor_id":"uni-1","role":"UNIVERSITY_REGISTRAR","institution_id":"SYN-UNI-1"},
  "hec":{"actor_id":"hec-1","role":"HEC_OFFICER"},
+ "student":{"actor_id":"student-1","role":"STUDENT","student_ref":"SYN-STU-0001"},
 }
 @pytest.fixture()
 def client(monkeypatch):
@@ -87,3 +88,39 @@ def test_board_cannot_issue_for_school_enrollment(client):
  school=client.post("/api/v1/education/enrollments",headers=h("school"),json={"student_ref":"SYN-STU-1","program":"School","level":"MATRIC","start_date":"2024-01-01"})
  r=client.post("/api/v1/education/credentials",headers=h("board"),json={"enrollment_id":school.json()["enrollment_id"],"credential_type":"MATRIC_CERTIFICATE","credential_number":"SYN-BOARD-1","title":"Matric","award_date":"2025-01-01","source_hash":"a"*64})
  assert r.status_code==403
+
+
+def test_ibcc_equivalence_application_lifecycle(client):
+ institution(client,"SYN-SCHOOL-1","Synthetic School","SCHOOL")
+ institution(client,"SYN-BISE-1","Synthetic Board","BISE")
+ student={"student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student"}
+ assert client.post("/api/v1/education/students",headers=h("school"),json=student).status_code==201
+ board=client.post("/api/v1/education/enrollments",headers=h("board"),json={"student_ref":student["student_ref"],"program":"BISE Matric Examination","level":"MATRIC","start_date":"2025-01-01"})
+ assert board.status_code==201
+ credential=client.post("/api/v1/education/credentials",headers=h("board"),json={"enrollment_id":board.json()["enrollment_id"],"credential_type":"MATRIC_CERTIFICATE","credential_number":"SYN-BISE-EQ-0001","title":"Matriculation Certificate","award_date":"2025-06-01","source_hash":"c"*64})
+ assert credential.status_code==201
+ cid=credential.json()["credential_id"]
+ before=client.post("/api/v1/education/ibcc/applications",headers=h("student"),json={"credential_id":cid,"requested_equivalence":"SSC / Grade 10","purpose":"University admission"})
+ assert before.status_code==409
+ verified=client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("ibcc"),json={"decision":"VERIFIED","reason":"Synthetic board record matched"})
+ assert verified.status_code==200
+ application=client.post("/api/v1/education/ibcc/applications",headers=h("student"),json={"credential_id":cid,"requested_equivalence":"SSC / Grade 10","purpose":"University admission"})
+ assert application.status_code==201,application.text
+ aid=application.json()["application_id"]
+ assert client.get("/api/v1/education/ibcc/applications",headers=h("student")).json()[0]["application_id"]==aid
+ assert client.get("/api/v1/education/ibcc/applications",headers=h("ibcc")).status_code==200
+ decision=client.post(f"/api/v1/education/ibcc/applications/{aid}/decision",headers=h("ibcc"),json={"decision":"APPROVED","reason":"Synthetic equivalence criteria satisfied"})
+ assert decision.status_code==200 and decision.json()["status"]=="APPROVED"
+ duplicate=client.post(f"/api/v1/education/ibcc/applications/{aid}/decision",headers=h("ibcc"),json={"decision":"REJECTED","reason":"Second decision attempt"})
+ assert duplicate.status_code==409
+
+
+def test_student_cannot_apply_for_another_students_credential(client):
+ institution(client,"SYN-SCHOOL-1","Synthetic School","SCHOOL")
+ institution(client,"SYN-BISE-1","Synthetic Board","BISE")
+ assert client.post("/api/v1/education/students",headers=h("school"),json={"student_ref":"SYN-STU-0002","identity_subject_ref":"SYN-SUBJECT-0002","display_name":"Other Synthetic Student"}).status_code==201
+ board=client.post("/api/v1/education/enrollments",headers=h("board"),json={"student_ref":"SYN-STU-0002","program":"BISE Matric Examination","level":"MATRIC","start_date":"2025-01-01"})
+ credential=client.post("/api/v1/education/credentials",headers=h("board"),json={"enrollment_id":board.json()["enrollment_id"],"credential_type":"MATRIC_CERTIFICATE","credential_number":"SYN-BISE-EQ-0002","title":"Matriculation Certificate","award_date":"2025-06-01","source_hash":"d"*64})
+ assert credential.status_code==201
+ result=client.post("/api/v1/education/ibcc/applications",headers=h("student"),json={"credential_id":credential.json()["credential_id"],"requested_equivalence":"SSC"})
+ assert result.status_code==404
