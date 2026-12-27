@@ -83,7 +83,7 @@ def test_private_ingress_token_binds_forwarded_xroad_identity(monkeypatch):
         response = client.get(
             "/api/v1/education/credentials/synthetic-credential-001/public-verification",
             headers={
-                "X-Trusted-Ingress-Token": "test-only-ingress-secret",
+                "X-Trusted-Ingress-Token": "test-only-ingress-secret-0123456789-abcdef",
                 "X-Road-Client": CLIENT,
                 "X-Road-Service": SERVICE_ID,
                 "X-Road-Id": "test-correlation-001",
