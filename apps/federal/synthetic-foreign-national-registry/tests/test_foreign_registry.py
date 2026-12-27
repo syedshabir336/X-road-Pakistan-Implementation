@@ -23,3 +23,12 @@ def test_provider_rejects_calls_without_xroad_member_context(client):
 def test_unknown_synthetic_passport_is_not_verified(client):
  p={"passport_number":"DEMO-NOT-FOUND","issuing_country":"US"}
  assert client.post("/api/v1/passports/verify",headers=H,json=p).json()["verified"] is False
+
+def test_expired_visa_is_reported_by_provider(client):
+ p={"passport_number":"DEMO-VERIFIED","issuing_country":"US","visa_reference":"DEMO-VISA-002"}
+ result=client.post("/api/v1/visas/verify",headers=H,json=p).json()
+ assert result["visa_status"]=="EXPIRED"
+
+def test_valid_xroad_header_without_ingress_token_is_rejected(client):
+ p={"passport_number":"DEMO-VERIFIED","issuing_country":"US"}
+ assert client.post("/api/v1/passports/verify",headers={"X-Road-Client":"TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY"},json=p).status_code==403
