@@ -12,6 +12,7 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    networks: [default, foreign-registry-backend]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pakistan_gov} -d ${POSTGRES_DB:-pakistan_gov}"]
       interval: 5s
@@ -431,12 +432,13 @@ services:
     build: ./apps/federal/synthetic-foreign-national-registry
     container_name: pakgov-synthetic-foreign-registry
     environment:
-      FOREIGN_REGISTRY_DATABASE: /data/foreign-registry.db
+      FOREIGN_REGISTRY_DATABASE_URL: postgresql://${POSTGRES_USER:-pakistan_gov}:${POSTGRES_PASSWORD:-local-demo-only-change-me}@db:5432/${POSTGRES_DB:-pakistan_gov}
       FOREIGN_REGISTRY_FINGERPRINT_SECRET: ${FOREIGN_REGISTRY_FINGERPRINT_SECRET:-local-demo-only-change-me}
       FOREIGN_REGISTRY_INGRESS_TOKEN: ${FOREIGN_REGISTRY_INGRESS_TOKEN:-}
-    volumes:
-      - foreign-national-registry-data:/data
     networks: [foreign-registry-backend]
+    depends_on:
+      db:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
       interval: 15s
@@ -495,7 +497,6 @@ volumes:
   health-exchange-data:
   health-provider-data:
   health-identity-data:
-  foreign-national-registry-data:
   education-registry-data:
   punjab-data:
   sindh-data:

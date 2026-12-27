@@ -18,7 +18,8 @@ The provider now owns a synthetic foreign-national record lifecycle in addition 
 
 | Operation | Endpoint | Required OIDC role |
 |---|---|---|
-| Register a foreign-national record | `POST /api/v1/registry/persons` | `FOREIGN_REGISTRY_OFFICER` |\n| Suspend or reinstate a foreign-national record | `POST /api/v1/registry/persons/{person_ref}/status` | `FOREIGN_REGISTRY_OFFICER` |
+| Register a foreign-national record | `POST /api/v1/registry/persons` | `FOREIGN_REGISTRY_OFFICER` |
+| Suspend or reinstate a foreign-national record | `POST /api/v1/registry/persons/{person_ref}/status` | `FOREIGN_REGISTRY_OFFICER` |
 | View an authorized record and its passport, visa and provincial history | `GET /api/v1/registry/persons/{person_ref}` | Registry officer, immigration officer, provincial registration officer or auditor |
 | Record a passport against a person | `POST /api/v1/registry/persons/{person_ref}/passports` | `FOREIGN_REGISTRY_OFFICER` |
 | Suspend, reinstate or revoke a passport | `POST /api/v1/registry/persons/{person_ref}/passports/status` | `FOREIGN_REGISTRY_OFFICER` |
@@ -76,6 +77,14 @@ The proposed provider member is `TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIO
 The provider API has no host-published port and is attached only to the internal `foreign-registry-backend` network. The Nginx ingress is attached to the backend and X-Road networks; SS3 is attached only to the X-Road network. The ingress requires mutual TLS from SS3, forwards X-Road caller metadata, and injects a private token which the API checks in constant time. The API also applies an exact X-Road consumer allow-list and writes an audit event.
 
 The private token is not an X-Road credential. It binds the authenticated Security Server-to-application hop. SS3 member registration, trust anchor, certificates, service publication, consumer ACL and end-to-end acceptance remain operator tasks.
+
+## PostgreSQL database
+
+PostgreSQL is the only supported database for this service. The Compose stack provisions PostgreSQL 16 and connects the registry API over the private `foreign-registry-backend` network. The API refuses to start if `FOREIGN_REGISTRY_DATABASE_URL` is missing or is not a PostgreSQL URL.
+
+For Compose, the connection URL is assembled from `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` (defaults are for local synthetic development only). For a standalone run, install the pinned requirements and set `FOREIGN_REGISTRY_DATABASE_URL` to a PostgreSQL connection URL.
+
+The registry schema is initialized in PostgreSQL at startup. All registry data, audit events and synthetic seed assertions are stored in PostgreSQL; there is no SQLite backend or SQLite data directory. Keep the database on a private network, use TLS where traffic crosses hosts, and provision credentials through deployment secrets rather than committing them to `.env` files.
 
 ## Run
 
