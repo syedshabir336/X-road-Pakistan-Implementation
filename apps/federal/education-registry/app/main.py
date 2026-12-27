@@ -242,8 +242,8 @@ class InstitutionIn(BaseModel):
 
 
 class StudentIn(BaseModel):
-    student_ref: str
-    identity_subject_ref: str
+    student_ref: str | None = None
+    identity_subject_ref: str | None = None
     display_name: str = Field(min_length=1, max_length=160)
     date_of_birth: str = ""
 
@@ -615,10 +615,14 @@ def update_program_recognition_status(recognition_id: str, payload: RecognitionS
 @app.post("/api/v1/education/students", status_code=201)
 def register_student(payload: StudentIn, actor: Actor = Depends(require("SCHOOL_REGISTRAR", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
     institution = owned_institution(db, actor, {"SCHOOL", "UNIVERSITY"})
-    ensure_synthetic(payload.student_ref, payload.identity_subject_ref)
-    if db.get(Student, payload.student_ref) or db.scalar(select(Student).where(Student.identity_subject_ref == payload.identity_subject_ref)):
+    student_ref = payload.student_ref or f"SYN-STU-{uuid.uuid4().hex[:20].upper()}"
+    identity_subject_ref = payload.identity_subject_ref or f"SYN-SUBJECT-{uuid.uuid4().hex[:20].upper()}"
+    ensure_synthetic(student_ref, identity_subject_ref)
+    if db.get(Student, student_ref) or db.scalar(select(Student).where(Student.identity_subject_ref == identity_subject_ref)):
         raise HTTPException(status_code=409, detail="Student reference already registered")
-    row = Student(**payload.model_dump(), data_classification="SYNTHETIC")
+    row = Student(student_ref=student_ref, identity_subject_ref=identity_subject_ref,
+                  display_name=payload.display_name, date_of_birth=payload.date_of_birth,
+                  data_classification="SYNTHETIC")
     db.add(row)
     audit(db, actor, "STUDENT_REGISTERED", "student", row.student_ref, {"institution_id": institution.institution_id})
     db.commit()
