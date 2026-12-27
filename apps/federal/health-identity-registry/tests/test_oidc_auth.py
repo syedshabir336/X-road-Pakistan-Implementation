@@ -1,0 +1,36 @@
+import time
+from types import SimpleNamespace
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import HTTPException
+from app import identity_registry_main as api
+
+class StubJwks:
+    def __init__(self,key): self.key=key
+    def get_signing_key_from_jwt(self,token): return SimpleNamespace(key=self.key)
+
+@pytest.fixture
+def oidc(monkeypatch):
+    private=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+    monkeypatch.setattr(api,"OIDC_REQUIRED",True)
+    monkeypatch.setattr(api,"OIDC_ISSUER","https://identity.example.test")
+    monkeypatch.setattr(api,"OIDC_AUDIENCE","pakistan-xroad-apis")
+    monkeypatch.setattr(api,"OIDC_JWKS",StubJwks(private.public_key()))
+    def issue(**overrides):
+        claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"subject-123","iat":int(time.time()),"exp":int(time.time())+300,"roles":["PATIENT"],"npi":"npi-demo-123"}
+        claims.update(overrides)
+        return jwt.encode(claims,private,algorithm="RS256")
+    return issue
+
+def test_patient_and_registrar_roles_from_verified_oidc_claims(oidc):
+    patient_token=oidc()
+    assert api.patient("Bearer "+patient_token)=="npi-demo-123"
+    registrar_token=oidc(roles=["REGISTRAR"],actor_id="registrar-7")
+    assert api.registrar("Bearer "+registrar_token)=="registrar-7"
+
+def test_oidc_rejects_wrong_issuer_and_missing_patient_role(oidc):
+    with pytest.raises(HTTPException):
+        api.patient("Bearer "+oidc(iss="https://attacker.invalid"))
+    with pytest.raises(HTTPException):
+        api.patient("Bearer "+oidc(roles=["CLINICIAN"]))
