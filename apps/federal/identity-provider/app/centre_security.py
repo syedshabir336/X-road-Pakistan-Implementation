@@ -1,12 +1,34 @@
 import hmac
 import json
 import os
+import jwt
 
 from fastapi import Header, HTTPException
 
+OIDC_REQUIRED = os.getenv("OIDC_REQUIRED", "false").lower() == "true"
+OIDC_ISSUER = os.getenv("OIDC_ISSUER", "http://localhost:8088/oidc")
+OIDC_AUDIENCE = os.getenv("OIDC_API_AUDIENCE", "pakistan-xroad-apis")
+OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "http://oidc-provider:8000/.well-known/jwks.json")
+OIDC_JWKS = jwt.PyJWKClient(OIDC_JWKS_URL, cache_keys=True, lifespan=300)
+
 
 def require_centre_staff(authorization: str | None = Header(default=None)) -> dict:
-    """Authenticate a demo centre operator using an operator-provisioned API key."""
+    """Authenticate a demo centre operator using OIDC or the legacy local demo key map."""
+    if OIDC_REQUIRED:
+        scheme, _, supplied = (authorization or "").partition(" ")
+        if scheme.lower() != "bearer" or not supplied:
+            raise HTTPException(status_code=401, detail="Centre staff authentication required")
+        try:
+            key = OIDC_JWKS.get_signing_key_from_jwt(supplied).key
+            claims = jwt.decode(supplied, key, algorithms=["RS256"], issuer=OIDC_ISSUER, audience=OIDC_AUDIENCE, options={"require": ["exp", "iat", "sub", "iss", "aud"]})
+        except Exception as exc:
+            raise HTTPException(status_code=401, detail="OIDC access token validation failed") from exc
+        staff_id, centre_id, roles = claims.get("staff_id"), claims.get("centre_id"), claims.get("roles")
+        if not isinstance(roles, list) or not set(roles).intersection({"CENTRE_SUPERVISOR", "NADRA_ADMIN"}):
+            raise HTTPException(status_code=403, detail="Centre staff role required")
+        if not isinstance(staff_id, str) or not staff_id or not isinstance(centre_id, str) or not centre_id:
+            raise HTTPException(status_code=403, detail="Centre staff identity is incomplete")
+        return {"staff_id": staff_id, "centre_id": centre_id, "roles": roles}
     raw = os.getenv("NADRA_CENTRE_API_KEYS", "").strip()
     if not raw:
         raise HTTPException(status_code=503, detail="Centre staff authentication is not configured")
