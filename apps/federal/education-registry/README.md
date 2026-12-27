@@ -394,3 +394,22 @@ Configure `JOB_EDUCATION_XROAD_PROVIDERS` as a JSON object with independent `IBC
 - Production requires approved legal basis and consent wording, purpose limitation, privacy impact assessment, retention/deletion schedule, security testing, formal X-Road member/service registration, signed credentials, audited migrations, MFA, immutable audit storage, operational support and incident response.
 
 The official portal's employer process and authority verification limits should be checked against the live authority instructions before onboarding or integration: https://www.njp.gov.pk/about, https://www.njp.gov.pk/employer-account-creation, https://ibcc.edu.pk/verification/, and https://www.hec.gov.pk/english/services/students/DAS/Pages/Degree-Attestation.aspx.
+
+
+## Unified Admissions & Scholarships Portal
+
+The shared discovery portal is served at `/admissions/`. It consolidates public notices for HEC scholarships, university admissions, provincial directorate admissions, BISE registrations, MDCAT and HEC tests. The existing authority workspaces remain independently operated at `/scholarships/`, `/university-registrar/`, `/directorate-balochistan/` and `/board/`; the central portal links applicants to those source workflows.
+
+The public feed is `GET /api/v1/education/hec/scholarships/public-feed`. It returns only published, unexpired announcement metadata and the existing published HEC scholarship notices. It never returns applications, student references, eligibility decisions or private authority records.
+
+An authorised authority can publish its own notice using `POST /api/v1/education/hec/scholarships/announcements` with its own bearer API key. The category-to-role boundary is enforced server-side:
+
+- `HEC_OFFICER`: HEC scholarships and HEC tests
+- `UNIVERSITY_REGISTRAR`: university admissions
+- `BALOCHISTAN_DIRECTORATE` or `DIRECTORATE_OFFICER`: Directorate admissions
+- `BOARD_OFFICER`: BISE registration
+- `MDCAT_AUTHORITY`: MDCAT announcements
+
+Announcements require a title and summary; opening/closing dates and authority/application links are optional. Links must be HTTPS or local absolute paths. Closing time must follow opening time. Only the publishing authority can create notices under its allowed categories. The central portal does not accept applications, register candidates, collect fees, conduct tests, generate merit lists or make admission/scholarship decisions.
+
+Production onboarding must provision separate least-privilege credentials for each authority and confirm official source links, announcement ownership, retention, audit, accessibility, privacy and security requirements. The demo is not an official government portal and must not be presented as a live integration until each authority is formally onboarded.
