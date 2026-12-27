@@ -39,7 +39,7 @@ Empty credential maps fail closed. Tokens are local demo mappings, not governmen
 | POST | `/api/v1/identities/temporary` | Emergency/unknown patient registration |
 | POST | `/api/v1/identities/{npi}/verify` | Run synthetic mock verification adapters |
 | GET | `/api/v1/me` | Patient reads their own identity profile |
-| POST | `/api/v1/identities/{npi}/crosswalks` | Registrar links a synthetic health-exchange/EHR subject |
+| POST | `/api/v1/identities/{npi}/provincial-registrations` | Add a synthetic provincial foreigner-registration assertion |\n| POST | `/api/v1/identities/{npi}/provincial-registrations/{province_code}/verify` | Run the mock provincial Home Department/police adapter |\n| POST | `/api/v1/identities/{npi}/crosswalks` | Registrar links a synthetic health-exchange/EHR subject |
 | GET | `/api/v1/identities/{npi}/audit` | Registrar reads identity audit history |
 
 ## Government integration boundary
@@ -49,7 +49,7 @@ The intended adapter ownership is:
 - **NADRA:** citizen identity/document verification and applicable alien-registration services.
 - **FIA IBMS Directorate / FIA Immigration Wing:** immigration arrival/departure and traveller-status assertions.
 - **Ministry of Interior / Directorate General of Immigration & Passports:** visa policy, issuance and authoritative visa-status decisions.
-- **Provincial Home Departments and police Special Branch / foreigner-registration units:** local foreigner registration where legally required and authorized.
+- **Provincial Home Departments and police Special Branch / foreigner-registration units:** local foreigner registration where legally required and authorized. A separate provincial adapter route models these assertions; it is not connected to any provincial police or Home Department database.
 
 These are separate authorities and datasets. This project has no access to their systems. The mock adapters are deterministic test doubles and must be replaced only through written authorization, documented APIs, purpose limitation, security review and agency-approved agreements. Never scrape or query restricted databases.
 
