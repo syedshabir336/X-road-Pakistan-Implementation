@@ -61,6 +61,11 @@ def test_authorization_code_pkce_single_use_and_token_claims(tmp_path, monkeypat
         assert good.json()["token_type"] == "Bearer"
         replay = client.post("/token",data={"grant_type":"authorization_code","client_id":"sehat-portal","redirect_uri":"http://testserver/callback","code":code,"code_verifier":verifier})
         assert replay.status_code == 400
+        refresh_token = good.json()["refresh_token"]
+        rotated = client.post("/token",data={"grant_type":"refresh_token","client_id":"sehat-portal","refresh_token":refresh_token})
+        assert rotated.status_code == 200
+        refresh_replay = client.post("/token",data={"grant_type":"refresh_token","client_id":"sehat-portal","refresh_token":refresh_token})
+        assert refresh_replay.status_code == 400
 
 
 def test_redirect_uri_must_be_registered(tmp_path, monkeypatch):
@@ -118,7 +123,7 @@ def test_signing_key_rotation_publishes_old_and_new_keys_and_accepts_old_token(t
         assert api.jwt.get_unverified_header(new_token)["kid"] == new_kid
 
 
-def test_introspection_and_revocation_reject_oversized_form_bodies(tmp_path, monkeypatch):
+def test_authentication_and_token_endpoints_reject_oversized_form_bodies(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "DB", str(tmp_path / "oidc.db"))
     monkeypatch.setattr(api, "KEY", str(tmp_path / "signing.pem"))
     monkeypatch.setenv("OIDC_BOOTSTRAP_USERS", "[]")
@@ -133,8 +138,8 @@ def test_introspection_and_revocation_reject_oversized_form_bodies(tmp_path, mon
         "Content-Type": "application/x-www-form-urlencoded",
     }
     with TestClient(api.app) as client:
-        for endpoint in ("/introspect", "/revoke"):
-            response = client.post(endpoint, content="token=" + ("x" * 65537), headers=headers)
+        for endpoint in ("/login", "/login/mfa", "/token", "/introspect", "/revoke"):
+            response = client.post(endpoint, content="x" * 65537, headers=headers)
             assert response.status_code == 413
         unsupported = client.post(
             "/introspect",
