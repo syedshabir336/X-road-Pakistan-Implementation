@@ -76,3 +76,32 @@ def test_vehicle_transfer_cannot_bypass_biometric_gate(monkeypatch):
                                headers={"X-Agency-Token": "test-agency-token"})
         assert decision.status_code == 409
         assert "biometric" in decision.json()["detail"].lower()
+
+def test_citizen_portals_render_forms_and_disclaimers(monkeypatch):
+    for service, marker in [
+        ("court-efiling", "filing"),
+        ("bar-council", "enrolment"),
+        ("land-transfer", "parcel_reference"),
+        ("vehicle-transfer", "registration_reference"),
+    ]:
+        app = load_service(monkeypatch, service)
+        with TestClient(app) as client:
+            response = client.get("/")
+            assert response.status_code == 200
+            assert "<form" in response.text
+            assert marker in response.text
+            assert "synthetic" in response.text.lower()
+
+def test_public_status_lookup_does_not_expose_submitted_payload(monkeypatch):
+    app = load_service(monkeypatch, "court-efiling")
+    with TestClient(app) as client:
+        created = client.post("/api/v1/filings", json={
+            "court": "Demo Court", "case_category": "Civil", "filing_type": "Suit",
+            "district": "Quetta", "party_reference": "SYNTH-PARTY-002",
+            "document_manifest": ["SYNTH-DOC-002"], "declaration": True
+        })
+        ref = created.json()["reference"]
+        status = client.get(f"/api/v1/filings/{ref}")
+        assert status.status_code == 200
+        assert "application" not in status.json()
+        assert "party_reference" not in status.json()
