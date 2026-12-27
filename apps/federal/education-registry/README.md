@@ -177,7 +177,33 @@ A synthetic student API key is bound to a student_ref. The demonstrator permits 
 
 ## Student self-service portal
 
-The responsive student workspace is served at `http://localhost:8800/student/`. A provisioned `STUDENT` API key must be bound to a reserved synthetic `student_ref`. The portal calls `GET /api/v1/education/student/me`; the server derives the student reference from the authenticated actor and does not accept a student reference in the request. The response contains only that student’s synthetic enrolments, progress events, semester results, latest graduation assessment, issued credential statuses and IBCC applications. Students can submit the synthetic IBCC equivalence demonstration for their own issuer-verified BISE/FBISE Matric or Intermediate credential, or Wifaq Sanvia Aama/Khasa sanad when the required additional-subject evidence is supplied; this is not a claim that every local BISE award requires equivalence. The API independently enforces ownership, issuer/type, verification status and duplicate-pending checks. The browser stores the demo key in tab-scoped `sessionStorage`; sign out clears it. This API-key login is a development shim, not production student authentication.
+The responsive student workspace is served at `http://localhost:8800/student/`. The student portal uses the first-party OIDC Authorization Code flow with PKCE. The browser keeps the access token and refresh token in memory, uses tab-scoped `sessionStorage` only for the short-lived PKCE verifier/state/nonce, and never asks the learner to paste an API key or student reference. `GET /api/v1/education/student/me` derives the student reference exclusively from the verified OIDC `student_ref` claim; the API returns only that student's enrolments, progress events, semester results, latest graduation assessment, issued credential statuses and IBCC applications. The portal provides an OIDC sign-in and sign-out experience, refreshes short-lived access tokens while the tab remains open, and uses same-origin Nginx proxy routes for `/oidc/` and `/api/`. Students can submit the synthetic IBCC equivalence demonstration for their own issuer-verified BISE/FBISE Matric or Intermediate credential, or Wifaq Sanvia Aama/Khasa sanad when the required additional-subject evidence is supplied; this is not a claim that every local BISE award requires equivalence. The API independently enforces ownership, issuer/type, verification status and duplicate-pending checks.
+
+
+## First-party student sign-in and portal deployment
+
+The OIDC overlay deploys the student portal as a same-origin browser application at `http://localhost:8081/student/` (loopback only). Nginx serves the static portal and proxies `/api/` to the Education Registry and `/oidc/` to the first-party OIDC provider. The student portal uses the existing public OIDC client `sehat-portal`; the default redirect allow-list includes `http://localhost:8081/student/` and `http://127.0.0.1:8081/student/`. If `OIDC_REDIRECT_URIS` is overridden, retain the exact student portal redirect URI for the host users will open. For a non-local deployment, configure HTTPS and add that exact HTTPS redirect URI to the provider allow-list.
+
+Start the OIDC-enabled stack with:
+
+```bash
+docker compose -f compose.yaml -f compose.oidc.yaml up --build -d education-registry-api oidc-provider education-student-portal
+```
+
+The Education Registry validates the OIDC issuer, audience, RS256 signature, expiry, and active session. Configure an introspection client for the Education Registry and set `EDUCATION_REGISTRY_API_INTROSPECTION_CLIENT_ID` and `EDUCATION_REGISTRY_API_INTROSPECTION_CLIENT_SECRET` in the deployment environment; the confidential client must also exist in the OIDC provider. Do not disable introspection to make an otherwise unconfigured deployment appear to work.
+
+Student accounts are provisioned in the first-party identity store with the `STUDENT` role and claims `education_role=STUDENT`, `student_ref=SYN-STU-...`, and an optional opaque `actor_id`. For example, after the institution has created the synthetic student record, an authorized offline identity administrator can provision the corresponding account using the OIDC admin CLI:
+
+```bash
+docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider \
+  python -m app.admin create-user \
+  --username student-demo-001 \
+  --display-name "Synthetic Student" \
+  --roles STUDENT \
+  --claims '{"education_role":"STUDENT","student_ref":"SYN-STU-0001","actor_id":"student-demo-001"}'
+```
+
+The `student_ref` claim must match an existing Education Registry student record. The API rejects missing or non-reserved student references and cannot be directed to another learner's record by changing a URL or request parameter. This command is for synthetic account provisioning; a production account-recovery and identity-proofing journey still requires its own approved workflow.
 
 ## Data model
 
