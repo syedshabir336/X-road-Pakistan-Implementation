@@ -30,7 +30,10 @@ def main():
   row["status"]=row["status"].strip().upper()
   for field in ("registration_no","full_name","qualification","institution"):
    if not row[field].strip(): raise SystemExit(f"Row {n}: {field} is required")
-  try: row["graduation_year"]=int(row["graduation_year"])\n  except ValueError: raise SystemExit(f"Row {n}: graduation_year must be a year")\n  if not 1950 <= row["graduation_year"] <= 2100: raise SystemExit(f"Row {n}: graduation_year is outside the accepted range")\n  if row["category"] not in ALLOWED_CATEGORIES: raise SystemExit(f"Row {n}: invalid category")
+  try: row["graduation_year"]=int(row["graduation_year"])
+  except ValueError: raise SystemExit(f"Row {n}: graduation_year must be a year")
+  if not 1950 <= row["graduation_year"] <= 2100: raise SystemExit(f"Row {n}: graduation_year is outside the accepted range")
+  if row["category"] not in ALLOWED_CATEGORIES: raise SystemExit(f"Row {n}: invalid category")
   if row["status"] not in ALLOWED_STATUSES: raise SystemExit(f"Row {n}: invalid status")
   if row["registration_no"] in seen: raise SystemExit(f"Duplicate registration number in CSV: {row['registration_no']}")
   seen.add(row["registration_no"])
