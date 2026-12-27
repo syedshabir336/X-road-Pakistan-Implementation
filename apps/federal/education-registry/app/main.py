@@ -895,6 +895,32 @@ def public_verification(credential_id: str, db: Session = Depends(db_session)):
             "data_classification": "SYNTHETIC"}
 
 
+@app.get("/api/v1/education/ibcc/credentials")
+def list_ibcc_board_credentials(actor: Actor = Depends(require("IBCC_OFFICER")), db: Session = Depends(db_session)):
+    """List BISE-issued Matric/Intermediate credentials without student identifiers."""
+    rows = db.execute(
+        select(Credential, Institution)
+        .join(Institution, Credential.issuer_institution_id == Institution.institution_id)
+        .where(
+            Institution.institution_type == "BISE",
+            Credential.credential_type.in_({"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"}),
+        )
+        .order_by(Credential.award_date.desc())
+        .limit(500)
+    ).all()
+    return [{
+        "credential_id": credential.credential_id,
+        "credential_type": credential.credential_type,
+        "title": credential.title,
+        "credential_number": credential.credential_number,
+        "issuer": institution.name,
+        "issuer_institution_id": institution.institution_id,
+        "award_date": credential.award_date,
+        "verification_status": credential.verification_status,
+        "verification_reason": credential.verification_reason,
+    } for credential, institution in rows]
+
+
 @app.post("/api/v1/education/ibcc/applications", status_code=201)
 def submit_ibcc_application(payload: IBCCApplicationIn, actor: Actor = Depends(require("STUDENT")), db: Session = Depends(db_session)):
     if not actor.student_ref or not actor.student_ref.startswith("SYN-STU-"):
