@@ -346,6 +346,32 @@ def health():
     return {"status": "ok", "data_classification": "SYNTHETIC"}
 
 
+@app.get("/xroad/openapi.json", include_in_schema=False)
+def xroad_openapi():
+    """Minimal X-Road REST service description; publish only public credential verification."""
+    service_url = os.getenv("EDUCATION_XROAD_SERVICE_URL", "http://pakgov-synthetic-education-registry:8000").rstrip("/")
+    return {
+        "openapi": "3.0.3",
+        "info": {"title": "Pakistan Synthetic Education Credential Verification", "version": "1.0.0", "description": "X-Road provider contract for public verification of synthetic education credentials only."},
+        "servers": [{"url": service_url}],
+        "paths": {
+            "/api/v1/education/credentials/{credential_id}/public-verification": {
+                "get": {
+                    "operationId": "getPublicEducationCredentialVerification",
+                    "summary": "Verify a synthetic education credential",
+                    "description": "Returns public credential status and issuer metadata only; X-Road ACLs must restrict consumers.",
+                    "parameters": [{"name": "credential_id", "in": "path", "required": True, "schema": {"type": "string", "maxLength": 36}}],
+                    "responses": {
+                        "200": {"description": "Public credential verification result", "content": {"application/json": {"schema": {"type": "object", "required": ["credential_id", "credential_type", "title", "issuer", "award_date", "verification_status", "data_classification"], "properties": {"credential_id": {"type": "string"}, "credential_type": {"type": "string"}, "title": {"type": "string"}, "issuer": {"type": "string"}, "award_date": {"type": "string", "format": "date"}, "verification_status": {"type": "string"}, "data_classification": {"type": "string", "enum": ["SYNTHETIC"]}}}}}},
+                        "404": {"description": "Credential not found"}
+                    }
+                }
+            }
+        }
+    }
+
+
+
 @app.post("/api/v1/education/institutions", status_code=201)
 def register_institution(payload: InstitutionIn, actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = Depends(db_session)):
     if payload.institution_type not in {"SCHOOL", "BISE", "IBCC", "UNIVERSITY", "HEC"}:
