@@ -108,3 +108,14 @@ def test_registry_rejects_passport_expired_before_visa_end_date(client,monkeypat
   "person_ref":person["person_ref"],"passport_number":"SYN-PASSPORT-EXP1234","issuing_country":"US",
   "category":"WORK","valid_from":date.today().isoformat(),"valid_until":"2028-01-01"})
  assert result.status_code==422
+
+
+def test_xroad_openapi_exposes_only_the_three_consumer_verification_operations(client):
+ schema=client.get("/xroad/openapi.json").json()
+ assert set(schema["paths"])=={
+  "/api/v1/passports/verify",
+  "/api/v1/visas/verify",
+  "/api/v1/provincial-registrations/verify",
+ }
+ assert "/api/v1/registry/persons" not in schema["paths"]
+ assert "/api/v1/registry/visa-cases" not in schema["paths"]
