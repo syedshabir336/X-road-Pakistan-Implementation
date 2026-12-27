@@ -1,0 +1,48 @@
+{
+  "policy_version": "1.0.0",
+  "status": "DRAFT_SYNTHETIC_ONLY",
+  "provider": {
+    "x_road_instance": "PAKISTAN-FUTURE",
+    "member_class": "GOV",
+    "member_code": "PK-DEMO-FOREIGN-REGISTRY",
+    "subsystem_code": "FOREIGN-NATIONALS",
+    "service_code": "ForeignNationalRegistry"
+  },
+  "data_classification": "SYNTHETIC",
+  "controls": {
+    "deny_by_default": true,
+    "require_xroad_client_identity": true,
+    "require_provider_mtls_ingress": true,
+    "require_local_operation_authorization": true,
+    "require_purpose_limitation": true,
+    "prohibit_bulk_export": true,
+    "prohibit_border_movement_disclosure_to_health_consumers": true,
+    "prohibit_direct_backend_access": true,
+    "audit_every_request": true
+  },
+  "consumers": [
+    {
+      "x_road_instance": "PAKISTAN-FUTURE",
+      "member_class": "GOV",
+      "member_code": "PK-DEMO-FEDERAL",
+      "subsystem_code": "HEALTH-IDENTITY",
+      "allowed_operations": [
+        "verifyPassport",
+        "verifyVisa",
+        "verifyProvincialRegistration"
+      ],
+      "allowed_purposes": [
+        "PATIENT_IDENTITY_VERIFICATION",
+        "PATIENT_FOREIGNER_REGISTRATION_VERIFICATION"
+      ],
+      "record_scope": "one subject per request",
+      "bulk_access": false
+    }
+  ],
+  "notes": [
+    "Synthetic local trust-domain policy only; no legal authority or official agency affiliation is implied.",
+    "Health consumers receive only passport identity, visa validity/category/expiry and requested provincial registration status.",
+    "No border-movement history, travel itinerary or unrelated immigration/security information is exposed to health consumers.",
+    "Identity and visa assertions must not be used to deny emergency care."
+  ]
+}
