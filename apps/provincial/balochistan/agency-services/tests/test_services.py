@@ -1,14 +1,16 @@
 import importlib.util
+import tempfile
+import uuid
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[5]
 
 def load_service(monkeypatch, service):
     app_path = ROOT / service / "app" / "main.py"
-    monkeypatch.setenv("DB_PATH", str(ROOT / "tests" / f"{service.split('/')[-1]}-{service.split('/')[-2]}.sqlite3"))
+    monkeypatch.setenv("DB_PATH", str(Path(tempfile.gettempdir()) / (uuid.uuid4().hex + ".sqlite3")) )
     monkeypatch.setenv("AGENCY_TOKEN", "test-agency-token")
     spec = importlib.util.spec_from_file_location("service_" + service.split("/")[-1].replace("-", "_"), app_path)
     module = importlib.util.module_from_spec(spec)
