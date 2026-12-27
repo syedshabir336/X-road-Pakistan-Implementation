@@ -1,30 +1,76 @@
 # National health information exchange
 
-**Status: architecture specification only.** This directory reserves the federal application boundary for a future standalone health-exchange service. It is not yet a runnable API and must not be used with real patient information.
+<badge> Synthetic sandbox — not for real patient data
 
-The current approved design is documented in [the national health information exchange specification](../../../../docs/national-health-information-exchange.md).
+The first executable API slice is now implemented. It is a local proof-of-concept only: demo tokens are configured by the operator, provider/clinician/pharmacy credentials are not issued by real authorities, prescription records are unsigned, and no live hospitals or pharmacies are connected.
 
-## Intended service responsibilities
+Architecture and governance requirements: [national health exchange specification](../../../../docs/national-health-information-exchange.md).
 
-- National provider and endpoint directory.
-- Patient-linking service that issues opaque exchange identifiers; no raw CNIC in clinical resource URLs.
-- Consent and purpose-of-use policy decision point.
-- Federated record locator containing metadata/pointers only.
-- FHIR R4 gateway and provider adapters; clinical payloads remain with source providers.
-- E-prescription identifier, signature-verification, status, and dispense-event coordination.
-- Patient access receipts and security audit events.
+## Local run
 
-## Data ownership
+From the repository root:
 
-The federal service must not become a central repository of all diagnoses, notes, images, laboratory results, or prescriptions. Provider organizations remain custodians of source records and must enforce authorization locally as well as at the exchange gateway. A national locator may contain only the minimum metadata needed to route an authorized request.
+```bash
+docker compose up --build -d health-exchange-api
+curl http://localhost:8800/health/ready
+```
 
-## Implementation gates
+Swagger UI: http://localhost:8800/docs
 
-Before adding a runnable service:
-1. Approve national governance, lawful basis, privacy impact assessment, data-sharing agreements, and patient-rights processes.
-2. Pin FHIR R4 profiles, terminology bindings, identifier systems, and validation packages.
-3. Specify authentication, clinician credential verification, consent policy, emergency access review, audit retention, and key management.
-4. Add isolated database configuration, migrations, Dockerfile, dependency lock/pins, tests, and independent CI.
-5. Use synthetic-only fixtures and demonstrate default-deny behavior before any real-data pilot.
+The service is published on loopback only. It uses two persistent stores:
+- `health-provider-data`: provider-side clinical payloads in the local provider adapter simulation.
+- `health-exchange-data`: record locators, consent grants, prescription state, and access audit events.
 
-No live NADRA, hospital, laboratory, pharmacy, provincial health-system, or national X-Road trust-domain integration is present.
+This split demonstrates data ownership boundaries but is still one local Compose deployment and one operator-controlled environment. It is not a distributed hospital federation.
+
+## Demo credentials
+
+Set these JSON maps in the local, untracked `.env` file before starting the service. Use unique random values for local testing and never commit them.
+
+```dotenv
+HEALTH_PROVIDER_API_KEYS={"replace-with-random-provider-key":"hospital-demo-001"}
+HEALTH_PATIENT_TOKENS={"replace-with-random-patient-token":"demo-patient-0001"}
+HEALTH_CLINICIAN_TOKENS={"replace-with-random-clinician-token":{"actor_id":"doctor-demo-1","organization_id":"hospital-demo-001","roles":["CLINICIAN"]}}
+HEALTH_PHARMACY_TOKENS={"replace-with-random-pharmacy-token":"pharmacy-demo-001"}
+```
+
+The service defaults to empty credential maps, so protected operations fail closed until credentials are configured. The identifiers and records must remain synthetic.
+
+## Implemented endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health`, `/health/ready` | Liveness and database readiness |
+| POST | `/api/v1/providers/{provider_id}/patients/{patient_key}/records` | Provider submits a FHIR-shaped resource |
+| POST | `/api/v1/patients/{patient_key}/consents` | Citizen grants organization-scoped resource consent |
+| POST | `/api/v1/patients/{patient_key}/consents/{consent_id}/revoke` | Citizen revokes consent |
+| GET | `/api/v1/patients/{patient_key}/records` | Citizen reads connected synthetic records |
+| GET | `/api/v1/clinicians/patients/{patient_key}/records` | Clinician reads resources covered by active consent |
+| POST | `/api/v1/providers/{provider_id}/prescriptions` | Demo prescriber creates an unsigned synthetic prescription |
+| GET | `/api/v1/pharmacies/prescriptions/{prescription_id}/verify` | Pharmacy verifies demo status |
+| POST | `/api/v1/pharmacies/prescriptions/{prescription_id}/dispense` | Pharmacy records one atomic demo dispense |
+| GET | `/api/v1/patients/{patient_key}/access-history` | Citizen views access and consent audit events |
+
+Provider credentials map to a provider ID; clinician credentials map to an actor and organization; pharmacy credentials map to a pharmacy ID. Patient tokens map to opaque demo patient keys. No CNIC field or raw national identifier is accepted by these routes.
+
+## Test
+
+```bash
+cd apps/federal/health-information-exchange
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
+
+GitHub Actions runs the same test suite on changes to this application.
+
+## Important limitations
+
+- The FHIR-shaped resources are not yet validated against an approved Pakistan FHIR R4 implementation guide or terminology package.
+- The provider-side SQLite store is a local adapter simulation, not a hospital EHR.
+- The exchange database stores locators and policy state, but both databases run under one local service and deployment boundary.
+- Demo tokens are static configuration mappings, not OAuth/OIDC, MFA, verified professional credentials, or national patient identity proofing.
+- Consent is a simple organization/resource-type/time-window grant. It is not a complete legal basis, representative/guardian model, sensitive-data policy, or purpose-based policy engine.
+- Prescription events are explicitly unsigned and synthetic. No real prescriber licensing, signing key, pharmacy accreditation, controlled-medicine policy, partial fills, or clinical decision support is implemented.
+- No real patient data, CNIC, NADRA integration, hospital, lab, pharmacy, or live X-Road trust-domain connection is present.
+
+Do not deploy for clinical use or put real patient information into this service. A real pilot requires legal authority, governance, security and privacy assessment, independent clinical safety review, provider agreements, identity proofing, key management, and external interoperability conformance testing.
