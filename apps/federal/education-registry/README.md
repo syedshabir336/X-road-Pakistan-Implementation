@@ -33,7 +33,7 @@ The API starts with an isolated SQLite database by default. Configure `EDUCATION
 | Method | Endpoint | Access |
 |---|---|---|
 | POST | `/api/v1/education/institutions` | NATIONAL_ADMIN |
-| POST | `/api/v1/education/program-recognitions` | UNIVERSITY_REGISTRAR (submit) |\n| GET | `/api/v1/education/program-recognitions` | Owning university; HEC (all) |\n| POST | `/api/v1/education/program-recognitions/{id}/decision` | HEC_OFFICER |\n| POST | `/api/v1/education/students` | SCHOOL_REGISTRAR, UNIVERSITY_REGISTRAR |
+| POST/GET | `/api/v1/education/campuses` | UNIVERSITY_REGISTRAR (submit/list own); HEC_OFFICER (list all) |\n| POST | `/api/v1/education/campuses/{id}/decision` | HEC_OFFICER |\n| POST | `/api/v1/education/program-recognitions` | UNIVERSITY_REGISTRAR (submit) |\n| GET | `/api/v1/education/program-recognitions` | Owning university; HEC (all) |\n| POST | `/api/v1/education/program-recognitions/{id}/decision` | HEC_OFFICER |\n| POST | `/api/v1/education/students` | SCHOOL_REGISTRAR, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/enrollments` | SCHOOL_REGISTRAR, BOARD_OFFICER, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/enrollments/{id}/events` | Owning school/university |\n| POST/GET | `/api/v1/education/enrollments/{id}/semesters` | Owning university; HEC; owning student (GET) |\n| POST | `/api/v1/education/enrollments/{id}/graduation-assessment` | Owning university |
 | POST | `/api/v1/education/credentials` | BOARD_OFFICER, UNIVERSITY_REGISTRAR |
