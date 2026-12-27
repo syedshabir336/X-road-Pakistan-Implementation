@@ -1,11 +1,11 @@
 # National Health Identity (NHI) registry
 
-**Status: synthetic integration sandbox only. No real CNIC, passport, visa, NADRA, FIA, DGIP or police data.**
+**Status: synthetic integration sandbox only. No real CNIC, passport, visa or government data.** Foreign-national passport, visa and provincial assertions are requested from project-owned synthetic provider services through the SS2 consumer Security Server; there is no runtime dependency on FIA, DGIP, NADRA or provincial police.
 
 This service issues an opaque synthetic National Patient Identifier (NPI), keeps identity-document references separate from clinical records, and models three workflows:
 
-- Citizen identity registration for CNIC, NICOP, CRC or POC, with a mock NADRA verification adapter.
-- Foreign-national registration using passport metadata plus a visa reference/category/expiry, with a mock FIA IBMS / immigration-status adapter.
+- Citizen identity registration for CNIC, NICOP, CRC or POC, with a local synthetic identity-provider workflow (the citizen adapter remains a separate project service).
+- Foreign-national registration using passport metadata plus a visa reference/category/expiry, through the internal X-Road foreign-national registry provider (passport and visa services).
 - Temporary identity creation for emergency or unknown patients, without requiring documents.
 
 The service stores a keyed HMAC fingerprint and last four characters for matching; it does not store the submitted document number or visa reference in plaintext. Configure a strong unique `NHI_FINGERPRINT_SECRET` outside source control. A synthetic `DEMO-VERIFIED` document value is a test fixture only and has no evidentiary value.
@@ -24,7 +24,7 @@ Swagger UI: http://localhost:8900/docs
 ```dotenv
 NHI_REGISTRAR_TOKENS={"replace-with-random-token":{"actor_id":"registrar-demo","roles":["REGISTRAR"]}}
 NHI_PATIENT_TOKENS={"replace-with-random-patient-token":"npi-demo-patient1"}
-NHI_FINGERPRINT_SECRET=replace-with-a-long-random-secret
+NHI_FINGERPRINT_SECRET=replace-with-a-long-random-secret\nNHI_XROAD_CLIENT_ID=TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY\nNHI_XROAD_PASSPORT_VERIFY_URL=http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/passports/verify\nNHI_XROAD_VISA_VERIFY_URL=http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/visas/verify\nNHI_XROAD_PROVINCIAL_VERIFY_URL=http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/provincial-registrations/verify
 ```
 
 Empty credential maps fail closed. Tokens are local demo mappings, not government-issued credentials or production identity proofing.
@@ -49,7 +49,7 @@ The intended adapter ownership is:
 - **NADRA:** citizen identity/document verification and applicable alien-registration services.
 - **FIA IBMS Directorate / FIA Immigration Wing:** immigration arrival/departure and traveller-status assertions.
 - **Ministry of Interior / Directorate General of Immigration & Passports:** visa policy, issuance and authoritative visa-status decisions.
-- **Provincial Home Departments and police Special Branch / foreigner-registration units:** local foreigner registration where legally required and authorized. A separate provincial adapter route models these assertions; it is not connected to any provincial police or Home Department database.
+- **Provincial Home Departments and police Special Branch / foreigner-registration units:** local foreigner registration where legally required and authorized. Provincial registration assertions are returned by the same project's synthetic provider through X-Road, not by an external police or Home Department database.
 
 These are separate authorities and datasets. This project has no access to their systems. The mock adapters are deterministic test doubles and must be replaced only through written authorization, documented APIs, purpose limitation, security review and agency-approved agreements. Never scrape or query restricted databases.
 
@@ -63,3 +63,11 @@ These are separate authorities and datasets. This project has no access to their
 - Crosswalks are currently stored in this registry only. The health-exchange API does not yet resolve NPI crosswalks automatically; the integration contract is a future adapter task.
 - The mock verification route is not cryptographic proof and does not contact NADRA, FIA, DGIP, Ministry of Interior or provincial police.
 - This is not production-ready. Legal authority, privacy impact assessment, data-sharing agreements, identity proofing, MFA, key management, operational monitoring, incident response, clinical safety review and independent security testing are prerequisites.
+
+## Internal X-Road foreign-national provider
+
+Foreign-national registration calls passport and visa verification through the SS2 consumer Security Server. Provincial foreigner registration also calls the internal X-Road provider. There is no fallback to an external authority and no direct backend URL in the NHI client.
+
+The provider is `apps/federal/synthetic-foreign-national-registry`; it owns a separate synthetic database and is exposed only behind the SS3 mTLS ingress. Configure `FOREIGN_REGISTRY_INGRESS_TOKEN` and operator-provisioned ingress certificates, then follow [X-Road provider onboarding](../../../xroad/deployment/foreign-national-xroad-onboarding.md). The X-Road member/service registrations and ACLs still require operator action in the local Central Server.
+
+When SS2 or the provider service is unavailable, foreign-national verification fails closed with an upstream error. Emergency temporary identity creation remains available and is not blocked by immigration status.
