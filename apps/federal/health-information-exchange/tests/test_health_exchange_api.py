@@ -52,10 +52,15 @@ def test_clinician_requires_scoped_consent_and_revocation_blocks_access(client):
               "expires_at":(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()})
     assert consent.status_code==201
     assert client.get(url,headers=doctor).json()["record_count"]==1
+    dashboard=client.get("/api/v1/patients/demo-patient-0001/consents",headers={"Authorization":"Bearer patient-secret"})
+    assert dashboard.status_code==200 and dashboard.json()["consents"][0]["status"]=="ACTIVE"
+    assert client.get("/api/v1/patients/demo-patient-0001/consents",headers={"Authorization":"Bearer other-secret"}).status_code==403
     cid=consent.json()["consent_id"]
     revoked=client.post(f"/api/v1/patients/demo-patient-0001/consents/{cid}/revoke",
         headers={"Authorization":"Bearer patient-secret"})
     assert revoked.status_code==200
+    dashboard=client.get("/api/v1/patients/demo-patient-0001/consents",headers={"Authorization":"Bearer patient-secret"})
+    assert dashboard.json()["consents"][0]["status"]=="REVOKED"
     assert client.get(url,headers=doctor).status_code==403
 
 def test_consent_cannot_be_granted_for_another_patient(client):
@@ -195,6 +200,8 @@ def test_npi_link_enables_patient_and_clinician_access_without_moving_records(cl
         "organization_id":"hospital-demo-002","resource_types":["Condition"],
         "expires_at":(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()})
     assert consent.status_code==201
+    dashboard=client.get(f"/api/v1/patients/{npi}/consents",headers=patient_headers)
+    assert dashboard.status_code==200 and dashboard.json()["consents"][0]["status"]=="ACTIVE"
     clinical=client.get(f"/api/v1/clinicians/patients/{npi}/records",
         headers={"Authorization":"Bearer lahore-doctor-secret"})
     assert clinical.status_code==200 and clinical.json()["record_count"]==1
