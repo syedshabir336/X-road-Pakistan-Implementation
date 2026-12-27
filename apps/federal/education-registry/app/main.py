@@ -1036,6 +1036,17 @@ def balochistan_directorate_summary(actor: Actor = Depends(require("BALOCHISTAN_
     }
 
 
+@app.get("/api/v1/education/school/student-lookup/{student_ref}")
+def lookup_school_student_reference(student_ref: str, actor: Actor = Depends(require("SCHOOL_REGISTRAR")), db: Session = Depends(db_session)):
+    """Validate a national student reference for transfer without exposing profile or prior-school data."""
+    owned_institution(db, actor, {"SCHOOL"})
+    if not student_ref.startswith("SYN-STU-") or len(student_ref) > 64:
+        raise HTTPException(status_code=404, detail="Student reference not found")
+    exists = db.get(Student, student_ref) is not None
+    audit(db, actor, "STUDENT_REFERENCE_LOOKUP", "student_reference", student_ref, {"exists": exists})
+    db.commit()
+    return {"student_ref": student_ref, "exists": exists, "data_classification": "SYNTHETIC"}
+
 @app.get("/api/v1/education/school/students")
 def list_school_students(actor: Actor = Depends(require("SCHOOL_REGISTRAR")), db: Session = Depends(db_session)):
     """Return only synthetic students with enrolments at the authenticated school."""
