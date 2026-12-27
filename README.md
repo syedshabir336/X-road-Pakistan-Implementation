@@ -195,6 +195,15 @@ for app in \
   apps/provincial/balochistan/civil-registration; do
   (cd "$app" && python -m pytest -q) || exit 1
 done
+
+Run the health-exchange sandbox tests separately:
+
+```bash
+cd apps/federal/health-information-exchange
+python -m pytest -q
+cd ../../..
+```
+
 ```
 
 Run the retained legacy compatibility regression suite separately:
