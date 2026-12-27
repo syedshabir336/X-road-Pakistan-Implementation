@@ -14,6 +14,14 @@
     {
       "code": "EDU",
       "description": "Proposed education-sector member class for independently governed education institutions."
+    },
+    {
+      "code": "HEALTH",
+      "description": "Proposed health-sector member class; requires configuration in the future trust domain."
+    },
+    {
+      "code": "IMM",
+      "description": "Proposed immigration and foreign-national registry member class for synthetic services."
     }
   ],
   "members": [
@@ -70,7 +78,27 @@
       ],
       "domain": "education.examinations",
       "status": "PROPOSED"
+    },
+    {
+      "member_class": "GOV",
+      "member_code": "PK-DEMO-FOREIGN-REGISTRY",
+      "subsystems": [
+        "FOREIGN-NATIONALS"
+      ],
+      "domain": "federal.foreign-national-registry",
+      "status": "PROPOSED",
+      "security_server": "SS3"
+    },
+    {
+      "member_class": "GOV",
+      "member_code": "PK-DEMO-FEDERAL",
+      "subsystems": [
+        "HEALTH-IDENTITY"
+      ],
+      "domain": "federal.health-identity",
+      "status": "PROPOSED",
+      "security_server": "SS2"
     }
   ],
-  "note": "All identifiers are project design placeholders. They are not registered X-Road members and confer no institutional authority."
+  "note": "All identifiers are project design placeholders. They are not registered X-Road members and confer no institutional authority. Foreign-national services use fictional provider-owned datasets inside this repository; no external government dependency."
 }
