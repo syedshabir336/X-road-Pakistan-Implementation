@@ -34,3 +34,8 @@ def test_oidc_rejects_wrong_issuer_and_missing_patient_role(oidc):
         api.patient("Bearer "+oidc(iss="https://attacker.invalid"))
     with pytest.raises(HTTPException):
         api.patient("Bearer "+oidc(roles=["CLINICIAN"]))
+
+def test_health_identity_rejects_revoked_oidc_session(oidc, monkeypatch):
+    monkeypatch.setattr(api, "oidc_session_is_active", lambda raw: False)
+    with pytest.raises(HTTPException):
+        api.patient("Bearer " + oidc())
