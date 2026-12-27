@@ -129,6 +129,19 @@ def grant(patient_key:str,p:ConsentIn,owner:str=Depends(patient)):
     with dbopen(EXCHANGE_DB) as d:d.execute("INSERT INTO consents VALUES(?,?,?,?,?,NULL,?)",(cid,patient_key,p.organization_id,json.dumps(sorted(set(p.resource_types))),p.expires_at.isoformat(),iso()))
     audit(patient_key,"patient:"+patient_key,None,"CONSENT_GRANTED","SUCCESS","PATIENT_CONTROL")
     return {"consent_id":cid,"status":"ACTIVE","expires_at":p.expires_at.isoformat()}
+@app.get("/api/v1/patients/{patient_key}/consents")
+def list_consents(patient_key:str,owner:str=Depends(patient)):
+    patient_key=canonical_patient_key(patient_key)
+    if owner!=patient_key: raise HTTPException(403,detail="Cannot view another patient's consents.")
+    with dbopen(EXCHANGE_DB) as d:
+        rows=d.execute("SELECT consent_id,organization_id,resource_types,expires_at,revoked_at,created_at FROM consents WHERE patient_key=? ORDER BY created_at DESC",(patient_key,)).fetchall()
+    entries=[]
+    for row in rows:
+        expiry=datetime.fromisoformat(row["expires_at"])
+        status="REVOKED" if row["revoked_at"] else ("ACTIVE" if expiry.tzinfo and expiry>now() else "EXPIRED")
+        entries.append({"consent_id":row["consent_id"],"organization_id":row["organization_id"],"resource_types":json.loads(row["resource_types"]),"expires_at":row["expires_at"],"revoked_at":row["revoked_at"],"created_at":row["created_at"],"status":status})
+    audit(patient_key,"patient:"+patient_key,None,"CONSENTS_LISTED","SUCCESS","PATIENT_CONTROL")
+    return {"patient_key":patient_key,"consents":entries,"consent_count":len(entries),"data_classification":"SYNTHETIC"}
 @app.post("/api/v1/patients/{patient_key}/consents/{consent_id}/revoke")
 def revoke(patient_key:str,consent_id:str,owner:str=Depends(patient)):
     patient_key=canonical_patient_key(patient_key)
