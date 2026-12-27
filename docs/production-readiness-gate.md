@@ -79,7 +79,7 @@ A production deployment must not be approved until every applicable gate below h
 
 ## CI interpretation
 
-Repository CI currently checks selected code boundaries, Compose configuration, and automated component tests. These are necessary engineering checks, not evidence that the gates above are complete. A green workflow must never be described as production approval, OIDC certification, security certification, or authorization to process government data.
+Repository CI checks selected code boundaries, Compose configuration, and automated component tests. A scheduled CodeQL security-analysis workflow and Dependabot update monitoring have also been added; their successful execution and findings review must be verified for each release. These controls are useful but are not a complete SAST, dependency, secret, container, IaC, DAST, fuzzing, or supply-chain assurance programme, and they are not evidence that the gates above are complete. A green workflow must never be described as production approval, OIDC certification, security certification, or authorization to process government data.
 
 ## Required evidence register
 
