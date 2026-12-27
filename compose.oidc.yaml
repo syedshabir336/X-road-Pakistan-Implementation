@@ -10,7 +10,7 @@ services:
       OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-sehat-portal}
       OIDC_API_AUDIENCE: ${OIDC_API_AUDIENCE:-pakistan-xroad-apis}
-      OIDC_REDIRECT_URIS: ${OIDC_REDIRECT_URIS:-http://localhost:8088/callback,http://127.0.0.1:8088/callback}
+      OIDC_REDIRECT_URIS: ${OIDC_REDIRECT_URIS:-http://localhost:8088/callback,http://127.0.0.1:8088/callback,http://localhost:8081/student/,http://127.0.0.1:8081/student/}
       OIDC_BOOTSTRAP_USERS: ${OIDC_BOOTSTRAP_USERS:-}
       OIDC_CONFIDENTIAL_CLIENTS: ${OIDC_CONFIDENTIAL_CLIENTS:-}
       OIDC_MFA_ENCRYPTION_KEY: ${OIDC_MFA_ENCRYPTION_KEY:-}
@@ -149,5 +149,20 @@ services:
       oidc-provider:
         condition: service_healthy
 
+  education-student-portal:
+    image: nginx:1.28-alpine
+    container_name: pakgov-education-student-portal
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - ./apps/federal/education-registry/student-portal:/usr/share/nginx/html/student:ro
+      - ./apps/federal/education-registry/student-portal/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [education-provider-backend]
+    depends_on:
+      education-registry-api:
+        condition: service_healthy
+      oidc-provider:
+        condition: service_healthy
+    restart: unless-stopped
 volumes:
   oidc-data:
