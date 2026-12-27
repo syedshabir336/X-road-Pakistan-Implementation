@@ -106,3 +106,23 @@ def test_expired_registration_is_not_publicly_active(tmp_path, monkeypatch):
     reg_no = approved.json()["registration_no"]
     assert client.get(f"/api/v1/register/verify/{reg_no}").json()["record"]["status"] == "EXPIRED"
     assert client.get("/api/v1/register", params={"q":"Expired Test Practitioner"}).json()["count"] == 0
+
+def test_review_notes_are_audited_without_approving_application(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "review-notes.sqlite3"))
+    monkeypatch.setattr(main, "STAFF_TOKEN", "test-council-secret")
+    main.init_db()
+    client = TestClient(main.app)
+    payload = {"full_name":"Review Test Practitioner","email":"review@example.test","qualification":"MBBS","institution":"Recognised Medical College","graduation_year":2024,"category":"MEDICAL","registration_pathway":"FULL_LOCAL","practitioner_type":"MEDICAL","nre_neb_status":"PASSED","house_job_completed":True}
+    created = client.post("/api/v1/applications", json=payload)
+    app_id = created.json()["application_id"]
+    headers = {"X-Council-Token":"test-council-secret"}
+    note = client.post(f"/api/v1/staff/applications/{app_id}/review-notes", headers=headers,
+        json={"outcome":"QUALIFICATION_CHECK_REQUIRED","note":"Synthetic evidence requires verification","evidence_ref":"SYNTHETIC-REF-01"})
+    assert note.status_code == 201
+    assert note.json()["application_status"] == "SUBMITTED"
+    assert client.get(f"/api/v1/applications/{app_id}", params={"email":"review@example.test"}).json()["status"] == "SUBMITTED"
+    queue = client.get("/api/v1/staff/applications", params={"status":"SUBMITTED"}, headers=headers)
+    assert queue.status_code == 200 and any(item["id"] == app_id for item in queue.json()["applications"])
+    audit = client.get(f"/api/v1/staff/applications/{app_id}/audit", headers=headers)
+    assert audit.status_code == 200
+    assert any(event["action"] == "APPLICATION_REVIEW_NOTE" for event in audit.json()["events"])
