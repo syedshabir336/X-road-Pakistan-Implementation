@@ -140,6 +140,15 @@ After the X-Road administrator registers the member/subsystem, completes certifi
 
 This is transport/service-description wiring only. It does not auto-register X-Road members, create certificates, configure ACLs, or establish a production trust domain. X-Road access controls apply to the published public verification operation; private registry operations continue to require the local demo bearer-key authentication. All data remains synthetic.
 
+## University registrar and IBCC administration frontends
+
+The same API container serves two additional role-specific browser workspaces:
+
+- University registrar: `http://localhost:8800/university-registrar/` — synthetic student registration, university enrolment (subject to HEC campus/program approval), semester results, graduation assessment, transcript/degree/diploma issuance, and semester history. Operations are bound to the university in the registrar API key.
+- IBCC officer: `http://localhost:8800/ibcc/` — review pending equivalence applications, record reasoned approvals/rejections, and verify/reject BISE-issued Matric and Intermediate credentials. The API enforces IBCC's issuer remit.
+
+Both portals use tab-scoped session storage for the demo API key and clear it on sign-out. Registrar operations call existing university-owned API routes; IBCC decisions call existing IBCC application and credential verification routes. The browser interfaces do not expand either authority's backend permissions. The registrar workspace requires a recognized university-bound `UNIVERSITY_REGISTRAR` key; the IBCC workspace requires an `IBCC_OFFICER` key. These remain synthetic demonstrations, not official institutional services.
+
 ## Production gates — not implemented
 
 This service is a starting demonstrator, not production-ready. Before real data or government connectivity: formal legal mandate and data-sharing agreements; privacy impact assessment and retention policy; institution onboarding and authoritative recognition registries; robust OIDC/mTLS service identity and X-Road member/service ACL integration; per-institution database isolation or row-level authorization; student/guardian consent and access delegation; immutable/WORM audit storage; cryptographic issuer signatures and key rotation; formal credential schemas and revocation/correction workflows; Alembic migrations; backups, monitoring, incident response, penetration testing, and independent security review. The current `create_all` startup is demo-only and must be replaced by reviewed migrations. The API-key header mechanism is a local development shim, not production authentication.
