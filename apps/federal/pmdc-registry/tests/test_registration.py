@@ -66,6 +66,13 @@ def test_council_can_suspend_restore_renew_and_audit_register(tmp_path, monkeypa
     assert created.status_code == 201
     app_id = created.json()["application_id"]
     headers = {"X-Council-Token":"test-council-secret"}
+    # Council-only endpoints reject requests without the council token.
+    assert client.get("/api/v1/staff/applications").status_code == 401
+    assert client.post(f"/api/v1/staff/applications/{app_id}/review-notes",
+        json={"outcome":"OTHER","note":"Unauthenticated access attempt"}).status_code == 401
+    assert client.get(f"/api/v1/staff/applications/{app_id}/audit").status_code == 401
+    assert client.post(f"/api/v1/staff/applications/{app_id}/decision",
+        json={"decision":"APPROVE","note":"Unauthenticated decision attempt"}).status_code == 401
     approved = client.post(f"/api/v1/staff/applications/{app_id}/decision", headers=headers,
         json={"decision":"APPROVE","note":"Synthetic lifecycle test approval"})
     assert approved.status_code == 200
