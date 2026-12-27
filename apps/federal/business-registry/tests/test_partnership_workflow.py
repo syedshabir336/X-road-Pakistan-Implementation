@@ -196,3 +196,23 @@ def test_registrar_portal_is_served_and_queue_remains_authenticated(client, monk
         headers={"Authorization": "Bearer invalid"},
     )
     assert denied.status_code == 401
+
+
+def test_registrar_audit_timeline_is_authority_scoped(client, monkeypatch):
+    payload = application_payload()
+    created = client.post("/api/v1/business-registry/balochistan/partnership-applications", json=payload)
+    app_id = created.json()["application_id"]
+    client.post(f"/api/v1/business-registry/balochistan/partnership-applications/{app_id}/submit")
+    monkeypatch.setattr(registry, "OIDC_REQUIRED", True)
+    monkeypatch.setattr(registry, "verified_oidc", lambda authorization: {
+        "sub": "balochistan-auditor", "registrar_id": "BALOCHISTAN-AUD-01",
+        "roles": ["AUDITOR"], "authority": "PROVINCIAL_REGISTRAR", "province": "BALOCHISTAN"
+    })
+    response = client.get(
+        f"/api/v1/business-registry/balochistan/partnership-applications/registrar/{app_id}/events",
+        headers={"Authorization": "Bearer auditor"},
+    )
+    assert response.status_code == 200
+    assert [event["event_type"] for event in response.json()] == [
+        "DRAFT_CREATED", "APPLICATION_SUBMITTED"
+    ]

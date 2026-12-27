@@ -162,6 +162,18 @@ class PartnershipApplicationOut(BaseModel):
     updated_at: datetime
 
 
+class PartnershipWorkflowEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    event_id: str
+    application_id: str
+    event_type: str
+    previous_status: str | None
+    new_status: str
+    actor_id: str
+    note: str | None
+    occurred_at: datetime
+
+
 def create_partnership_router(get_db, require_business_applicant, require_registrar_key):
     router = APIRouter(prefix="/api/v1/business-registry/balochistan/partnership-applications",
                        tags=["Balochistan partnership registration"])
@@ -284,6 +296,18 @@ def create_partnership_router(get_db, require_business_applicant, require_regist
             PartnershipApplication.jurisdiction == "BALOCHISTAN",
             PartnershipApplication.status == status_filter
         ).order_by(PartnershipApplication.created_at).limit(100)).all()
+
+    @router.get("/registrar/{application_id}/events", response_model=list[PartnershipWorkflowEventOut])
+    def registrar_application_events(application_id: str,
+                                     actor: dict = Depends(require_registrar_key),
+                                     db: Session = Depends(get_db)):
+        require_balochistan_registrar(actor, write=False)
+        record = db.get(PartnershipApplication, application_id)
+        if record is None or record.jurisdiction != "BALOCHISTAN":
+            raise HTTPException(status_code=404, detail="Partnership application not found.")
+        return db.scalars(select(PartnershipWorkflowEvent).where(
+            PartnershipWorkflowEvent.application_id == application_id
+        ).order_by(PartnershipWorkflowEvent.occurred_at, PartnershipWorkflowEvent.event_id)).all()
 
     @router.post("/{application_id}/review", response_model=PartnershipApplicationOut)
     def start_review(application_id: str, actor: dict = Depends(require_registrar_key),
