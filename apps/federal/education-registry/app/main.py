@@ -1531,6 +1531,32 @@ def list_school_enrollments(actor: Actor = Depends(require("SCHOOL_REGISTRAR")),
     } for enrollment, display_name in rows]
 
 
+@app.get("/api/v1/education/madrasa/students")
+def list_madrasa_students(actor: Actor = Depends(require("MADRASA_REGISTRAR")), db: Session = Depends(db_session)):
+    """Return only students registered at the authenticated madrasa."""
+    institution = owned_institution(db, actor, {"MADRASA"})
+    rows = db.execute(select(Student).join(
+        StudentInstitutionLink, StudentInstitutionLink.student_ref == Student.student_ref
+    ).where(StudentInstitutionLink.institution_id == institution.institution_id)
+     .order_by(Student.display_name).limit(1000)).scalars().all()
+    return [{"student_ref": row.student_ref, "display_name": row.display_name,
+             "data_classification": "SYNTHETIC"} for row in rows]
+
+
+@app.get("/api/v1/education/madrasa/enrollments")
+def list_madrasa_enrollments(actor: Actor = Depends(require("MADRASA_REGISTRAR")), db: Session = Depends(db_session)):
+    """Return only enrolments owned by the authenticated madrasa."""
+    institution = owned_institution(db, actor, {"MADRASA"})
+    rows = db.execute(select(Enrollment, Student.display_name).join(
+        Student, Student.student_ref == Enrollment.student_ref
+    ).where(Enrollment.institution_id == institution.institution_id)
+     .order_by(Enrollment.start_date.desc()).limit(500)).all()
+    return [{"enrollment_id": e.enrollment_id, "student_ref": e.student_ref,
+             "display_name": name, "program": e.program, "level": e.level,
+             "start_date": e.start_date, "end_date": e.end_date, "status": e.status,
+             "data_classification": "SYNTHETIC"} for e, name in rows]
+
+
 @app.get("/api/v1/education/board/enrollments")
 def list_board_enrollments(actor: Actor = Depends(require("BOARD_OFFICER", "MADRASA_BOARD_OFFICER")), db: Session = Depends(db_session)):
     """List only examination enrollments owned by the authenticated board."""
