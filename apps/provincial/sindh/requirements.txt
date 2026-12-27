@@ -4,4 +4,4 @@ sqlalchemy==2.0.41
 psycopg[binary]==3.3.11
 pydantic==2.11.5
 pytest==9.2.0
-httpx==0.28.1
+httpx==0.29.0
