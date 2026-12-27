@@ -205,10 +205,12 @@ async def login_mfa(request:Request):
     pending=get("pending"); submitted=get("code").strip().replace("-","").replace(" ",""); now=int(time.time())
     if not pending or len(submitted)>32: raise HTTPException(400,"Invalid MFA request")
     with connect() as c:
+        c.execute("BEGIN IMMEDIATE")
         row=c.execute("SELECT * FROM mfa_pending WHERE id=? AND expires>=?",(digest(pending),now)).fetchone()
         if not row: raise HTTPException(400,"MFA challenge expired")
         if row["attempts"]>=5:
             c.execute("DELETE FROM mfa_pending WHERE id=?",(digest(pending),))
+            c.commit()
             raise HTTPException(429,"Too many MFA attempts")
         state=c.execute("SELECT * FROM mfa_state WHERE sub=? AND enabled=1",(row["sub"],)).fetchone()
         valid=False
@@ -228,6 +230,7 @@ async def login_mfa(request:Request):
         if not valid:
             c.execute("UPDATE mfa_pending SET attempts=attempts+1 WHERE id=?",(digest(pending),))
             audit(row["sub"],"MFA_VERIFY","DENIED")
+            c.commit()
             return HTMLResponse("<h1>Verification failed</h1><p>The code is invalid, expired, or already used.</p>",status_code=401)
         ticket=c.execute("SELECT * FROM tickets WHERE ticket=? AND expires>=?",(row["ticket"],now)).fetchone()
         user=c.execute("SELECT * FROM users WHERE sub=? AND active=1",(row["sub"],)).fetchone()
@@ -237,6 +240,7 @@ async def login_mfa(request:Request):
         code=random_token()
         c.execute("INSERT INTO codes VALUES(?,?,?,?,?,?,?,?,0)",(digest(code),user["sub"],ticket["client"],ticket["redirect"],ticket["challenge"],ticket["nonce"],ticket["scope"],now+120))
         audit(user["sub"],"LOGIN","SUCCESS_MFA")
+        c.commit()
     return RedirectResponse(ticket["redirect"]+"?"+urlencode({"code":code,"state":ticket["state"]}),status_code=303)
 
 @app.post("/token")
