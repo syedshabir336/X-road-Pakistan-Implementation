@@ -2154,4 +2154,4 @@ app.mount("/scholarships", StaticFiles(directory=str(Path(__file__).resolve().pa
 # IBCC/HEC education verification. Provider endpoints are operator-configured X-Road services.
 from app.national_jobs import router as national_jobs_router
 app.include_router(national_jobs_router)
-app.mount("/national-jobs", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "national-jobs-portal"), html=True), name="national-jobs-portal")
+app.mount("/national-jobs", StaticFiles(directory=str(Path(__file__).resolve().parents[2] / "national-jobs-portal"), html=True), name="national-jobs-portal")
