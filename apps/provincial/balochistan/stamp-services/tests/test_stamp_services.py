@@ -582,3 +582,56 @@ def test_officer_logout_revokes_session(client, monkeypatch):
     )
     assert response.status_code == 401
 
+
+
+
+def test_officer_login_requires_totp_after_enrollment(client, monkeypatch):
+    monkeypatch.setenv("BALOCHISTAN_OFFICER_BOOTSTRAP_SECRET", "test-bootstrap-secret")
+    bootstrapped = client.post(
+        "/api/v1/balochistan/stamp-services/officers/bootstrap",
+        headers={"X-Bootstrap-Secret": "test-bootstrap-secret"},
+        json={"username": "mfa-admin", "display_name": "MFA Admin", "password": "mfa-admin-password-123"},
+    )
+    assert bootstrapped.status_code == 201
+    initial = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
+        "username": "mfa-admin", "password": "mfa-admin-password-123",
+    })
+    assert initial.status_code == 200
+    assert initial.json()["mfa_enrollment_required"] is True
+    enrollment_headers = {"Authorization": "Bearer " + initial.json()["access_token"]}
+    blocked = client.get("/api/v1/balochistan/stamp-services/officers", headers=enrollment_headers)
+    assert blocked.status_code == 403
+    secret = _finish_mfa_enrollment(client, initial.json()["access_token"])
+
+    no_code = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
+        "username": "mfa-admin", "password": "mfa-admin-password-123",
+    })
+    assert no_code.status_code == 401
+    valid = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
+        "username": "mfa-admin", "password": "mfa-admin-password-123",
+        "totp_code": _totp_for_test(secret),
+    })
+    assert valid.status_code == 200
+    allowed = client.get("/api/v1/balochistan/stamp-services/officers",
+        headers={"Authorization": "Bearer " + valid.json()["access_token"]})
+    assert allowed.status_code == 200
+
+
+def test_officer_login_throttles_after_five_failed_attempts(client, monkeypatch):
+    monkeypatch.setenv("BALOCHISTAN_OFFICER_BOOTSTRAP_SECRET", "test-bootstrap-secret")
+    bootstrapped = client.post(
+        "/api/v1/balochistan/stamp-services/officers/bootstrap",
+        headers={"X-Bootstrap-Secret": "test-bootstrap-secret"},
+        json={"username": "throttle-admin", "display_name": "Throttle Admin", "password": "throttle-admin-password-123"},
+    )
+    assert bootstrapped.status_code == 201
+    for attempt in range(4):
+        response = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
+            "username": "throttle-admin", "password": "incorrect-password",
+        })
+        assert response.status_code == 401, attempt
+    locked = client.post("/api/v1/balochistan/stamp-services/officer-session", json={
+        "username": "throttle-admin", "password": "throttle-admin-password-123",
+    })
+    assert locked.status_code == 429
+    assert int(locked.headers["Retry-After"]) > 0
