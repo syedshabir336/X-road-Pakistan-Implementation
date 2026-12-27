@@ -209,6 +209,22 @@ class IBCCApplicationEvidence(Base):
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class HECDeeniEquivalenceApplication(Base):
+    """Synthetic HEC Deeni Asnad equivalence application and documentary evidence."""
+    __tablename__ = "education_hec_deeni_equivalence_applications"
+    application_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    student_ref: Mapped[str] = mapped_column(ForeignKey("education_students.student_ref"), index=True)
+    credential_id: Mapped[str] = mapped_column(ForeignKey("education_credentials.credential_id"), index=True)
+    sanad_type: Mapped[str] = mapped_column(String(32), index=True)
+    mode_of_study: Mapped[str] = mapped_column(String(32), default="DARS_E_NIZAMI")
+    evidence_json: Mapped[str] = mapped_column(Text, default="{}")
+    status: Mapped[str] = mapped_column(String(24), default="PENDING", index=True)
+    decision_by: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    decision_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 class CredentialAuthorityCase(Base):
     """Separate IBCC/HEC attestation decisions; never overwrite issuer verification."""
     __tablename__ = "education_credential_authority_cases"
@@ -433,6 +449,34 @@ class AuthorityCaseIn(BaseModel):
 class AuthorityCaseDecisionIn(BaseModel):
     decision: str
     reason: str = Field(min_length=5, max_length=500)
+
+
+class HECDeeniStudyPeriodIn(BaseModel):
+    sanad: str
+    start_date: str = Field(min_length=10, max_length=10)
+    end_date: str = Field(min_length=10, max_length=10)
+
+
+class HECDeeniEquivalenceIn(BaseModel):
+    credential_id: str
+    mode_of_study: str = "DARS_E_NIZAMI"
+    e02_verified_by_nazim: bool = False
+    identity_details_match: bool = False
+    sanad_copies_verified: bool = False
+    kashful_darajat_verified: bool = False
+    yearwise_kashful_darajat_verified: bool = False
+    gazette_notification_verified: bool = False
+    originals_submitted_by_courier: bool = False
+    ibcc_aama_application_id: str | None = None
+    ibcc_khasa_application_id: str | None = None
+    ibcc_aama_attestation_case_id: str | None = None
+    ibcc_khasa_attestation_case_id: str | None = None
+    bachelor_english_passed: bool = False
+    bachelor_pakistan_studies_passed: bool = False
+    formal_matric_verified: bool = False
+    formal_intermediate_verified: bool = False
+    formal_bachelor_verified: bool = False
+    sanad_periods: list[HECDeeniStudyPeriodIn] = Field(default_factory=list, max_length=4)
 
 
 app = FastAPI(title="Pakistan National Education Records — Synthetic Demonstrator", version="0.1.0")
@@ -1319,6 +1363,193 @@ def list_hec_attestations(actor: Actor = Depends(require("STUDENT", "HEC_OFFICER
 @app.post("/api/v1/education/hec/attestations/{case_id}/decision")
 def decide_hec_attestation(case_id: str, payload: AuthorityCaseDecisionIn, actor: Actor = Depends(require("HEC_OFFICER")), db: Session = Depends(db_session)):
     return _decide_authority_case(case_id, payload, actor, db, "HEC")
+
+
+HEC_APPROVED_DEENI_INSTITUTIONS = {
+    "wafaq ul madaris al-arabia multan",
+    "tanzeem ul madaris ahle sunnat lahore",
+    "wafaq ul madaris al-salfia faisalabad",
+    "wafaq ul madaris shia lahore",
+    "rabitatul madaris al islamia lahore",
+    "jamia islamia minhaj-ul-quran lahore",
+    "jamia taleemat-e-islamia faisalabad",
+    "jamia ashrafia lahore",
+    "darul uloom mohammadia ghousia bhera sargodha",
+    "darul uloom korangi creek karachi",
+    "jamia-tur-rasheed karachi",
+    "darul uloom jamia naeemia lahore",
+    "jamia al-madina karachi",
+    "jamia al-dirasat al-islamia",
+    "jamia binoria aalamia karachi",
+    "itehad-ul-madaris al arabia pakistan",
+    "itehad-ul-madaris al-islamia pakistan",
+    "nizam-ul-madaris pakistan",
+    "majma-ul-madaris taleem-ul-kitab wal hikmat",
+    "wafaq ul madaris al-islamia al-rizvia pakistan",
+    "wafaq ul madaris wal jamiaat al-deeniya al-bakistania",
+    "majma ul uloom al-islamia",
+    "wahdat-ul-madaris al-islamia pakistan",
+    "board of islamic education",
+    "kanz-ul-madaris",
+}
+HEC_FORMAL_MODE_INSTITUTIONS = {
+    "wafaq ul madaris wal jamiaat al-deeniya al-bakistania",
+    "majma ul uloom al-islamia",
+    "wahdat-ul-madaris al-islamia pakistan",
+    "board of islamic education",
+    "kanz-ul-madaris",
+    "jamia al-dirasat al-islamia",
+    "darul uloom jamia naeemia lahore",
+    "jamia al-madina karachi",
+    "jamia binoria aalamia karachi",
+    "itehad-ul-madaris al arabia pakistan",
+    "itehad-ul-madaris al-islamia pakistan",
+    "nizam-ul-madaris pakistan",
+    "majma-ul-madaris taleem-ul-kitab wal hikmat",
+    "wafaq ul madaris al-islamia al-rizvia pakistan",
+    "jamia islamia minhaj ul quran lahore",
+    "darul uloom mohammadia ghousia bhera sargodha",
+}
+
+
+def _hec_deeni_case_dict(row: HECDeeniEquivalenceApplication, issuer: Institution):
+    return {
+        "application_id": row.application_id, "student_ref": row.student_ref,
+        "credential_id": row.credential_id, "sanad_type": row.sanad_type,
+        "mode_of_study": row.mode_of_study, "issuer": issuer.name,
+        "evidence": json.loads(row.evidence_json), "status": row.status,
+        "decision_reason": row.decision_reason, "created_at": row.created_at,
+        "decision_at": row.decision_at,
+    }
+
+
+@app.post("/api/v1/education/hec/deeni-equivalence", status_code=201)
+def submit_hec_deeni_equivalence(payload: HECDeeniEquivalenceIn,
+        actor: Actor = Depends(require("STUDENT")), db: Session = Depends(db_session)):
+    if not actor.student_ref or not actor.student_ref.startswith("SYN-STU-"):
+        raise HTTPException(status_code=403, detail="Student API key must be bound to a synthetic student reference")
+    credential = db.get(Credential, payload.credential_id)
+    if not credential or credential.student_ref != actor.student_ref:
+        raise HTTPException(status_code=404, detail="Credential not found for this student")
+    issuer = db.get(Institution, credential.issuer_institution_id)
+    if not issuer or issuer.institution_type != "WIFAQ_UL_MADARIS":
+        raise HTTPException(status_code=422, detail="HEC Deeni Asnad equivalence requires a sanad issued by an approved Deeni institution")
+    if " ".join(issuer.name.casefold().replace(",", " ").replace(".", " ").split()) not in HEC_APPROVED_DEENI_INSTITUTIONS:
+        raise HTTPException(status_code=422, detail="Issuing Wafaq/Deeni institution is not on HEC's published approved-institution list")
+    if credential.verification_status != "VERIFIED":
+        raise HTTPException(status_code=409, detail="The issuing Wafaq must verify its sanad before HEC application")
+    expected_types = {
+        "SHAHADAT_UL_ALIA_CERTIFICATE": "SHAHADAT_UL_ALIA",
+        "SHAHADAT_UL_ALAMIA_CERTIFICATE": "SHAHADAT_UL_ALAMIA",
+    }
+    sanad_type = expected_types.get(credential.credential_type)
+    if not sanad_type:
+        raise HTTPException(status_code=422, detail="HEC Deeni equivalence accepts Shahadatul Alia or Shahadatul Almiya credentials only")
+    if payload.mode_of_study not in {"DARS_E_NIZAMI", "FORMAL_EDUCATION"}:
+        raise HTTPException(status_code=422, detail="Unsupported HEC-approved mode of Deeni study")
+    if payload.mode_of_study == "FORMAL_EDUCATION" and " ".join(issuer.name.casefold().replace(",", " ").replace(".", " ").split()) not in HEC_FORMAL_MODE_INSTITUTIONS:
+        raise HTTPException(status_code=422, detail="HEC's formal Matric/Intermediate/Bachelor mode is not listed for this Deeni institution")
+    common = (payload.e02_verified_by_nazim and payload.identity_details_match and
+              payload.sanad_copies_verified and payload.kashful_darajat_verified and
+              payload.yearwise_kashful_darajat_verified and payload.originals_submitted_by_courier)
+    if not common:
+        raise HTTPException(status_code=422, detail="HEC requires verified E-02, matching identity details, sanad copies, Kashful Darajat, year-wise study record and courier submission of originals")
+    if sanad_type == "SHAHADAT_UL_ALIA":
+        if not (payload.ibcc_aama_application_id and payload.ibcc_khasa_application_id):
+            raise HTTPException(status_code=422, detail="Shahadatul Alia requires IBCC equivalence applications for both Sanvia Aama and Sanvia Khasa")
+        for app_id, expected in ((payload.ibcc_aama_application_id, "SANVIA_AAMA_CERTIFICATE"),
+                                 (payload.ibcc_khasa_application_id, "SANVIA_KHASA_CERTIFICATE")):
+            app_row = db.get(IBCCApplication, app_id)
+            app_credential = db.get(Credential, app_row.credential_id) if app_row else None
+            if not app_row or app_row.student_ref != actor.student_ref or app_row.status != "APPROVED" or not app_credential or app_credential.credential_type != expected:
+                raise HTTPException(status_code=422, detail="Both Aama and Khasa IBCC equivalence decisions must be approved for this student")
+        if not (payload.bachelor_english_passed and payload.bachelor_pakistan_studies_passed):
+            raise HTTPException(status_code=422, detail="Shahadatul Alia requires Bachelor-level English and Pakistan Studies passes from an HEC-recognized university/DAI")
+    else:
+        if not payload.gazette_notification_verified:
+            raise HTTPException(status_code=422, detail="Shahadatul Almiya requires the approved institution's Gazette Notification and verified E-02")
+        if payload.mode_of_study == "DARS_E_NIZAMI":
+            if not (payload.ibcc_aama_attestation_case_id and payload.ibcc_khasa_attestation_case_id):
+                raise HTTPException(status_code=422, detail="Shahadatul Almiya requires IBCC verification/attestation of Sanvia Aama and Khasa")
+            for case_id, expected in ((payload.ibcc_aama_attestation_case_id, "SANVIA_AAMA_CERTIFICATE"),
+                                      (payload.ibcc_khasa_attestation_case_id, "SANVIA_KHASA_CERTIFICATE")):
+                case = db.get(CredentialAuthorityCase, case_id)
+                case_credential = db.get(Credential, case.credential_id) if case else None
+                if not case or case.authority != "IBCC" or case.case_type != "ATTESTATION" or case.status != "APPROVED" or case.student_ref != actor.student_ref or not case_credential or case_credential.credential_type != expected:
+                    raise HTTPException(status_code=422, detail="IBCC must have approved attestation/verification for both Aama and Khasa sanads")
+        else:
+            if not (payload.formal_matric_verified and payload.formal_intermediate_verified and payload.formal_bachelor_verified):
+                raise HTTPException(status_code=422, detail="This HEC-approved mode requires verified Matric, Intermediate and Bachelor records before Almiya")
+    periods = {item.sanad: item for item in payload.sanad_periods}
+    expected_periods = ({"SANVIA_AAMA", "SANVIA_KHASA", "SHAHADAT_UL_ALIA"} if sanad_type == "SHAHADAT_UL_ALIA"
+                        else {"SANVIA_AAMA", "SANVIA_KHASA", "SHAHADAT_UL_ALIA", "SHAHADAT_UL_ALAMIA"})
+    if payload.mode_of_study == "DARS_E_NIZAMI" and set(periods) != expected_periods:
+        raise HTTPException(status_code=422, detail="Provide year-wise start and completion dates for every required Deeni sanad")
+    if periods:
+        ordered = [periods[name] for name in ["SANVIA_AAMA", "SANVIA_KHASA", "SHAHADAT_UL_ALIA", "SHAHADAT_UL_ALAMIA"] if name in periods]
+        parsed = []
+        for period in ordered:
+            try:
+                start = datetime.strptime(period.start_date, "%Y-%m-%d").date()
+                end = datetime.strptime(period.end_date, "%Y-%m-%d").date()
+            except ValueError:
+                raise HTTPException(status_code=422, detail="Sanad study dates must use YYYY-MM-DD")
+            if end <= start or (end - start).days < 730:
+                raise HTTPException(status_code=422, detail="HEC requires at least two years of study duration for each sanad")
+            parsed.append((start, end))
+        if sanad_type == "SHAHADAT_UL_ALAMIA":
+            for previous, current in zip(parsed, parsed[1:]):
+                if (current[0] - previous[1]).days < 730:
+                    raise HTTPException(status_code=422, detail="HEC's approved Almiya mode requires a two-year gap between successive sanad examinations")
+    existing = db.scalar(select(HECDeeniEquivalenceApplication).where(
+        HECDeeniEquivalenceApplication.credential_id == credential.credential_id,
+        HECDeeniEquivalenceApplication.status == "PENDING"))
+    if existing:
+        raise HTTPException(status_code=409, detail="A pending HEC Deeni equivalence application already exists for this sanad")
+    evidence = payload.model_dump(exclude={"credential_id"})
+    row = HECDeeniEquivalenceApplication(application_id=str(uuid.uuid4()), student_ref=actor.student_ref,
+        credential_id=credential.credential_id, sanad_type=sanad_type,
+        mode_of_study=payload.mode_of_study, evidence_json=json.dumps(evidence, sort_keys=True), status="PENDING")
+    db.add(row)
+    audit(db, actor, "HEC_DEENI_EQUIVALENCE_APPLIED", "hec_deeni_equivalence", row.application_id,
+          {"credential_id": credential.credential_id, "sanad_type": sanad_type, "issuer_institution_id": issuer.institution_id})
+    db.commit()
+    return {"application_id": row.application_id, "sanad_type": row.sanad_type,
+            "mode_of_study": row.mode_of_study, "status": row.status, "data_classification": "SYNTHETIC"}
+
+
+@app.get("/api/v1/education/hec/deeni-equivalence")
+def list_hec_deeni_equivalence(actor: Actor = Depends(require("STUDENT", "HEC_OFFICER")),
+        db: Session = Depends(db_session)):
+    query = select(HECDeeniEquivalenceApplication).order_by(HECDeeniEquivalenceApplication.created_at.desc())
+    if actor.role == "STUDENT":
+        if not actor.student_ref:
+            raise HTTPException(status_code=403, detail="Student API key must be bound to a student reference")
+        query = query.where(HECDeeniEquivalenceApplication.student_ref == actor.student_ref)
+    rows = db.scalars(query.limit(300)).all()
+    return [_hec_deeni_case_dict(row, db.get(Institution, db.get(Credential, row.credential_id).issuer_institution_id))
+            for row in rows]
+
+
+@app.post("/api/v1/education/hec/deeni-equivalence/{application_id}/decision")
+def decide_hec_deeni_equivalence(application_id: str, payload: AuthorityCaseDecisionIn,
+        actor: Actor = Depends(require("HEC_OFFICER")), db: Session = Depends(db_session)):
+    row = db.get(HECDeeniEquivalenceApplication, application_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="HEC Deeni equivalence application not found")
+    if row.status != "PENDING":
+        raise HTTPException(status_code=409, detail="Only pending HEC Deeni equivalence applications can be decided")
+    if payload.decision not in {"APPROVED", "REJECTED"}:
+        raise HTTPException(status_code=422, detail="Decision must be APPROVED or REJECTED")
+    credential = db.get(Credential, row.credential_id)
+    if not credential or credential.verification_status != "VERIFIED":
+        raise HTTPException(status_code=409, detail="Underlying Wafaq sanad must remain issuer-verified")
+    row.status, row.decision_by = payload.decision, actor.actor_id
+    row.decision_at, row.decision_reason = datetime.now(timezone.utc), payload.reason
+    audit(db, actor, "HEC_DEENI_EQUIVALENCE_DECIDED", "hec_deeni_equivalence", row.application_id,
+          {"decision": payload.decision, "credential_id": row.credential_id, "sanad_type": row.sanad_type})
+    db.commit()
+    return {"application_id": row.application_id, "status": row.status, "decision_at": row.decision_at}
 
 
 @app.post("/api/v1/education/ibcc/applications", status_code=201)
