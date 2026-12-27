@@ -38,3 +38,9 @@ See [health identity registry](../apps/federal/health-identity-registry/README.m
 - Data minimization, encryption at rest/in transit, HSM-backed key management, MFA and role/organization-bound authorization.
 - Explicit governance for minors, guardians, refugees/asylum seekers, stateless persons, undocumented patients, deceased/unconscious patients and duplicate resolution.
 - Emergency and urgent care must never be delayed because a document, visa or identity assertion is missing, expired or unavailable.
+
+## Self-contained foreign-national authorities over X-Road
+
+The foreign-national registry is an internal, synthetic provider rather than a live adapter to FIA, DGIP, NADRA or provincial police. It owns fictional passport, visa, border movement and provincial-registration assertions in its own database. The provider is exposed through SS3 with an mTLS ingress; NHI is the consumer through SS2. The proposed member identifiers and service contract are in `xroad/registry/members.json` and `xroad/contracts/foreign-national-registry.openapi.json`.
+
+No external authority is called. This is a closed-loop software simulation, not an official immigration status or legal visa decision. X-Road member registration, trust-anchor/certificate setup, service publication, consumer ACLs and end-to-end verification still require operator configuration.
