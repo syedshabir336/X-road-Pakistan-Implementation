@@ -274,3 +274,18 @@ def test_xroad_openapi_publishes_only_public_credential_verification(client):
  assert operation["operationId"]=="getPublicEducationCredentialVerification"
  assert "student_ref" not in json.dumps(spec)
  assert "Authorization" not in json.dumps(spec)
+
+
+def test_hec_portal_is_served_and_requires_hec_role_for_data(client):
+ portal=client.get("/hec/")
+ assert portal.status_code==200
+ assert "Higher Education Commission" in portal.text
+ assert client.get("/api/v1/education/hec/institutions",headers=h("student")).status_code==403
+ assert client.get("/api/v1/education/hec/credentials",headers=h("student")).status_code==403
+ assert client.get("/api/v1/education/hec/audit",headers=h("student")).status_code==403
+ institution(client,"SYN-UNI-1","Synthetic University","UNIVERSITY")
+ listed=client.get("/api/v1/education/hec/institutions",headers=h("hec"))
+ assert listed.status_code==200
+ assert listed.json()==[{"institution_id":"SYN-UNI-1","name":"Synthetic University","province":"","recognition_status":"RECOGNIZED","data_classification":"SYNTHETIC"}]
+ audit=client.get("/api/v1/education/hec/audit",headers=h("hec"))
+ assert audit.status_code==200 and isinstance(audit.json(),list)
