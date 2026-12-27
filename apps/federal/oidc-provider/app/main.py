@@ -371,7 +371,7 @@ async def introspect(request:Request):
 @app.post("/revoke")
 async def revoke(request:Request):
     client_id=authenticate_oauth_client(request)
-    d=parse_qs((await request.body()).decode()); raw=(d.get("token") or [""])[0]
+    d=await read_bounded_form(request); raw=(d.get("token") or [""])[0]
     if not raw: return Response(status_code=200)
     with connect() as c:
         refresh=c.execute("SELECT * FROM refresh WHERE token=? AND client=?",(digest(raw),client_id)).fetchone()
