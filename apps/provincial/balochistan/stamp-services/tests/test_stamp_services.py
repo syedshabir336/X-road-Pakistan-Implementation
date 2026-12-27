@@ -136,7 +136,7 @@ def test_officer_issuance_disabled_without_credentials(client):
     created = create_application(client, "STAMP_PAPER")
     ref = created.json()["reference"]
     response = client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/officer-review?decision=APPROVE")
-    assert response.status_code == 503
+    assert response.status_code == 401
 
 def test_authorized_officer_can_publish_a_notified_fee_schedule(client, monkeypatch):
     import app.main as service
