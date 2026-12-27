@@ -56,7 +56,7 @@ def require_registrar_key(x_registry_admin_key:str|None=Header(default=None),aut
     if OIDC_REQUIRED:
         claims=verified_oidc(authorization)
         roles=claims.get("roles",[]); authority=claims.get("authority"); province=claims.get("province")
-        if not isinstance(roles,list) or not set(roles).intersection({"REGISTRAR","SUPERVISOR","AUDITOR"}): raise HTTPException(status_code=403,detail="Business-registry registrar role required.")
+        if not isinstance(roles,list) or not all(isinstance(role,str) for role in roles) or not set(roles).intersection({"REGISTRAR","SUPERVISOR","AUDITOR"}): raise HTTPException(status_code=403,detail="Business-registry registrar role required.")
         if authority not in {"FEDERAL_SECP","PROVINCIAL_REGISTRAR"}: raise HTTPException(status_code=403,detail="Business-registry authority claim required.")
         if authority=="PROVINCIAL_REGISTRAR" and province not in PROVINCES: raise HTTPException(status_code=403,detail="Valid provincial jurisdiction claim required.")
         if authority=="FEDERAL_SECP" and province is not None: raise HTTPException(status_code=403,detail="Federal registrar cannot carry a provincial scope.")
@@ -98,7 +98,7 @@ def require_registrar_key(x_registry_admin_key:str|None=Header(default=None),aut
                 raise HTTPException(status_code=503,detail="A registrar credential has an invalid registrar_id.")
             if authority not in {"FEDERAL_SECP","PROVINCIAL_REGISTRAR"}:
                 raise HTTPException(status_code=503,detail="A registrar credential has an invalid authority.")
-            if not isinstance(roles,list) or not roles or any(role not in {"REGISTRAR","SUPERVISOR","AUDITOR"} for role in roles) or len(set(roles))!=len(roles):
+            if not isinstance(roles,list) or not roles or not all(isinstance(role,str) for role in roles) or any(role not in {"REGISTRAR","SUPERVISOR","AUDITOR"} for role in roles) or len(set(roles))!=len(roles):
                 raise HTTPException(status_code=503,detail="A registrar credential has invalid roles.")
             if authority=="PROVINCIAL_REGISTRAR" and province not in PROVINCES:
                 raise HTTPException(status_code=503,detail="A provincial registrar credential requires a valid province.")
@@ -138,7 +138,8 @@ app=FastAPI(title="Pakistan National Business Registry (Synthetic)",version="0.1
 def require_provisioning_key(x_registry_provisioning_key:str|None=Header(default=None),authorization:str|None=Header(default=None)):
     if OIDC_REQUIRED:
         claims=verified_oidc(authorization)
-        if "CREDENTIAL_ADMIN" not in claims.get("roles",[]): raise HTTPException(status_code=403,detail="Credential administration role required.")
+        roles=claims.get("roles",[])
+        if not isinstance(roles,list) or not all(isinstance(role,str) for role in roles) or "CREDENTIAL_ADMIN" not in roles: raise HTTPException(status_code=403,detail="Credential administration role required.")
         return claims.get("operator_id") or claims.get("actor_id") or claims["sub"]
     if not x_registry_provisioning_key:
         raise HTTPException(status_code=401,detail="Credential provisioning authorization required.")
