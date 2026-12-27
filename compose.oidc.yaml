@@ -74,5 +74,16 @@ services:
       oidc-provider:
         condition: service_healthy
 
+
+  nadra-api:
+    environment:
+      OIDC_REQUIRED: "true"
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/oidc}
+      OIDC_API_AUDIENCE: ${OIDC_API_AUDIENCE:-pakistan-xroad-apis}
+      OIDC_JWKS_URL: http://oidc-provider:8000/.well-known/jwks.json
+    depends_on:
+      oidc-provider:
+        condition: service_healthy
+
 volumes:
   oidc-data:
