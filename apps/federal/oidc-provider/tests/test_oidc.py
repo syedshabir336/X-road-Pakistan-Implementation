@@ -47,6 +47,7 @@ def test_authorization_code_pkce_single_use_and_token_claims(tmp_path, monkeypat
         params = {"response_type":"code","client_id":"sehat-portal","redirect_uri":"http://testserver/callback","scope":"openid profile","state":"state-value","nonce":"nonce-value","code_challenge":challenge,"code_challenge_method":"S256"}
         page = client.get("/authorize",params=params)
         assert page.status_code == 200
+        assert 'action="/oidc/login"' in page.text
         ticket = re.search(r'name="ticket" value="([^"]+)"',page.text).group(1)
         response = client.post("/login",data={"ticket":ticket,"username":"demo.patient","password":"a-long-test-password"},follow_redirects=False)
         assert response.status_code == 303
