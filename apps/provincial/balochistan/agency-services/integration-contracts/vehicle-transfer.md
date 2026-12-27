@@ -1,19 +1,29 @@
-# Excise / Motor Registration Authority contract proposal
+# Excise / Motor Registration Authority integration and cutover contract
 
-**Provider:** Balochistan Excise, Taxation and Anti-Narcotics Department / designated Motor Registration Authority. **Biometric provider:** NADRA or another authority-approved service, under a separate agreement.
+**System of record target:** the Balochistan replacement platform's vehicle registry. The new platform owns its vehicle record, transfer workflow and ownership history. Legacy Excise data is imported through a controlled, reconciled migration; the legacy system is not called for every new transfer after the formally approved cutover.
 
-## Proposed operations
-1. `lookup_vehicle`: verify registration/chassis references and return the minimum permitted vehicle attributes.
-2. `check_transfer_eligibility`: check tax arrears, theft/hold flags, liens and required documents.
-3. `verify_party_biometric`: consume an authenticated provider-signed verification result for the seller or purchaser; do not receive or store biometric templates.
-4. `submit_transfer`: submit an eligible transfer package after both required parties are verified.
-5. `get_transfer_status`: return authoritative approval, fee, registration certificate and dispatch status.
+**Authority and approvals:** the Excise, Taxation and Anti-Narcotics Department / designated Motor Registration Authority must approve the replacement registry, data fields, migration baseline, operating procedures, biometric channel, fees, exceptions, audit and legal cutover. This file is a proposed contract, not evidence that those approvals have been granted.
 
-## Required agency decisions
-- Approved biometric channel, transaction consent text, freshness window, retry and exception path.
-- Vehicle identity, ownership, tax, arrears, theft, lien and inter-provincial checks.
-- Fees, payment provider, inspection requirements and certificate issuance.
-- Authorised exceptions for death, company ownership, power of attorney, unavailable party or court order.
-- Retention, dispute resolution, correction, audit and public verification fields.
+## Replacement-platform capabilities
 
-**Authority rule:** the portal cannot declare biometrics complete. Only an authenticated provider assertion accepted by Excise may satisfy identity verification. Only the Motor Registration Authority's signed response changes the official ownership record.
+- Controlled initial registration and migration import with unique registration/chassis identifiers.
+- Current-owner validation, active-record checks, tax status and legal/administrative holds.
+- Transfer application, two-party identity-evidence references, officer review and explicit terminal decisions.
+- Transactional ownership update and immutable-by-application ownership history.
+- Public status disclosure minimised to opaque reference, state and timestamps.
+
+## Required production integrations and controls
+
+1. **Identity / biometric provider:** seller and buyer assertions separately identify the transaction, party, provider event, outcome and verification time. Assertions must be provider-authenticated, fresh, replay-protected and verifiable using the agreed public-key trust chain. No biometric templates or raw biometric images enter the platform.
+2. **Revenue and vehicle eligibility:** approved rules for tax dues, arrears, theft flags, liens, court holds, inspection, vehicle identity and inter-provincial status. Define source-of-truth ownership of each flag and its freshness.
+3. **Fees and payments:** approved fee schedule, assessment versioning, payment gateway callbacks, reconciliation, refunds and failed/duplicate payment handling. Do not mark a transfer complete based on a browser redirect or payment initiation.
+4. **Exceptions:** death/estate, corporate ownership, power of attorney, court orders, disputed ownership, unavailable parties, correction of legacy data and manual biometric exceptions require explicit legal rules and dual-control approval.
+5. **Certificates and verification:** define digital registration certificate issuance, revocation/reissue, public verification fields, delivery and offline fallback.
+6. **Migration and cutover:** signed source extracts, record counts and control totals, duplicate/conflict queue, sampled document verification, owner/chassis reconciliation, rollback plan, freeze window, parallel-run criteria and formal cutover authority.
+7. **Operations:** role-based access, MFA, segregation of duties, key/certificate lifecycle, monitoring, incident response, backups, disaster recovery, retention, privacy notices, dispute/appeal process and independent security assessment.
+
+## Cutover rule
+
+Before cutover, the legacy system remains the legally recognised record and migration discrepancies must be resolved through an authorised process. At the formally approved cutover, the replacement registry becomes the operational system of record under the Department's written designation. After cutover, a completed transfer updates the replacement registry transactionally; no legacy write-back is required unless the approved transition plan explicitly requires a synchronisation period. Never run two writable ownership masters.
+
+The development HMAC adapter and shared-token staff authentication are not production trust mechanisms. Production requires approved provider signatures/mTLS, enterprise identity and RBAC/MFA, replay prevention, key rotation, hardened storage and external tamper-evident audit.
