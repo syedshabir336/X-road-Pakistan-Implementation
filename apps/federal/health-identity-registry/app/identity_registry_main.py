@@ -1,5 +1,5 @@
 """Synthetic-only National Health Identity registry; no live NADRA/FIA connectivity."""
-import hashlib, hmac, json, os, re, sqlite3, uuid
+import hashlib, hmac, json, os, re, sqlite3, uuid, httpx
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,12 +19,15 @@ def init():
         d.executescript("""
         CREATE TABLE IF NOT EXISTS identities(npi TEXT PRIMARY KEY,person_type TEXT NOT NULL,display_name TEXT NOT NULL,date_of_birth TEXT,identity_status TEXT NOT NULL,created_at TEXT NOT NULL,temporary INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS documents(document_id TEXT PRIMARY KEY,npi TEXT NOT NULL REFERENCES identities(npi),document_type TEXT NOT NULL,issuing_country TEXT NOT NULL,fingerprint TEXT NOT NULL UNIQUE,last_four TEXT,document_expiry TEXT,verification_status TEXT NOT NULL,verified_at TEXT,created_at TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS foreign_status(npi TEXT PRIMARY KEY REFERENCES identities(npi),visa_reference_fingerprint TEXT,visa_category TEXT,visa_expiry TEXT,visa_status TEXT NOT NULL,checked_at TEXT,source TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS foreign_status(npi TEXT PRIMARY KEY REFERENCES identities(npi),visa_reference_fingerprint TEXT,visa_category TEXT,visa_expiry TEXT,visa_status TEXT NOT NULL,checked_at TEXT,source TEXT NOT NULL,passport_status TEXT NOT NULL DEFAULT 'PENDING');
         CREATE TABLE IF NOT EXISTS provincial_registrations(npi TEXT NOT NULL REFERENCES identities(npi),province_code TEXT NOT NULL,reference_fingerprint TEXT NOT NULL,registration_status TEXT NOT NULL,checked_at TEXT,source TEXT NOT NULL,PRIMARY KEY(npi,province_code));
         CREATE TABLE IF NOT EXISTS crosswalks(npi TEXT NOT NULL REFERENCES identities(npi),system TEXT NOT NULL,external_subject TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(system,external_subject),UNIQUE(npi,system));
         CREATE TABLE IF NOT EXISTS audit(event_id TEXT PRIMARY KEY,npi TEXT,actor TEXT NOT NULL,action TEXT NOT NULL,outcome TEXT NOT NULL,occurred_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS ix_documents_npi ON documents(npi);
         """)
+        columns={row[1] for row in d.execute("PRAGMA table_info(foreign_status)").fetchall()}
+        if "passport_status" not in columns:
+            d.execute("ALTER TABLE foreign_status ADD COLUMN passport_status TEXT NOT NULL DEFAULT 'PENDING'")
 def credentials(env):
     try:
         x=json.loads(os.getenv(env) or "{}")
@@ -44,6 +47,20 @@ def patient(auth:str|None=Header(default=None)):
     return npi
 def fingerprint(value):
     return hmac.new(PEPPER.encode(),value.strip().upper().encode(),hashlib.sha256).hexdigest()
+def xroad_post(env,payload):
+    url=os.getenv(env,"").strip()
+    client_id=os.getenv("NHI_XROAD_CLIENT_ID","").strip()
+    if not url or not client_id: raise HTTPException(503,detail="Foreign-national verification is unavailable until the internal X-Road consumer is configured.")
+    headers={"Accept":"application/json","X-Road-Client":client_id,"X-Request-ID":str(uuid.uuid4())}
+    try:
+        with httpx.Client(verify=True,trust_env=False,timeout=httpx.Timeout(10,connect=5),follow_redirects=False) as client:
+            response=client.post(url,json=payload,headers=headers); response.raise_for_status()
+            data=response.json()
+            if not isinstance(data,dict): raise ValueError("Invalid X-Road response")
+            return data
+    except (httpx.HTTPError,ValueError) as exc:
+        raise HTTPException(502,detail="Internal X-Road foreign-national service request failed.") from exc
+
 def audit(npi,actor,action,outcome="SUCCESS"):
     with connect() as d:d.execute("INSERT INTO audit VALUES(?,?,?,?,?,?)",(str(uuid.uuid4()),npi,actor,action,outcome,iso()))
 def create_identity(kind,name,dob,doc_type,doc_no,country,expiry,temporary=False):
@@ -102,11 +119,17 @@ def register_citizen(p:CitizenIn,actor:str=Depends(registrar)):
     return {"npi":npi,"person_type":"CITIZEN","identity_status":"PENDING","verification_required":True,"data_classification":"SYNTHETIC"}
 @app.post("/api/v1/identities/foreigners",status_code=201)
 def register_foreigner(p:ForeignerIn,actor:str=Depends(registrar)):
+    passport=xroad_post("NHI_XROAD_PASSPORT_VERIFY_URL",{"passport_number":p.passport_number,"issuing_country":p.passport_country})
+    visa=xroad_post("NHI_XROAD_VISA_VERIFY_URL",{"passport_number":p.passport_number,"issuing_country":p.passport_country,"visa_reference":p.visa_reference})
+    passport_status=passport.get("identity_status","NOT_VERIFIED")
+    visa_status=visa.get("visa_status","UNKNOWN")
     npi=create_identity("FOREIGN_NATIONAL",p.full_name,p.date_of_birth,"PASSPORT",p.passport_number,p.passport_country,p.passport_expiry)
     with connect() as d:
-        d.execute("INSERT INTO foreign_status VALUES(?,?,?,?,'UNKNOWN',NULL,'MOCK_FIA_IBMS_IMMIGRATION_ADAPTER')",(npi,fingerprint("VISA:"+p.visa_reference),p.visa_category,p.visa_expiry))
-    audit(npi,actor,"FOREIGNER_REGISTERED")
-    return {"npi":npi,"person_type":"FOREIGN_NATIONAL","identity_status":"PENDING","visa_status":"UNKNOWN","verification_required":True,"data_classification":"SYNTHETIC"}
+        d.execute("INSERT INTO foreign_status(npi,visa_reference_fingerprint,visa_category,visa_expiry,visa_status,checked_at,source,passport_status) VALUES(?,?,?,?,?,?,?,?)",(npi,fingerprint("VISA:"+p.visa_reference),visa.get("visa_category") or p.visa_category,visa.get("visa_expiry") or p.visa_expiry,visa_status,iso(),"XROAD_SYNTHETIC_FOREIGN_NATIONAL_REGISTRY",passport_status))
+        d.execute("UPDATE identities SET identity_status=? WHERE npi=?",(passport_status,npi))
+        d.execute("UPDATE documents SET verification_status=?,verified_at=? WHERE npi=?",(passport_status,iso(),npi))
+    audit(npi,actor,"FOREIGNER_REGISTERED_VIA_XROAD")
+    return {"npi":npi,"person_type":"FOREIGN_NATIONAL","identity_status":passport_status,"visa_status":visa_status,"verification_required":passport_status!="VERIFIED" or visa_status!="VALID","verification_source":"INTERNAL_XROAD_SYNTHETIC_REGISTRY","data_classification":"SYNTHETIC"}
 @app.post("/api/v1/identities/temporary",status_code=201)
 def temporary(p:TemporaryIn,actor:str=Depends(registrar)):
     npi="npi-demo-"+uuid.uuid4().hex
@@ -130,10 +153,10 @@ def verify(npi:str,actor:str=Depends(registrar)):
         visa=None
         if person["person_type"]=="FOREIGN_NATIONAL":
             v=d.execute("SELECT * FROM foreign_status WHERE npi=?",(npi,)).fetchone()
-            exp=datetime.fromisoformat(v["visa_expiry"]).date()
-            visa_status="VALID" if status=="VERIFIED" and exp>=now().date() else ("EXPIRED" if exp<now().date() else "UNKNOWN")
-            d.execute("UPDATE foreign_status SET visa_status=?,checked_at=? WHERE npi=?",(visa_status,iso(),npi))
-            visa={"visa_status":visa_status,"visa_expiry":v["visa_expiry"],"verification_source":"MOCK_FIA_IBMS_IMMIGRATION_ADAPTER"}
+            status=v["passport_status"]
+            d.execute("UPDATE documents SET verification_status=?,verified_at=? WHERE document_id=?",(status,iso(),doc["document_id"]))
+            d.execute("UPDATE identities SET identity_status=? WHERE npi=?",(status,npi))
+            visa={"visa_status":v["visa_status"],"visa_expiry":v["visa_expiry"],"verification_source":"INTERNAL_XROAD_SYNTHETIC_VISA_REGISTRY"}
     audit(npi,actor,"IDENTITY_VERIFICATION_"+status)
     return {"npi":npi,"identity_status":status,"visa":visa,"adapter_mode":"MOCK_ONLY","notice":"This result is synthetic and is not a NADRA, FIA, DGIP or provincial authority verification."}
 @app.post("/api/v1/identities/{npi}/provincial-registrations",status_code=201)
