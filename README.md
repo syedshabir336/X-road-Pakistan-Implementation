@@ -165,6 +165,12 @@ The UK GDPR is included as a comparative reference; its applicability to this Pa
 - Before any production use: threat model, legal authority, privacy impact assessment, data minimisation, consent/other lawful basis, role-based access, purpose limitation, key management/HSM, monitoring, backups, disaster recovery, independent security review, and formal X-Road trust-domain governance are required.
 - Never put real citizen data in test environments or commit secrets to Git.
 
+
+
+### HEC administration portal
+
+The national education registry includes an HEC officer frontend at `http://localhost:8800/hec/` when Compose is running. It supports university recognition, campus and programme approvals, university credential verification, and an HEC-scoped audit view. See [the education-registry README](apps/federal/education-registry/README.md). Synthetic demonstration only; it is not an official HEC website.
+
 ## Development
 
 Run the standalone application tests (Python 3.12 and each app's requirements installed):
