@@ -13,7 +13,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, create_engine, select
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 DATABASE_URL = os.getenv("EDUCATION_DATABASE_URL", "sqlite:///./education_synthetic.db")
@@ -86,6 +86,33 @@ class Credential(Base):
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     verification_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     data_classification: Mapped[str] = mapped_column(String(16), default="SYNTHETIC")
+
+
+class UniversitySemester(Base):
+    __tablename__ = "education_university_semesters"
+    semester_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("education_enrollments.enrollment_id"), index=True)
+    academic_period: Mapped[str] = mapped_column(String(32))
+    credits_attempted: Mapped[float] = mapped_column(Float)
+    credits_earned: Mapped[float] = mapped_column(Float)
+    gpa: Mapped[float] = mapped_column(Float)
+    standing: Mapped[str] = mapped_column(String(32), default="GOOD_STANDING")
+    recorded_by: Mapped[str] = mapped_column(String(80))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class GraduationClearance(Base):
+    __tablename__ = "education_graduation_clearances"
+    clearance_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("education_enrollments.enrollment_id"), index=True)
+    total_credits_earned: Mapped[float] = mapped_column(Float)
+    cumulative_gpa: Mapped[float] = mapped_column(Float)
+    minimum_credits: Mapped[float] = mapped_column(Float)
+    minimum_gpa: Mapped[float] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(24), index=True)
+    assessed_by: Mapped[str] = mapped_column(String(80))
+    assessed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    assessment_reason: Mapped[str] = mapped_column(String(500))
 
 
 class IBCCApplication(Base):
@@ -216,6 +243,19 @@ class VerificationIn(BaseModel):
     reason: str = Field(min_length=5, max_length=500)
 
 
+class UniversitySemesterIn(BaseModel):
+    academic_period: str = Field(min_length=3, max_length=32)
+    credits_attempted: float = Field(gt=0, le=40)
+    credits_earned: float = Field(ge=0, le=40)
+    gpa: float = Field(ge=0, le=4)
+    standing: str = Field(default="GOOD_STANDING", max_length=32)
+
+
+class GraduationAssessmentIn(BaseModel):
+    minimum_credits: float = Field(default=120, gt=0, le=300)
+    minimum_gpa: float = Field(default=2.0, ge=0, le=4)
+
+
 class IBCCApplicationIn(BaseModel):
     credential_id: str
     requested_equivalence: str = Field(min_length=2, max_length=80)
@@ -303,6 +343,78 @@ def add_academic_event(enrollment_id: str, payload: AcademicEventIn, actor: Acto
     return {"event_id": row.event_id, "event_type": row.event_type, "recorded_at": row.recorded_at}
 
 
+@app.post("/api/v1/education/enrollments/{enrollment_id}/semesters", status_code=201)
+def record_university_semester(enrollment_id: str, payload: UniversitySemesterIn,
+                               actor: Actor = Depends(require("UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
+    institution = owned_institution(db, actor, {"UNIVERSITY"})
+    enrollment = db.get(Enrollment, enrollment_id)
+    if not enrollment or enrollment.institution_id != institution.institution_id or enrollment.level not in {"UNDERGRADUATE", "POSTGRADUATE", "DOCTORAL"}:
+        raise HTTPException(status_code=404, detail="University enrollment not found")
+    if payload.credits_earned > payload.credits_attempted:
+        raise HTTPException(status_code=422, detail="Credits earned cannot exceed credits attempted")
+    existing = db.scalar(select(UniversitySemester).where(
+        UniversitySemester.enrollment_id == enrollment_id,
+        UniversitySemester.academic_period == payload.academic_period))
+    if existing:
+        raise HTTPException(status_code=409, detail="Semester result already recorded for this academic period")
+    row = UniversitySemester(semester_id=str(uuid.uuid4()), enrollment_id=enrollment_id,
+                             academic_period=payload.academic_period, credits_attempted=payload.credits_attempted,
+                             credits_earned=payload.credits_earned, gpa=payload.gpa, standing=payload.standing,
+                             recorded_by=actor.actor_id)
+    db.add(row)
+    # Any new result invalidates an earlier graduation assessment.
+    old_clearances = db.scalars(select(GraduationClearance).where(
+        GraduationClearance.enrollment_id == enrollment_id,
+        GraduationClearance.status.in_({"ELIGIBLE", "NOT_ELIGIBLE"}))).all()
+    for clearance in old_clearances:
+        clearance.status = "SUPERSEDED"
+    audit(db, actor, "UNIVERSITY_SEMESTER_RECORDED", "university_semester", row.semester_id,
+          {"enrollment_id": enrollment_id, "academic_period": row.academic_period})
+    db.commit()
+    return {"semester_id": row.semester_id, "academic_period": row.academic_period, "status": "RECORDED"}
+
+
+@app.get("/api/v1/education/enrollments/{enrollment_id}/semesters")
+def list_university_semesters(enrollment_id: str, actor: Actor = Depends(require("UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT")), db: Session = Depends(db_session)):
+    enrollment = db.get(Enrollment, enrollment_id)
+    if not enrollment:
+        raise HTTPException(status_code=404, detail="Enrollment not found")
+    if actor.role == "UNIVERSITY_REGISTRAR" and enrollment.institution_id != actor.institution_id:
+        raise HTTPException(status_code=404, detail="Enrollment not found for this university")
+    if actor.role == "STUDENT" and enrollment.student_ref != actor.student_ref:
+        raise HTTPException(status_code=404, detail="Enrollment not found for this student")
+    rows = db.scalars(select(UniversitySemester).where(UniversitySemester.enrollment_id == enrollment_id).order_by(UniversitySemester.academic_period)).all()
+    return [{"semester_id": r.semester_id, "academic_period": r.academic_period, "credits_attempted": r.credits_attempted,
+             "credits_earned": r.credits_earned, "gpa": r.gpa, "standing": r.standing} for r in rows]
+
+
+@app.post("/api/v1/education/enrollments/{enrollment_id}/graduation-assessment")
+def assess_graduation(enrollment_id: str, payload: GraduationAssessmentIn,
+                      actor: Actor = Depends(require("UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
+    institution = owned_institution(db, actor, {"UNIVERSITY"})
+    enrollment = db.get(Enrollment, enrollment_id)
+    if not enrollment or enrollment.institution_id != institution.institution_id:
+        raise HTTPException(status_code=404, detail="Enrollment not found for this university")
+    semesters = db.scalars(select(UniversitySemester).where(UniversitySemester.enrollment_id == enrollment_id)).all()
+    total_credits = sum(r.credits_earned for r in semesters)
+    attempted = sum(r.credits_attempted for r in semesters)
+    weighted_gpa = (sum(r.gpa * r.credits_attempted for r in semesters) / attempted) if attempted else 0.0
+    eligible = bool(semesters) and total_credits >= payload.minimum_credits and weighted_gpa >= payload.minimum_gpa
+    reason = ("Minimum credit and GPA thresholds met" if eligible else
+              f"Requirements not met: earned {total_credits:g}/{payload.minimum_credits:g} credits; CGPA {weighted_gpa:.2f}/{payload.minimum_gpa:.2f}")
+    row = GraduationClearance(clearance_id=str(uuid.uuid4()), enrollment_id=enrollment_id,
+                              total_credits_earned=total_credits, cumulative_gpa=weighted_gpa,
+                              minimum_credits=payload.minimum_credits, minimum_gpa=payload.minimum_gpa,
+                              status="ELIGIBLE" if eligible else "NOT_ELIGIBLE",
+                              assessed_by=actor.actor_id, assessment_reason=reason)
+    db.add(row)
+    audit(db, actor, "GRADUATION_ASSESSED", "graduation_clearance", row.clearance_id,
+          {"enrollment_id": enrollment_id, "status": row.status, "credits": total_credits, "cgpa": weighted_gpa})
+    db.commit()
+    return {"clearance_id": row.clearance_id, "status": row.status, "total_credits_earned": total_credits,
+            "cumulative_gpa": round(weighted_gpa, 3), "assessment_reason": reason}
+
+
 @app.post("/api/v1/education/credentials", status_code=201)
 def issue_credential(payload: CredentialIn, actor: Actor = Depends(require("BOARD_OFFICER", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
     allowed = {"BISE"} if actor.role == "BOARD_OFFICER" else {"UNIVERSITY"}
@@ -319,6 +431,12 @@ def issue_credential(payload: CredentialIn, actor: Actor = Depends(require("BOAR
             raise HTTPException(status_code=422, detail="Intermediate credential requires an Intermediate enrollment")
     elif enrollment.institution_id != institution.institution_id or payload.credential_type not in {"TRANSCRIPT", "DEGREE", "DIPLOMA"}:
         raise HTTPException(status_code=403, detail="University may issue credentials only for its own enrollments")
+    elif payload.credential_type == "DEGREE":
+        clearance = db.scalar(select(GraduationClearance).where(
+            GraduationClearance.enrollment_id == enrollment.enrollment_id,
+            GraduationClearance.status == "ELIGIBLE").order_by(GraduationClearance.assessed_at.desc()))
+        if not clearance:
+            raise HTTPException(status_code=409, detail="Degree issuance requires a current eligible graduation assessment")
     if len(payload.source_hash) != 64 or any(c not in "0123456789abcdefABCDEF" for c in payload.source_hash):
         raise HTTPException(status_code=422, detail="source_hash must be a SHA-256 hex digest")
     row = Credential(credential_id=str(uuid.uuid4()), student_ref=enrollment.student_ref, enrollment_id=enrollment.enrollment_id,
