@@ -290,3 +290,30 @@ def test_treasury_webhook_rejects_payment_reference_reuse_on_another_application
         client, _treasury_payload(second_ref, payment_ref="PAY-REUSE-201", receipt="RCPT-UNIQUE-202")
     )
     assert second.status_code == 409
+
+
+
+def test_fee_schedule_rejects_impossible_calendar_date(client, monkeypatch):
+    import app.main as service
+    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    response = client.post(
+        "/api/v1/balochistan/stamp-services/fee-schedules",
+        headers={"X-Officer-Key": "test-officer-secret"},
+        json=_fee_payload("INVALID_CALENDAR_TEST", "2026-02-30"),
+    )
+    assert response.status_code == 422
+
+
+def test_fee_validity_uses_pakistan_civil_date(client, monkeypatch):
+    from datetime import date
+    import app.main as service
+    monkeypatch.setattr(service, "pakistan_today", lambda: date(2026, 12, 27))
+    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    response = client.post(
+        "/api/v1/balochistan/stamp-services/fee-schedules",
+        headers={"X-Officer-Key": "test-officer-secret"},
+        json=_fee_payload("PAKISTAN_DATE_TEST", "2026-12-28"),
+    )
+    assert response.status_code == 201
+    catalogue = client.get("/api/v1/balochistan/stamp-services/catalogue").json()
+    assert not any(item["instrument_code"] == "PAKISTAN_DATE_TEST" for item in catalogue["services"])
