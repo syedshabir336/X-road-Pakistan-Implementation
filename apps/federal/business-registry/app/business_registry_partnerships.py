@@ -223,6 +223,33 @@ def create_partnership_router(get_db, require_business_applicant, require_regist
             raise HTTPException(status_code=404, detail="Partnership application not found.")
         return record
 
+    @router.put("/mine/{application_id}", response_model=PartnershipApplicationOut)
+    def update_my_application(application_id: str, payload: PartnershipApplicationCreate,
+                              actor: dict = Depends(require_business_applicant), db: Session = Depends(get_db)):
+        owner = applicant_id(actor)
+        record = db.get(PartnershipApplication, application_id)
+        if record is None or record.applicant_reference != owner:
+            raise HTTPException(status_code=404, detail="Partnership application not found.")
+        if record.status not in {"DRAFT", "CORRECTION_REQUESTED"}:
+            raise HTTPException(status_code=409, detail="Only drafts or correction-requested applications may be edited.")
+        previous = record.status
+        record.firm_name = payload.firm_name.strip()
+        record.principal_place_of_business = payload.principal_place_of_business
+        record.other_places_of_business = payload.other_places_of_business
+        record.partners = [p.model_dump(mode="json") for p in payload.partners]
+        record.firm_duration = payload.firm_duration
+        record.signature_mode = payload.signature_mode
+        record.authorised_agents = payload.authorised_agents
+        record.prescribed_verification = payload.prescribed_verification
+        record.evidence = [e.model_dump() for e in payload.evidence]
+        record.applicant_declaration = payload.applicant_declaration
+        record.status = "DRAFT"
+        record.registrar_note = None
+        record_event(db, record, "APPLICANT_CORRECTION_SUBMITTED", previous, owner)
+        db.commit()
+        db.refresh(record)
+        return record
+
     @router.post("/{application_id}/submit", response_model=PartnershipApplicationOut)
     def submit_application(application_id: str, actor: dict = Depends(require_business_applicant),
                            db: Session = Depends(get_db)):

@@ -114,9 +114,22 @@ def test_wrong_jurisdiction_registrar_is_denied(client, monkeypatch):
     assert denied.status_code == 403
 
 
-def test_applicant_cannot_read_another_applications_record(client):
+def test_applicant_cannot_read_another_applications_record(client, monkeypatch):
+    monkeypatch.setattr(registry, "OIDC_REQUIRED", True)
+    def verified(authorization):
+        if authorization == "Bearer applicant-one":
+            return {"sub": "applicant-001", "roles": ["CITIZEN"]}
+        if authorization == "Bearer applicant-two":
+            return {"sub": "applicant-002", "roles": ["CITIZEN"]}
+        raise registry.HTTPException(status_code=401, detail="Invalid token.")
+    monkeypatch.setattr(registry, "verified_oidc", verified)
     first = client.post("/api/v1/business-registry/balochistan/partnership-applications",
-                        json=application_payload()).json()
-    # The demo actor is deliberately a shared synthetic identity; production ownership
-    # isolation is enforced by the authenticated OIDC subject.
-    assert client.get(f"/api/v1/business-registry/balochistan/partnership-applications/mine/{first['application_id']}").status_code == 200
+                        headers={"Authorization": "Bearer applicant-one"}, json=application_payload())
+    assert first.status_code == 201
+    app_id = first.json()["application_id"]
+    own = client.get(f"/api/v1/business-registry/balochistan/partnership-applications/mine/{app_id}",
+                     headers={"Authorization": "Bearer applicant-one"})
+    other = client.get(f"/api/v1/business-registry/balochistan/partnership-applications/mine/{app_id}",
+                       headers={"Authorization": "Bearer applicant-two"})
+    assert own.status_code == 200
+    assert other.status_code == 404
