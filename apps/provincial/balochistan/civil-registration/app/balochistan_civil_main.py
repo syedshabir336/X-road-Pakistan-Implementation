@@ -673,3 +673,8 @@ def registration_history(registration_id: str, user: dict = Depends(authenticate
         CivilRegistrationAudit.registration_id == registration_id
     ).order_by(CivilRegistrationAudit.occurred_at)
     return list(db.scalars(stmt).all())
+
+
+# Register the separate Local/Domicile certificate router after core dependencies are defined.
+from .balochistan_domicile import router as domicile_router
+app.include_router(domicile_router)
