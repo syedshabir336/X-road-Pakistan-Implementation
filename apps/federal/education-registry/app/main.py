@@ -12,6 +12,7 @@ import json
 import os
 import secrets
 import uuid
+import jwt
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any
@@ -24,6 +25,11 @@ from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, creat
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 DATABASE_URL = os.getenv("EDUCATION_DATABASE_URL", "sqlite:///./education_synthetic.db")
+OIDC_REQUIRED = os.getenv("OIDC_REQUIRED", "false").lower() == "true"
+OIDC_ISSUER = os.getenv("OIDC_ISSUER", "http://localhost:8088/oidc")
+OIDC_AUDIENCE = os.getenv("OIDC_API_AUDIENCE", "pakistan-xroad-apis")
+OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "http://oidc-provider:8000/.well-known/jwks.json")
+OIDC_JWKS = jwt.PyJWKClient(OIDC_JWKS_URL, cache_keys=True, lifespan=300)
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
@@ -270,8 +276,27 @@ def db_session():
 
 def actor_from_header(authorization: str | None = Header(default=None), db: Session = Depends(db_session)) -> Actor:
     if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Bearer API key required")
+        raise HTTPException(status_code=401, detail="Bearer authentication required")
     token = authorization[7:].strip()
+    if OIDC_REQUIRED:
+        try:
+            key = OIDC_JWKS.get_signing_key_from_jwt(token).key
+            claims = jwt.decode(token, key, algorithms=["RS256"], issuer=OIDC_ISSUER, audience=OIDC_AUDIENCE, options={"require": ["exp", "iat", "sub", "iss", "aud"]})
+        except Exception as exc:
+            raise HTTPException(status_code=401, detail="OIDC access token validation failed") from exc
+        allowed_roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO", "SCHOOL_REGISTRAR", "MADRASA_REGISTRAR", "BOARD_OFFICER", "MADRASA_BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT"}
+        roles = claims.get("roles", [])
+        role = claims.get("education_role")
+        if not isinstance(roles, list) or not role or role not in allowed_roles or role not in roles:
+            raise HTTPException(status_code=403, detail="A valid education role claim is required")
+        actor_id = claims.get("actor_id") or claims["sub"]
+        institution_id = claims.get("institution_id")
+        student_ref = claims.get("student_ref")
+        if not isinstance(actor_id, str) or not actor_id:
+            raise HTTPException(status_code=403, detail="Education actor identity is missing")
+        if role == "STUDENT" and (not isinstance(student_ref, str) or not student_ref.startswith("SYN-STU-")):
+            raise HTTPException(status_code=403, detail="Student identity claim is invalid")
+        return Actor(actor_id, role, institution_id, student_ref)
     try:
         configured = json.loads(os.getenv("EDUCATION_API_KEYS", "{}"))
     except json.JSONDecodeError:
