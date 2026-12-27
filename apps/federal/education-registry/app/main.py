@@ -1116,7 +1116,7 @@ def revoke_credential(credential_id: str, payload: CredentialRevocationIn,
 
 
 @app.get("/api/v1/education/students/{student_ref}/history")
-def student_history(student_ref: str, actor: Actor = Depends(require("NATIONAL_ADMIN", "SCHOOL_REGISTRAR", "BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER")), db: Session = Depends(db_session)):
+def student_history(student_ref: str, actor: Actor = Depends(require("NATIONAL_ADMIN", "SCHOOL_REGISTRAR", "MADRASA_REGISTRAR", "BOARD_OFFICER", "MADRASA_BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER")), db: Session = Depends(db_session)):
     if not student_ref.startswith("SYN-STU-"):
         raise HTTPException(status_code=404, detail="Student not found")
     student = db.get(Student, student_ref)
