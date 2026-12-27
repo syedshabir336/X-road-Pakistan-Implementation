@@ -1,5 +1,5 @@
 """Independent synthetic foreign-national authority provider for X-Road PoC."""
-import base64,copy,hashlib,hmac,json,os,sqlite3,uuid,urllib.parse,urllib.request
+import base64,copy,hashlib,hmac,json,os,uuid,urllib.parse,urllib.request
 from contextlib import asynccontextmanager
 from datetime import date,datetime,timezone
 from secrets import compare_digest
@@ -7,7 +7,6 @@ from pathlib import Path
 from fastapi import FastAPI,Header,HTTPException,Depends
 from pydantic import BaseModel,Field
 import jwt
-DB=os.getenv("FOREIGN_REGISTRY_DATABASE","/data/foreign-registry.db")
 DATABASE_URL=os.getenv("FOREIGN_REGISTRY_DATABASE_URL","").strip()
 SECRET=os.getenv("FOREIGN_REGISTRY_FINGERPRINT_SECRET","local-demo-only-change-me")
 ALLOWED={"TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY"}
@@ -20,8 +19,8 @@ OIDC_INTROSPECTION_URL=os.getenv("OIDC_INTROSPECTION_URL","http://oidc-provider:
 OIDC_INTROSPECTION_CLIENT_ID=os.getenv("OIDC_INTROSPECTION_CLIENT_ID","")
 OIDC_INTROSPECTION_CLIENT_SECRET=os.getenv("OIDC_INTROSPECTION_CLIENT_SECRET","")
 def fp(value): return hmac.new(SECRET.encode(),value.strip().upper().encode(),hashlib.sha256).hexdigest()
-class PostgresCompatConnection:
- """Small DB-API compatibility layer for the provider's SQLite-style queries."""
+class PostgresConnection:
+ """PostgreSQL connection wrapper with parameterized query and transaction helpers."""
  def __init__(self,connection):
   self.connection=connection
  def __enter__(self):
@@ -33,36 +32,22 @@ class PostgresCompatConnection:
   finally:
    self.connection.close()
  def execute(self,sql,parameters=()):
-  ignore_insert=sql.lstrip().upper().startswith("INSERT OR IGNORE INTO")
-  statement=sql.replace("?","%s")
-  if ignore_insert:
-   marker="INSERT OR IGNORE INTO"
-   position=statement.upper().find(marker)
-   statement=statement[:position]+"INSERT INTO"+statement[position+len(marker):]
-   statement=statement.rstrip().rstrip(";")+" ON CONFLICT DO NOTHING"
-  if statement.strip().upper()=="BEGIN IMMEDIATE":
-   statement="BEGIN"
-  return self.connection.execute(statement,parameters)
- def executescript(self,script):
+  return self.connection.execute(sql.replace("?","%s"),parameters)
+ def execute_schema(self,script):
   for statement in script.split(";"):
    if statement.strip(): self.execute(statement)
   return None
 
 def connect():
- if DATABASE_URL:
-  if not DATABASE_URL.startswith(("postgresql://","postgres://")):
-   raise RuntimeError("FOREIGN_REGISTRY_DATABASE_URL must use a PostgreSQL URL.")
-  import psycopg
-  from psycopg.rows import dict_row
-  connection=psycopg.connect(DATABASE_URL,row_factory=dict_row,connect_timeout=10)
-  return PostgresCompatConnection(connection)
- Path(DB).parent.mkdir(parents=True,exist_ok=True)
- c=sqlite3.connect(DB,timeout=10)
- c.row_factory=sqlite3.Row
- return c
+ if not DATABASE_URL.startswith(("postgresql://","postgres://")):
+  raise RuntimeError("FOREIGN_REGISTRY_DATABASE_URL must be configured with a PostgreSQL URL.")
+ import psycopg
+ from psycopg.rows import dict_row
+ connection=psycopg.connect(DATABASE_URL,row_factory=dict_row,connect_timeout=10)
+ return PostgresConnection(connection)
 def init():
  with connect() as d:
-  d.executescript("""
+  d.execute_schema("""
   CREATE TABLE IF NOT EXISTS passport_assertions(passport_fp TEXT PRIMARY KEY,country TEXT NOT NULL,expiry TEXT NOT NULL,status TEXT NOT NULL,subject_ref TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS visa_assertions(visa_fp TEXT PRIMARY KEY,passport_fp TEXT NOT NULL,category TEXT NOT NULL,expiry TEXT NOT NULL,status TEXT NOT NULL,visa_ref TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS provincial_assertions(reference_fp TEXT PRIMARY KEY,passport_fp TEXT NOT NULL,province_code TEXT NOT NULL,status TEXT NOT NULL,reference TEXT NOT NULL);
@@ -75,10 +60,10 @@ def init():
   """)
   # Entirely fictional test identities; no real persons, passport numbers or visa records.
   p=fp("PASSPORT:US:DEMO-VERIFIED")
-  d.execute("INSERT OR IGNORE INTO passport_assertions VALUES(?,?,?,?,?)",(p,"US","2035-12-31","ACTIVE","FOREIGN-DEMO-0001"))
-  d.execute("INSERT OR IGNORE INTO visa_assertions VALUES(?,?,?,?,?,?)",(fp("VISA:DEMO-VISA-001"),p,"BUSINESS","2035-12-31","VALID","VISA-DEMO-0001"))
-  d.execute("INSERT OR IGNORE INTO visa_assertions VALUES(?,?,?,?,?,?)",(fp("VISA:DEMO-VISA-002"),p,"VISIT","2020-01-01","VALID","VISA-DEMO-0002"))
-  d.execute("INSERT OR IGNORE INTO provincial_assertions VALUES(?,?,?,?,?)",(fp("PROV:SD:DEMO-REGISTERED"),p,"SD","ACTIVE","REG-DEMO-SD-001"))
+  d.execute("INSERT INTO passport_assertions VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",(p,"US","2035-12-31","ACTIVE","FOREIGN-DEMO-0001"))
+  d.execute("INSERT INTO visa_assertions VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",(fp("VISA:DEMO-VISA-001"),p,"BUSINESS","2035-12-31","VALID","VISA-DEMO-0001"))
+  d.execute("INSERT INTO visa_assertions VALUES(?,?,?,?,?,?)",(fp("VISA:DEMO-VISA-002"),p,"VISIT","2020-01-01","VALID","VISA-DEMO-0002"))
+  d.execute("INSERT INTO provincial_assertions VALUES(?,?,?,?,?)",(fp("PROV:SD:DEMO-REGISTERED"),p,"SD","ACTIVE","REG-DEMO-SD-001"))
 def caller_context(xroad_client:str|None=Header(default=None,alias="X-Road-Client"),request_id:str|None=Header(default=None,alias="X-Request-ID"),ingress_token:str|None=Header(default=None,alias="X-Trusted-Ingress-Token")):
  expected=os.getenv("FOREIGN_REGISTRY_INGRESS_TOKEN","")
  if not expected or not ingress_token or not compare_digest(expected,ingress_token):
@@ -323,7 +308,7 @@ def decide_visa_case(case_id:str,payload:VisaDecision,actor:RegistryActor=Depend
  now=datetime.now(timezone.utc).isoformat()
  with connect() as d:
   # Serialize decisions so concurrent officers cannot both decide the same pending case.
-  d.execute("BEGIN IMMEDIATE")
+  d.execute("BEGIN")
   row=d.execute("SELECT * FROM foreign_visa_cases WHERE case_id=?",(case_id,)).fetchone()
   if not row: raise HTTPException(404,detail="Visa case not found.")
   if row["status"]!="PENDING": raise HTTPException(409,detail="Visa case has already been decided.")
@@ -418,7 +403,7 @@ def change_foreign_person_status(person_ref:str,payload:PersonStatusChange,actor
  expected,target=transitions[payload.action]
  now=datetime.now(timezone.utc).isoformat()
  with connect() as d:
-  d.execute("BEGIN IMMEDIATE")
+  d.execute("BEGIN")
   person=d.execute("SELECT status FROM foreign_persons WHERE person_ref=?",(person_ref,)).fetchone()
   if not person: raise HTTPException(404,detail="Foreign-national record not found.")
   if person["status"]!=expected: raise HTTPException(409,detail="Invalid foreign-national status transition.")
