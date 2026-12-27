@@ -342,3 +342,55 @@ The API is under `/api/v1/education/hec/scholarships`. HEC officers create annou
 Provincial verification is fail-closed. Configure `HEC_DOMICILE_XROAD_PROVIDERS` as a JSON object keyed by province code, with each value containing the provider `url` (the X-Road consumer-side service endpoint) and `client_id` (the HEC X-Road subsystem identifier), for example `{"BALOCHISTAN":{"url":"https://xroad-consumer.example/REST/BA/DOMICILE/verify","client_id":"PAKISTAN-FUTURE/FED/HEC/SCHOLARSHIPS"}}`. The Balochistan provider exposes `POST /api/v1/balochistan/domicile/xroad/verify`; its HEC subsystem must also be included in `BALOCHISTAN_CIVIL_XROAD_ALLOWED_CLIENTS`. Other provinces must implement the same minimal verification contract, including matching the shared trusted identity subject reference, and be formally onboarded before their provider entry is enabled. No live provincial or HEC system is connected in this synthetic demonstrator.
 
 The scholarship workflow does not replace academic, age, income, merit, quota-allocation, admission or other programme-specific eligibility checks. Those criteria must be defined and assessed separately under each approved scholarship policy. Production requires formal HEC and provincial authority agreements, legal basis and consent review, trusted X-Road Security Server configuration, district-code governance, independent security testing and privacy impact assessment.
+
+
+## National Jobs Portal — employer recruitment and citizen education verification
+
+The synthetic National Jobs Portal is served at `/national-jobs/` and exposes its API under `/api/v1/national-jobs`. It is an independent project demonstrator, not the official Government of Pakistan National Jobs Portal and is not connected to NITB/NJP. Pakistan already has an official NJP; its published employer onboarding instructions require government departments to apply officially to NITB. This project does not alter that service.
+
+### Employer onboarding and vacancy publication
+
+- Provision an employer representative with the `JOB_EMPLOYER` role. The representative submits an onboarding application with the organisation's legal name, type, establishment/registration reference, official domain and parent ministry/department.
+- Supported public-sector types are `GOVERNMENT_DEPARTMENT`, `MINISTRY`, `AUTHORITY` and `STATUTORY_BODY`. All accounts begin as `PENDING`; a `NATIONAL_ADMIN` must approve, reject or suspend each employer before posting is permitted.
+- Private companies (`PRIVATE_COMPANY`) are disabled by default. A `NATIONAL_ADMIN` must explicitly enable private-employer access with `PUT /api/v1/national-jobs/admin/settings/private-employers`, and then separately approve each company account. Disabling the setting hides their vacancies and blocks posting.
+- Approved employers create vacancy drafts with title, service/employment type, pay scale, number of posts, description, qualification/experience criteria, duty station, closing date and structured quota rules. The employer publishes its own draft. Only published, unexpired vacancies from approved employers are publicly listed.
+- Quota rules are explicit and seat-counted: `OPEN_MERIT`, `PROVINCE`, `DISTRICT`, `LOCAL`, `DOMICILE`, `WOMEN`, `MINORITY` and `DISABILITY`. Province and district codes must be validated against official directories before production. Local and Domicile are separate categories; a quota must explicitly state which certificate type it accepts. The combined seats declared in quota rules cannot exceed the number of posts.
+
+### API routes
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/api/v1/national-jobs/session` | `JOB_EMPLOYER`, `STUDENT`, `NATIONAL_ADMIN` |
+| POST | `/api/v1/national-jobs/employers/onboarding` | `JOB_EMPLOYER` |
+| GET | `/api/v1/national-jobs/employers/mine` | `JOB_EMPLOYER` |
+| GET | `/api/v1/national-jobs/admin/employers` | `NATIONAL_ADMIN` |
+| POST | `/api/v1/national-jobs/admin/employers/{employer_id}/decision` | `NATIONAL_ADMIN` |
+| PUT | `/api/v1/national-jobs/admin/settings/private-employers` | `NATIONAL_ADMIN` |
+| POST | `/api/v1/national-jobs/jobs` | Approved `JOB_EMPLOYER` |
+| GET | `/api/v1/national-jobs/employers/jobs` | Approved `JOB_EMPLOYER` |
+| POST | `/api/v1/national-jobs/jobs/{job_id}/publish` | Owning approved `JOB_EMPLOYER` |
+| GET | `/api/v1/national-jobs/jobs` | Public |
+| GET | `/api/v1/national-jobs/jobs/{job_id}` | Public |
+| POST | `/api/v1/national-jobs/jobs/{job_id}/applications` | `STUDENT` |
+| GET | `/api/v1/national-jobs/applications/mine` | `STUDENT` |
+| POST | `/api/v1/national-jobs/applications/{application_id}/verify-education` | Owning `STUDENT`, explicit consent |
+| GET | `/api/v1/national-jobs/jobs/{job_id}/applications` | Owning approved `JOB_EMPLOYER` |
+
+### One-action education verification
+
+A citizen submits an application first. They can then explicitly consent to one action that calls the configured IBCC and HEC X-Road consumer endpoints with the authenticated student's pseudonymous identity reference, selected credential references, the stated recruitment purpose and a consent reference. The result is stored as minimum credential metadata and the verification outcome; the portal does not request or store CNIC, document images or full identity records. Recruiters can see the verification outcome and the limited credential summary for applicants to their own vacancy only.
+
+Configure `JOB_EDUCATION_XROAD_PROVIDERS` as a JSON object with independent `IBCC` and `HEC` entries, each containing an HTTPS consumer-side `url` and the HEC/NJP consumer `client_id`. Missing, unavailable or invalid providers return an unverified/partial result; the system never treats an unavailable authority as verified. The expected service contract is in [national-jobs-education-verification.openapi.json](../../../xroad/contracts/national-jobs-education-verification.openapi.json). Each authority's actual member subsystem, service code, X-Road Security Server ACL, mTLS and response schema must be agreed and configured by the authority.
+
+**Authority boundaries matter:** IBCC's published verification guidance is limited to IBCC-issued equivalence certificates and IBCC-attested documents, with specific requirements for manual third-party requests. HEC's degree-attestation workflow includes verification by the awarding university before HEC's final attestation decision. This demonstrator's dual-provider call is therefore an integration contract only; it does not imply that either authority currently offers or has approved a general-purpose real-time API for all recruitment credentials. The issuing board/university remains the source of truth for its original academic records. The IBCC and HEC providers must each enforce their legal remit and return `NOT_IN_REMIT` when a credential is outside it.
+
+### Production limitations
+
+- No live NJP/NITB, IBCC, HEC, university, board, NADRA or provincial X-Road service is connected. The demo only calls operator-configured HTTPS endpoints; none are configured by default.
+- The current quota rules are published and validated structurally, but they do not automatically adjudicate a candidate's domicile/local quota entitlement. Production must connect each issuing provincial authority's certificate verification service, map official district codes, and define each recruiting body's statutory quota policy before any quota eligibility decision is automated.
+- Recruitment screening, shortlisting, test/interview scheduling, merit lists, appointment approvals, grievance/appeal, document retention and employer-specific statutory rules are not yet implemented.
+- Employer onboarding is a synthetic approval workflow, not legal verification of an organisation's establishment or delegated recruitment powers. Portal administration must validate authority, official domains, recruitment mandate and signatory delegation independently.
+- The existing service's `NATIONAL_ADMIN` role controls the demonstrator's private-company switch. Production requires a separate portal governance policy, audit separation and multi-person approval for enabling private employers.
+- Production requires approved legal basis and consent wording, purpose limitation, privacy impact assessment, retention/deletion schedule, security testing, formal X-Road member/service registration, signed credentials, audited migrations, MFA, immutable audit storage, operational support and incident response.
+
+The official portal's employer process and authority verification limits should be checked against the live authority instructions before onboarding or integration: https://www.njp.gov.pk/about, https://www.njp.gov.pk/employer-account-creation, https://ibcc.edu.pk/verification/, and https://www.hec.gov.pk/english/services/students/DAS/Pages/Degree-Attestation.aspx.
