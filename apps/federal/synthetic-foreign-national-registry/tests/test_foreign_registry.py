@@ -61,6 +61,9 @@ def test_native_foreign_national_lifecycle_and_xroad_assertions(client,monkeypat
  case=client.post("/api/v1/registry/visa-cases",headers=auth("IMMIGRATION_OFFICER"),json={
   "person_ref":person_ref,**passport_query,"category":"WORK","valid_from":date.today().isoformat(),"valid_until":"2030-12-31"})
  assert case.status_code==201,case.text
+ duplicate_case=client.post("/api/v1/registry/visa-cases",headers=auth("IMMIGRATION_OFFICER"),json={
+  "person_ref":person_ref,**passport_query,"category":"WORK","valid_from":date.today().isoformat(),"valid_until":"2030-12-31"})
+ assert duplicate_case.status_code==409
  visa_query={**passport_query,"visa_reference":case.json()["visa_reference"]}
  assert client.post("/api/v1/visas/verify",headers=H,json=visa_query).json()["visa_status"]=="PENDING"
  decision=client.post(f"/api/v1/registry/visa-cases/{case.json()['case_id']}/decision",headers=auth("IMMIGRATION_OFFICER"),json={
@@ -70,6 +73,9 @@ def test_native_foreign_national_lifecycle_and_xroad_assertions(client,monkeypat
  registration=client.post("/api/v1/registry/provincial-registrations",headers=auth("PROVINCIAL_REGISTRATION_OFFICER"),json={
   "person_ref":person_ref,**passport_query,"province_code":"SD","valid_from":date.today().isoformat(),"valid_until":"2030-12-31"})
  assert registration.status_code==201,registration.text
+ duplicate_registration=client.post("/api/v1/registry/provincial-registrations",headers=auth("PROVINCIAL_REGISTRATION_OFFICER"),json={
+  "person_ref":person_ref,**passport_query,"province_code":"SD","valid_from":date.today().isoformat(),"valid_until":"2030-12-31"})
+ assert duplicate_registration.status_code==409
  reg_query={"registration_reference":registration.json()["registration_reference"],"province_code":"SD"}
  assert client.post("/api/v1/provincial-registrations/verify",headers=H,json=reg_query).json()["registration_status"]=="ACTIVE"
  suspended=client.post(f"/api/v1/registry/provincial-registrations/{reg_query['registration_reference']}/status",
