@@ -4,7 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from app import business_registry_main as registry
-from app.business_registry_models import BusinessRegistryBase
+from app.business_registry_models import BusinessRegistryBase, BusinessRegistryEvent
 
 @pytest.fixture()
 def client(monkeypatch):
@@ -49,6 +49,9 @@ def test_oidc_applicant_identity_is_server_bound_and_records_are_owner_scoped(cl
     business=created.json()
     assert business["applicant_reference"]=="applicant-001"
     business_id=business["business_id"]
+    with registry.SessionLocal() as db:
+        event=db.query(BusinessRegistryEvent).filter_by(business_id=business_id,event_type="NAME_RESERVED").one()
+        assert event.actor=="applicant-001"
 
     # A second authenticated citizen cannot submit or mutate another applicant's record.
     denied=client.post(f"/api/v1/business-registry/businesses/{business_id}/submit",headers={"Authorization":"Bearer applicant-two"})
@@ -66,6 +69,9 @@ def test_oidc_applicant_identity_is_server_bound_and_records_are_owner_scoped(cl
     own_filing=client.post(f"/api/v1/business-registry/businesses/{business_id}/filings",headers={"Authorization":"Bearer applicant-one"},json=filing_payload)
     assert own_filing.status_code==201
     assert own_filing.json()["submitted_by"]=="applicant-001"
+    with registry.SessionLocal() as db:
+        event=db.query(BusinessRegistryEvent).filter_by(business_id=business_id,event_type="STATUTORY_FILING_SUBMITTED").one()
+        assert event.actor=="applicant-001"
     other_filing=client.post(f"/api/v1/business-registry/businesses/{business_id}/filings",headers={"Authorization":"Bearer applicant-two"},json=filing_payload)
     assert other_filing.status_code==404
 
@@ -73,6 +79,9 @@ def test_oidc_applicant_identity_is_server_bound_and_records_are_owner_scoped(cl
     own_change=client.post(f"/api/v1/business-registry/businesses/{business_id}/ownership-changes",headers={"Authorization":"Bearer applicant-one"},json=change_payload)
     assert own_change.status_code==201
     assert own_change.json()["submitted_by"]=="applicant-001"
+    with registry.SessionLocal() as db:
+        event=db.query(BusinessRegistryEvent).filter_by(business_id=business_id,event_type="OWNERSHIP_CHANGE_SUBMITTED").one()
+        assert event.actor=="applicant-001"
     other_change=client.post(f"/api/v1/business-registry/businesses/{business_id}/ownership-changes",headers={"Authorization":"Bearer applicant-two"},json=change_payload)
     assert other_change.status_code==404
 
