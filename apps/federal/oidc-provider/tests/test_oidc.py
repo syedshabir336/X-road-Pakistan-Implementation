@@ -116,3 +116,29 @@ def test_signing_key_rotation_publishes_old_and_new_keys_and_accepts_old_token(t
         assert client.get("/userinfo", headers={"Authorization": "Bearer " + old_token}).status_code == 200
         new_token = api.sign({"iss": api.ISSUER, "sub": "new-token", "aud": api.AUDIENCE, "iat": int(api.time.time()), "exp": int(api.time.time()) + 300})
         assert api.jwt.get_unverified_header(new_token)["kid"] == new_kid
+
+
+def test_introspection_and_revocation_reject_oversized_form_bodies(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "DB", str(tmp_path / "oidc.db"))
+    monkeypatch.setattr(api, "KEY", str(tmp_path / "signing.pem"))
+    monkeypatch.setenv("OIDC_BOOTSTRAP_USERS", "[]")
+    secret = "introspection-client-secret-longer-than-32-bytes"
+    monkeypatch.setenv(
+        "OIDC_CONFIDENTIAL_CLIENTS",
+        '[{"client_id":"introspection-test","client_secret":"' + secret + '","roles":["API_INTROSPECTOR"]}]',
+    )
+    basic = base64.b64encode(("introspection-test:" + secret).encode()).decode()
+    headers = {
+        "Authorization": "Basic " + basic,
+        "Content-Type": "application/x-www-form-urlencoded",
+    }
+    with TestClient(api.app) as client:
+        for endpoint in ("/introspect", "/revoke"):
+            response = client.post(endpoint, content="token=" + ("x" * 65537), headers=headers)
+            assert response.status_code == 413
+        unsupported = client.post(
+            "/introspect",
+            content="token=anything",
+            headers={**headers, "Content-Type": "text/plain"},
+        )
+        assert unsupported.status_code == 415
