@@ -360,7 +360,7 @@ The synthetic National Jobs Portal is served at `/national-jobs/` and exposes it
 
 | Method | Endpoint | Access |
 |---|---|---|
-| GET | `/api/v1/national-jobs/session` | `JOB_EMPLOYER`, `STUDENT`, `NATIONAL_ADMIN` |
+| GET | `/api/v1/national-jobs/session` | `JOB_EMPLOYER`, `CITIZEN`, `NATIONAL_ADMIN` |
 | POST | `/api/v1/national-jobs/employers/onboarding` | `JOB_EMPLOYER` |
 | GET | `/api/v1/national-jobs/employers/mine` | `JOB_EMPLOYER` |
 | GET | `/api/v1/national-jobs/admin/employers` | `NATIONAL_ADMIN` |
@@ -371,14 +371,14 @@ The synthetic National Jobs Portal is served at `/national-jobs/` and exposes it
 | POST | `/api/v1/national-jobs/jobs/{job_id}/publish` | Owning approved `JOB_EMPLOYER` |
 | GET | `/api/v1/national-jobs/jobs` | Public |
 | GET | `/api/v1/national-jobs/jobs/{job_id}` | Public |
-| POST | `/api/v1/national-jobs/jobs/{job_id}/applications` | `STUDENT` |
-| GET | `/api/v1/national-jobs/applications/mine` | `STUDENT` |
-| POST | `/api/v1/national-jobs/applications/{application_id}/verify-education` | Owning `STUDENT`, explicit consent |
+| POST | `/api/v1/national-jobs/jobs/{job_id}/applications` | `CITIZEN` |
+| GET | `/api/v1/national-jobs/applications/mine` | `CITIZEN` |
+| POST | `/api/v1/national-jobs/applications/{application_id}/verify-education` | Owning `CITIZEN`, explicit consent |
 | GET | `/api/v1/national-jobs/jobs/{job_id}/applications` | Owning approved `JOB_EMPLOYER` |
 
 ### One-action education verification
 
-A citizen submits an application first. They can then explicitly consent to one action that calls the configured IBCC and HEC X-Road consumer endpoints with the authenticated student's pseudonymous identity reference, selected credential references, the stated recruitment purpose and a consent reference. The result is stored as minimum credential metadata and the verification outcome; the portal does not request or store CNIC, document images or full identity records. Recruiters can see the verification outcome and the limited credential summary for applicants to their own vacancy only.
+Any authenticated `CITIZEN` account with a trusted, pseudonymous `identity_subject_ref` can apply; no student enrolment or student-registry record is required. The citizen submits an application first, then explicitly consents to one action that calls the configured IBCC and HEC X-Road consumer endpoints with the citizen identity subject reference, selected credential references, the stated recruitment purpose and a consent reference. The result is stored as minimum credential metadata and the verification outcome; the portal does not request or store CNIC, document images or full identity records. Recruiters can see the verification outcome and the limited credential summary for applicants to their own vacancy only.
 
 Configure `JOB_EDUCATION_XROAD_PROVIDERS` as a JSON object with independent `IBCC` and `HEC` entries, each containing an HTTPS consumer-side `url` and the HEC/NJP consumer `client_id`. Missing, unavailable or invalid providers return an unverified/partial result; the system never treats an unavailable authority as verified. The expected service contract is in [national-jobs-education-verification.openapi.json](../../../xroad/contracts/national-jobs-education-verification.openapi.json). Each authority's actual member subsystem, service code, X-Road Security Server ACL, mTLS and response schema must be agreed and configured by the authority.
 
