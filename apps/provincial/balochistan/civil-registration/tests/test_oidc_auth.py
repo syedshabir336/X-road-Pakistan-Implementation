@@ -41,6 +41,7 @@ def test_civil_registry_can_resolve_oidc_by_stable_subject(monkeypatch):
     monkeypatch.setattr(auth,"OIDC_AUDIENCE","pakistan-xroad-apis")
     monkeypatch.setattr(auth,"OIDC_JWKS",StubJwks(private.public_key()))
     monkeypatch.setattr(auth,"oidc_session_is_active",lambda raw:True)
+    monkeypatch.setattr(auth,"oidc_session_is_active",lambda raw:True)
     claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"oidc-subject","iat":int(time.time()),"exp":int(time.time())+300,"civil_subject":"civil-subject-9","roles":["REGISTRAR"]}
     result=auth.verify_access_token(jwt.encode(claims,private,algorithm="RS256"))
     assert result["user_id"] is None
