@@ -229,3 +229,8 @@ The Balochistan civil-registration and federal business-registry services each u
 ## License
 
 TBD. No license has been selected yet; do not assume the repository is open for unrestricted reuse.
+
+
+## National health identity and foreign-national registration sandbox
+
+The synthetic National Health Identity registry issues opaque demo NPIs, supports citizen, foreign-national and temporary emergency identity workflows, and models separate NADRA, FIA/immigration and provincial foreigner-registration adapters. It is not connected to government databases and must not receive real identity or patient data. See [NHI registry documentation](apps/federal/health-identity-registry/README.md) and the [Pakistani authority/integration architecture](docs/national-health-identity-architecture.md).
