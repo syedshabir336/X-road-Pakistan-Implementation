@@ -54,8 +54,13 @@ def test_full_school_bise_ibcc_university_hec_flow(client):
  assert verify.status_code==200
  uni=client.post("/api/v1/education/enrollments",headers=h("uni"),json={"student_ref":student["student_ref"],"program":"BS Computer Science","level":"UNDERGRADUATE","start_date":"2026-09-01"})
  assert uni.status_code==201,uni.text
- event=client.post(f"/api/v1/education/enrollments/{uni.json()['enrollment_id']}/events",headers=h("uni"),json={"event_type":"SEMESTER_RESULT","academic_period":"2026-FALL","payload":{"gpa":"3.70"}})
- assert event.status_code==201
+ for i in range(8):
+  semester=client.post(f"/api/v1/education/enrollments/{uni.json()['enrollment_id']}/semesters",headers=h("uni"),json={"academic_period":f"{2026+i//2}-{'FALL' if i%2==0 else 'SPRING'}","credits_attempted":15,"credits_earned":15,"gpa":3.7})
+  assert semester.status_code==201,semester.text
+ semesters=client.get(f"/api/v1/education/enrollments/{uni.json()['enrollment_id']}/semesters",headers=h("uni"))
+ assert len(semesters.json())==8
+ clearance=client.post(f"/api/v1/education/enrollments/{uni.json()['enrollment_id']}/graduation-assessment",headers=h("uni"),json={"minimum_credits":120,"minimum_gpa":2.0})
+ assert clearance.status_code==200 and clearance.json()["status"]=="ELIGIBLE"
  degree=client.post("/api/v1/education/credentials",headers=h("uni"),json={"enrollment_id":uni.json()["enrollment_id"],"credential_type":"DEGREE","credential_number":"SYN-UNI-2030-0001","title":"BS Computer Science","award_date":"2030-06-01","result_summary":"CGPA 3.70","source_hash":"b"*64})
  assert degree.status_code==201,degree.text
  hec=client.post(f"/api/v1/education/credentials/{degree.json()['credential_id']}/verify",headers=h("hec"),json={"decision":"VERIFIED","reason":"Synthetic university award confirmed"})
@@ -124,3 +129,18 @@ def test_student_cannot_apply_for_another_students_credential(client):
  assert credential.status_code==201
  result=client.post("/api/v1/education/ibcc/applications",headers=h("student"),json={"credential_id":credential.json()["credential_id"],"requested_equivalence":"SSC"})
  assert result.status_code==404
+
+
+def test_degree_requires_current_graduation_clearance(client):
+ institution(client,"SYN-UNI-1","Synthetic University","UNIVERSITY")
+ assert client.post("/api/v1/education/students",headers=h("uni"),json={"student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student"}).status_code==201
+ enrollment=client.post("/api/v1/education/enrollments",headers=h("uni"),json={"student_ref":"SYN-STU-0001","program":"BS Computer Science","level":"UNDERGRADUATE","start_date":"2026-09-01"})
+ eid=enrollment.json()["enrollment_id"]
+ degree_payload={"enrollment_id":eid,"credential_type":"DEGREE","credential_number":"SYN-DEGREE-NOCLEARANCE","title":"BS Computer Science","award_date":"2030-06-01","source_hash":"e"*64}
+ assert client.post("/api/v1/education/credentials",headers=h("uni"),json=degree_payload).status_code==409
+ semester=client.post(f"/api/v1/education/enrollments/{eid}/semesters",headers=h("uni"),json={"academic_period":"2026-FALL","credits_attempted":15,"credits_earned":12,"gpa":3.0})
+ assert semester.status_code==201
+ low=client.post(f"/api/v1/education/enrollments/{eid}/graduation-assessment",headers=h("uni"),json={"minimum_credits":120,"minimum_gpa":2.0})
+ assert low.status_code==200 and low.json()["status"]=="NOT_ELIGIBLE"
+ assert client.post("/api/v1/education/credentials",headers=h("uni"),json=degree_payload).status_code==409
+ assert client.post(f"/api/v1/education/enrollments/{eid}/semesters",headers=h("uni"),json={"academic_period":"2026-FALL","credits_attempted":15,"credits_earned":15,"gpa":3.0}).status_code==409
