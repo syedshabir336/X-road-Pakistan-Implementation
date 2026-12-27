@@ -5,7 +5,8 @@ Independent, synthetic-data proof of concept for a federated Pakistani education
 ## Authority boundaries
 
 - Schools and universities create their own student enrollment records and append academic events. Each learner has one globally unique national `student_ref` (synthetic `SYN-STU-` in this demonstrator); school, board and university enrolments all reference that same key so the education history can continue from Grade 1 through university.
-- BISE-authorized board operators issue Matric and Intermediate examination credentials.
+- BISE-authorized board operators issue Matric and Intermediate examination credentials from their own examination registers.
+- BBTE-authorized board operators issue only the supported synthetic DAE and D.Com technical diplomas from BBTE-owned examination enrollments; BBTE remains distinct from BBISE.
 - University registrars issue transcripts, degrees, and diplomas for their own enrollments.
 - A BISE verifies its own issued SSC/HSSC source credentials against its examination records; IBCC does not replace the issuing board's verification.
 - A university verifies its own transcripts/degrees against its academic records; HEC does not replace the issuing university's verification.
@@ -64,6 +65,7 @@ Start with `docker compose up --build education-registry-api`. OpenAPI documenta
 | POST | `/api/v1/education/credentials/{id}/revoke` | Issuing BOARD_OFFICER or UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/ibcc/attestations` | STUDENT (own issuer-verified Matric/Intermediate credential) |
 | GET | `/api/v1/education/ibcc/attestations` | STUDENT (own); IBCC_OFFICER (all) |
+| GET | `/api/v1/education/ibcc/technical-credentials` | IBCC_OFFICER (BBTE DAE/D.Com only) |
 | POST | `/api/v1/education/ibcc/attestations/{id}/decision` | IBCC_OFFICER |
 | POST | `/api/v1/education/hec/attestations` | STUDENT (own issuer-verified university credential) |
 | GET | `/api/v1/education/hec/attestations` | STUDENT (own); HEC_OFFICER (all) |
@@ -103,7 +105,7 @@ University registrars can record one result per academic period with attempted/e
 
 ## IBCC equivalence workflow
 
-A synthetic student API key is bound to a student_ref. The demonstrator permits an equivalence case to be recorded against an issuer-verified BISE credential, but this must not be interpreted to mean every domestic Matric/Intermediate award requires IBCC equivalence. Actual eligibility is determined under IBCC rules and includes foreign and other eligible qualification pathways; external qualification intake and documentary scrutiny are not fully modeled here. IBCC officers record equivalence decisions independently. IBCC attestation is a separate application and decision workflow; neither IBCC attestation nor equivalence is used as a substitute for the issuing board's source verification. Duplicate pending applications and repeat decisions are rejected.
+A synthetic student API key is bound to a student_ref. The demonstrator permits an equivalence case to be recorded against an issuer-verified BISE credential, but this must not be interpreted to mean every domestic Matric/Intermediate award requires IBCC equivalence. Actual eligibility is determined under IBCC rules and includes foreign and other eligible qualification pathways; external qualification intake and documentary scrutiny are not fully modeled here. IBCC officers record equivalence decisions independently. IBCC attestation is a separate application and decision workflow; neither IBCC attestation nor equivalence is used as a substitute for the issuing board's source verification. BBTE-issued DAE and D.Com diplomas have their own issuer verification path and may be submitted for a separate IBCC attestation case after BBTE verification. The pilot does not infer equivalence for BBTE diplomas; eligibility must be assessed against current IBCC rules. Duplicate pending applications and repeat decisions are rejected.
 
 | Method | Endpoint | Access |
 |---|---|---|
@@ -162,14 +164,14 @@ The school registrar portal is served at `http://localhost:8800/school/`. A reco
 | GET | `/api/v1/education/school/students` | Owning `SCHOOL_REGISTRAR` school |
 | GET | `/api/v1/education/school/enrollments` | Owning `SCHOOL_REGISTRAR` school |
 
-## BISE examination board workspace
+## BISE and BBTE examination board workspaces
 
-The board officer portal is served at `http://localhost:8800/board/`. A recognized, institution-bound `BOARD_OFFICER` key can register synthetic Matric/Intermediate examination enrolments for pre-registered synthetic students, issue matching board credentials, and list only enrolments and credentials belonging to that BISE. Board credential listings omit student identifiers. Issued credentials remain `PENDING` until an authorized officer of the issuing BISE verifies the source record against its own examination register. The board portal provides this issuer-verification action. IBCC later handles its own attestation/equivalence remit and cannot alter the board's source-verification decision. The portal does not let boards view another board's records. Assets are packaged in the API container and use tab-scoped session storage for the demo key.
+The board officer portal is served at `http://localhost:8800/board/`. A recognized, institution-bound `BOARD_OFFICER` key can register synthetic Matric/Intermediate examination enrolments for a BISE or DAE/D.Com technical enrolments for BBTE. It can issue only the credential types belonging to its own board and list only its own source records. Board credential listings omit student identifiers. Issued credentials remain `PENDING` until an authorized officer of the issuing board verifies the source record against that board's own examination register. The board portal provides this issuer-verification action. IBCC later handles its own attestation/equivalence remit and cannot alter the board's source-verification decision. The portal does not let boards view another board's records. Assets are packaged in the API container and use tab-scoped session storage for the demo key.
 
 | Method | Endpoint | Access |
 |---|---|---|
 | GET | `/api/v1/education/board/enrollments` | Owning `BOARD_OFFICER` BISE |
-| GET | `/api/v1/education/board/credentials` | Owning `BOARD_OFFICER` BISE |
+| GET | `/api/v1/education/board/credentials` | Owning `BOARD_OFFICER` BISE or BBTE |
 
 ## National education authority directory
 
@@ -197,7 +199,8 @@ The Balochistan pilot models the provincial school-administration chain without 
 - **District Education Offices (DEOs):** `BALOCHISTAN_DEO` accounts are bound to a registered `DISTRICT_EDUCATION_OFFICE` institution. Their read and school-staff provisioning scope is limited to the district assigned in `education_institution_scopes`.
 - **Government schools:** `SCHOOL` institutions are the public-school scope for this pilot. School registrars own admissions, enrollment, attendance/progression and transfer events for their own institution.
 - **Private schools:** intentionally not represented as government `SCHOOL` institutions. A private-school registration/regulatory authority and its applicable legal instruments must be confirmed before adding a separate private-school regulator role or portal.
-- **BBISE Quetta:** a distinct autonomous examination authority. It owns SSC/HSSC examination registration, assessment, results, certificates, affiliation and verification of its own source records. It is not a Directorate department or subordinate data custodian. Its institution-bound `BOARD_OFFICER` account cannot write school source records.
+- **BBISE Quetta:** a distinct autonomous examination authority. It owns SSC/HSSC examination registration, assessment, results, certificates, affiliation and verification of its own source records.
+- **BBTE Quetta:** a separate technical-board authority. This pilot supports only BBTE-issued synthetic DAE and D.Com diplomas, verified by a BBTE-bound `BOARD_OFFICER`. Eligible credentials can be submitted to IBCC for separate attestation; this does not automatically confer equivalence. Neither board is a Directorate department or subordinate data custodian.
 - **IBCC:** national coordination, secondary/higher-secondary attestation and equivalence. It does not verify a BISE's source register on the board's behalf.
 - **Universities and HEC:** universities own and verify their transcripts/degrees. HEC's recognition/quality oversight and degree-attestation decisions are separate from issuer verification.
 
@@ -209,7 +212,7 @@ This is a demonstrator authorization model, not a legal delegation instrument. P
 
 ### Credential responsibility model
 
-1. The issuing BISE verifies an SSC/HSSC credential against its own register using `BOARD_OFFICER`.
+1. The issuing BISE verifies an SSC/HSSC credential, or BBTE verifies its supported DAE/D.Com diploma, against its own register using its institution-bound `BOARD_OFFICER`.
 2. The issuing university verifies its transcript/degree against its own academic record using `UNIVERSITY_REGISTRAR`.
 3. A student may then submit a distinct IBCC attestation or equivalence application for an eligible board credential. IBCC decides those applications under its mandate.
 4. A student may submit a distinct HEC degree-attestation application for an eligible university credential. HEC makes the attestation decision after issuer verification.
