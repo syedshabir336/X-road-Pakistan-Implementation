@@ -1,0 +1,77 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Balochistan Local and Domicile Certificate Workflow",
+    "version": "1.0.0",
+    "description": "Synthetic implementation contract. Production use requires statutory approval, NADRA identity proofing, encrypted document vault and district authority onboarding."
+  },
+  "paths": {
+    "/api/v1/balochistan/domicile/applications": {
+      "post": {
+        "summary": "Submit a Local or Domicile certificate application",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Application received"
+          }
+        }
+      },
+      "get": {
+        "summary": "List own or jurisdiction-scoped applications",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Applications"
+          }
+        }
+      }
+    },
+    "/api/v1/balochistan/domicile/applications/{application_id}/workflow": {
+      "post": {
+        "summary": "Review, verify, approve, reject, issue or revoke",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workflow result"
+          },
+          "403": {
+            "description": "Insufficient role or jurisdiction"
+          },
+          "409": {
+            "description": "Invalid transition"
+          }
+        }
+      }
+    },
+    "/api/v1/balochistan/domicile/verify/{token}": {
+      "get": {
+        "summary": "Verify a certificate without disclosing applicant identity",
+        "responses": {
+          "200": {
+            "description": "Validity metadata only"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
