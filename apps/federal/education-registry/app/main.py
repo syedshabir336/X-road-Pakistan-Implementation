@@ -1125,6 +1125,32 @@ def _decide_authority_case(case_id: str, payload: AuthorityCaseDecisionIn, actor
     return {"case_id": row.case_id, "authority": authority, "status": row.status, "decision_at": row.decision_at}
 
 
+@app.get("/api/v1/education/ibcc/technical-credentials")
+def list_ibcc_technical_credentials(actor: Actor = Depends(require("IBCC_OFFICER")), db: Session = Depends(db_session)):
+    """List BBTE-issued DAE/D.Com credentials for IBCC review, without student identifiers."""
+    rows = db.execute(
+        select(Credential, Institution)
+        .join(Institution, Credential.issuer_institution_id == Institution.institution_id)
+        .where(
+            Institution.institution_type == "BBTE",
+            Credential.credential_type.in_({"DAE_DIPLOMA", "D_COM_DIPLOMA"}),
+        )
+        .order_by(Credential.award_date.desc())
+        .limit(500)
+    ).all()
+    return [{
+        "credential_id": credential.credential_id,
+        "credential_type": credential.credential_type,
+        "title": credential.title,
+        "credential_number": credential.credential_number,
+        "issuer": institution.name,
+        "issuer_institution_id": institution.institution_id,
+        "award_date": credential.award_date,
+        "verification_status": credential.verification_status,
+        "verification_reason": credential.verification_reason,
+    } for credential, institution in rows]
+
+
 @app.post("/api/v1/education/ibcc/attestations", status_code=201)
 def submit_ibcc_attestation(payload: AuthorityCaseIn, actor: Actor = Depends(require("STUDENT")), db: Session = Depends(db_session)):
     return _submit_authority_case(payload, actor, db, "IBCC")
