@@ -53,7 +53,7 @@ async def lifespan(_): init(); yield
 app=FastAPI(title="Synthetic Foreign National Registry — X-Road Provider",version="0.1.0",description="Fictional passport, visa, border movement and provincial registration assertions. Synthetic data only.",lifespan=lifespan)
 class PassportQuery(BaseModel):
  passport_number:str=Field(min_length=6,max_length=40,pattern=r"^(DEMO-[A-Z0-9-]{4,30}|SYN-PASSPORT-[A-Z0-9-]{4,32})$")
- issuing_country:str=Field(min_length=2,max_length=3)
+ issuing_country:str=Field(min_length=2,max_length=3,pattern=r"^[A-Z]{2,3}$")
 class VisaQuery(BaseModel):
  visa_reference:str=Field(min_length=4,max_length=80,pattern=r"^(DEMO-VISA-[A-Z0-9-]{3,20}|SYN-VISA-[A-Z0-9-]{4,20})$")
  passport_number:str=Field(min_length=6,max_length=40,pattern=r"^(DEMO-[A-Z0-9-]{4,30}|SYN-PASSPORT-[A-Z0-9-]{4,32})$")
