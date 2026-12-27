@@ -7,14 +7,14 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.main import Base, Student, app, db_session
+from app.main import Base, app, db_session
 from app import national_jobs
 
 TOKENS = {
     "admin": {"actor_id": "job-admin-1", "role": "NATIONAL_ADMIN"},
     "employer": {"actor_id": "job-employer-1", "role": "JOB_EMPLOYER"},
     "private": {"actor_id": "job-private-1", "role": "JOB_EMPLOYER"},
-    "student": {"actor_id": "job-student-1", "role": "STUDENT", "student_ref": "SYN-STU-JOB-1"},
+    "citizen": {"actor_id": "job-citizen-1", "role": "CITIZEN", "identity_subject_ref": "SYN-CITIZEN-SUBJECT-1"},
 }
 
 
@@ -33,10 +33,6 @@ def client(monkeypatch):
             db.close()
 
     app.dependency_overrides[db_session] = override_db
-    with testing_session() as db:
-        db.add(Student(student_ref="SYN-STU-JOB-1", identity_subject_ref="SYN-SUBJECT-JOB-1",
-                       display_name="Synthetic Job Applicant", date_of_birth="2000-01-01"))
-        db.commit()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
@@ -106,16 +102,17 @@ def test_private_company_requires_admin_switch_and_individual_approval(client):
     assert decision.json()["status"] == "APPROVED"
 
 
-def test_student_applies_and_verifies_education_with_both_authorities_in_one_consent(client, monkeypatch):
+def test_citizen_xroad_identity_applies_and_verifies_education_with_both_authorities_in_one_consent(client, monkeypatch):
     job_id = setup_job(client)
-    applied = client.post(f"/api/v1/national-jobs/jobs/{job_id}/applications", headers=h("student"), json={})
+    applied = client.post(f"/api/v1/national-jobs/jobs/{job_id}/applications", headers=h("citizen"), json={})
     assert applied.status_code == 201, applied.text
     application_id = applied.json()["application_id"]
     no_consent = client.post(f"/api/v1/national-jobs/applications/{application_id}/verify-education",
                              headers=h("student"), json={"consent": False, "consent_reference": "SYN-CONSENT-001"})
     assert no_consent.status_code == 422
     calls = []
-    def verify(authority, student, credential_refs, consent_reference):
+    def verify(authority, identity_subject_ref, credential_refs, consent_reference):
+        assert identity_subject_ref == "SYN-CITIZEN-SUBJECT-1"
         calls.append(authority)
         return {"verified": True, "status": "VERIFIED", "credentials": [
             {"qualification_level": "HSSC", "qualification_title": "Synthetic Intermediate"}
@@ -141,20 +138,21 @@ def test_quota_rules_require_district_code_and_match_total_posts(client):
     assert bad.status_code == 422
 
 
-def test_employer_cannot_review_other_employers_vacancies(client):
+def test_citizen_cannot_review_employer_vacancy_applications(client):
     job_id = setup_job(client)
     other = client.post("/api/v1/national-jobs/jobs/" + job_id + "/applications", headers=h("student"), json={})
     assert other.status_code == 201
-    # Student role cannot access employer application records.
+    # Citizen role cannot access employer application records.
     denied = client.get(f"/api/v1/national-jobs/jobs/{job_id}/applications", headers=h("student"))
     assert denied.status_code == 403
 
 
-def test_non_applicable_authority_is_not_treated_as_verification_failure(client, monkeypatch):
+def test_non_applicable_authority_is_not_treated_as_verification_failure_for_citizen(client, monkeypatch):
     job_id = setup_job(client)
     applied = client.post(f"/api/v1/national-jobs/jobs/{job_id}/applications", headers=h("student"), json={})
     application_id = applied.json()["application_id"]
-    def verify(authority, student, credential_refs, consent_reference):
+    def verify(authority, identity_subject_ref, credential_refs, consent_reference):
+        assert identity_subject_ref == "SYN-CITIZEN-SUBJECT-1"
         if authority == "IBCC":
             return {"verified": False, "status": "NOT_IN_REMIT", "credentials": []}
         return {"verified": True, "status": "VERIFIED", "credentials": [
