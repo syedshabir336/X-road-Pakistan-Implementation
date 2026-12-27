@@ -346,7 +346,7 @@ The scholarship workflow does not replace academic, age, income, merit, quota-al
 
 ## National Jobs Portal — employer recruitment and citizen education verification
 
-The synthetic National Jobs Portal is served at `/national-jobs/` and exposes its API under `/api/v1/national-jobs`. It is an independent project demonstrator, not the official Government of Pakistan National Jobs Portal and is not connected to NITB/NJP. Pakistan already has an official NJP; its published employer onboarding instructions require government departments to apply officially to NITB. This project does not alter that service.
+The synthetic National Jobs Portal frontend now lives at `apps/federal/national-jobs-portal/`, is served at `/national-jobs/`, and exposes its API under `/api/v1/national-jobs` (the API router remains in this service for its existing education-verification integration). It is an independent project demonstrator, not the official Government of Pakistan National Jobs Portal and is not connected to NITB/NJP. Pakistan already has an official NJP; its published employer onboarding instructions require government departments to apply officially to NITB. This project does not alter that service.
 
 ### Employer onboarding and vacancy publication
 
