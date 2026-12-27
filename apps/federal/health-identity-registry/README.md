@@ -92,3 +92,9 @@ docker compose --profile xroad-foreign-registry up --build -d foreign-national-r
 ```
 
 Then register the proposed members/subsystems in the Central Server, configure SS3's information-system URL as `https://foreign-national-xroad-ingress:8443`, publish the service contract, and grant the exact operations to the NHI consumer on SS2. Until those operator steps are completed, X-Road verification returns an upstream error; there is no direct-provider or external-agency fallback.
+
+## First-party OIDC mode
+
+The OIDC Compose overlay enables OIDC_REQUIRED for this service. In that mode, patient and staff bearer tokens are RS256 access tokens issued by the project's OIDC provider and validated against its JWKS, exact issuer and API audience. Patient authorization is derived from the PATIENT role and NPI claim; registrar access requires REGISTRAR; HIE clinician/pharmacy routes require their respective roles and organization identity claims. The default Compose configuration retains the original synthetic static-token mode for compatibility tests; use compose.oidc.yaml to enable OIDC enforcement.
+
+Start the stack using the instructions in the root README and provision test identities through OIDC_BOOTSTRAP_USERS. The NPI-to-health-exchange crosswalk remains a separate, registrar-authorized operation. OIDC authentication does not replace patient ownership checks, consent, resource scoping or audit logging. Machine-to-machine provider API credentials remain on the existing service-specific mechanism and are not yet migrated.
