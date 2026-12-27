@@ -22,6 +22,8 @@ uvicorn app.main:app --reload
 python -m pytest -q
 ```
 
+The test suite creates a fresh temporary SQLite database for each test and does not use or clear the default local sandbox database.
+
 Open http://127.0.0.1:8000 for the portal and /docs for the API. The officer-only event history is available at `GET /api/v1/balochistan/stamp-services/applications/{reference}/audit` with the `X-Officer-Key` header.
 
 ## Configuration
