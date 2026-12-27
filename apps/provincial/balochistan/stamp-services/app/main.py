@@ -269,6 +269,95 @@ def _password_matches(password: str, encoded: str) -> bool:
         return False
 
 
+def _mfa_fernet() -> Fernet:
+    key = os.getenv("BALOCHISTAN_MFA_ENCRYPTION_KEY", "")
+    if not key:
+        raise HTTPException(503, "Officer MFA is unavailable until BALOCHISTAN_MFA_ENCRYPTION_KEY is configured")
+    try:
+        return Fernet(key.encode("ascii"))
+    except (ValueError, UnicodeEncodeError) as exc:
+        raise HTTPException(503, "BALOCHISTAN_MFA_ENCRYPTION_KEY must be a valid Fernet key") from exc
+
+
+def _totp_code(secret: str, at_time: int | None = None) -> str:
+    padded = secret + "=" * ((8 - len(secret) % 8) % 8)
+    key = base64.b32decode(padded, casefold=True)
+    counter = int((time.time() if at_time is None else at_time) // 30)
+    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    binary = struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF
+    return f"{binary % 1_000_000:06d}"
+
+
+def _verify_totp(secret: str, supplied: str | None, at_time: int | None = None) -> bool:
+    if not supplied or not supplied.isdigit() or len(supplied) != 6:
+        return False
+    now = time.time() if at_time is None else at_time
+    return any(hmac.compare_digest(_totp_code(secret, int(now) + offset * 30), supplied) for offset in (-1, 0, 1))
+
+
+def _officer_mfa_secret(officer: OfficerAccount) -> str:
+    if not officer.mfa_secret_enc:
+        raise HTTPException(403, "MFA enrollment is required before officer access")
+    try:
+        return _mfa_fernet().decrypt(officer.mfa_secret_enc.encode("ascii")).decode("ascii")
+    except (InvalidToken, UnicodeEncodeError) as exc:
+        raise HTTPException(503, "Officer MFA secret cannot be decrypted; verify the configured encryption key") from exc
+
+
+class OfficerLoginThrottle(Base):
+    __tablename__ = "stamp_officer_login_throttles"
+    client_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    failures: Mapped[int] = mapped_column(Integer, default=0)
+    window_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+def _login_client_key(request: Request) -> str:
+    address = request.client.host if request.client else "unknown"
+    return hashlib.sha256(address.encode("utf-8")).hexdigest()
+
+
+def _check_login_throttle(db: Session, client_key: str, now: datetime):
+    attempt = db.get(OfficerLoginThrottle, client_key)
+    if attempt is None:
+        return
+    locked_until = attempt.locked_until
+    if locked_until is not None:
+        if locked_until.tzinfo is None:
+            locked_until = locked_until.replace(tzinfo=timezone.utc)
+        if locked_until > now:
+            retry = max(1, int((locked_until - now).total_seconds()))
+            raise HTTPException(429, "Too many failed officer login attempts; try again later", headers={"Retry-After": str(retry)})
+    window_start = attempt.window_started_at
+    if window_start.tzinfo is None:
+        window_start = window_start.replace(tzinfo=timezone.utc)
+    if now - window_start >= timedelta(minutes=LOGIN_WINDOW_MINUTES):
+        attempt.failures = 0
+        attempt.window_started_at = now
+        attempt.locked_until = None
+        db.commit()
+
+
+def _record_login_failure(db: Session, client_key: str, now: datetime):
+    attempt = db.get(OfficerLoginThrottle, client_key)
+    if attempt is None:
+        attempt = OfficerLoginThrottle(client_key=client_key, failures=0, window_started_at=now)
+        db.add(attempt)
+    window_start = attempt.window_started_at
+    if window_start.tzinfo is None:
+        window_start = window_start.replace(tzinfo=timezone.utc)
+    if now - window_start >= timedelta(minutes=LOGIN_WINDOW_MINUTES):
+        attempt.failures = 0
+        attempt.window_started_at = now
+    attempt.failures += 1
+    if attempt.failures >= LOGIN_FAILURE_LIMIT:
+        attempt.locked_until = now + timedelta(minutes=LOGIN_LOCKOUT_MINUTES)
+    db.commit()
+    if attempt.locked_until is not None:
+        raise HTTPException(429, "Too many failed officer login attempts; try again later", headers={"Retry-After": str(LOGIN_LOCKOUT_MINUTES * 60)})
+
+
 def require_permission(permission: str):
     def dependency(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
         scheme, _, token = (authorization or "").partition(" ")
@@ -287,7 +376,12 @@ def require_permission(permission: str):
         officer = db.get(OfficerAccount, session.officer_id)
         if officer is None or not officer.active or officer.revoked_at is not None:
             raise HTTPException(401, "Officer account is inactive or revoked")
-        if permission not in OFFICER_ROLES.get(officer.role, set()):
+        if permission == "mfa.enroll":
+            if officer.mfa_enabled:
+                raise HTTPException(409, "Officer MFA is already enabled")
+        elif not officer.mfa_enabled:
+            raise HTTPException(403, "MFA enrollment is required before officer access")
+        if permission not in OFFICER_ROLES.get(officer.role, set()) and permission != "mfa.enroll":
             raise HTTPException(403, "Officer role does not permit this action")
         return officer
     return dependency
