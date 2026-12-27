@@ -1,0 +1,65 @@
+# National Health Identity (NHI) registry
+
+**Status: synthetic integration sandbox only. No real CNIC, passport, visa, NADRA, FIA, DGIP or police data.**
+
+This service issues an opaque synthetic National Patient Identifier (NPI), keeps identity-document references separate from clinical records, and models three workflows:
+
+- Citizen identity registration for CNIC, NICOP, CRC or POC, with a mock NADRA verification adapter.
+- Foreign-national registration using passport metadata plus a visa reference/category/expiry, with a mock FIA IBMS / immigration-status adapter.
+- Temporary identity creation for emergency or unknown patients, without requiring documents.
+
+The service stores a keyed HMAC fingerprint and last four characters for matching; it does not store the submitted document number or visa reference in plaintext. Configure a strong unique `NHI_FINGERPRINT_SECRET` outside source control. A synthetic `DEMO-VERIFIED` document value is a test fixture only and has no evidentiary value.
+
+## Run
+
+```bash
+docker compose up --build -d health-identity-registry
+curl http://localhost:8900/health/ready
+```
+
+Swagger UI: http://localhost:8900/docs
+
+## Demo configuration
+
+```dotenv
+NHI_REGISTRAR_TOKENS={"replace-with-random-token":{"actor_id":"registrar-demo","roles":["REGISTRAR"]}}
+NHI_PATIENT_TOKENS={"replace-with-random-patient-token":"npi-demo-patient1"}
+NHI_FINGERPRINT_SECRET=replace-with-a-long-random-secret
+```
+
+Empty credential maps fail closed. Tokens are local demo mappings, not government-issued credentials or production identity proofing.
+
+## Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health`, `/health/ready` | Liveness/readiness |
+| POST | `/api/v1/identities/citizens` | Register synthetic citizen |
+| POST | `/api/v1/identities/foreigners` | Register synthetic foreign national |
+| POST | `/api/v1/identities/temporary` | Emergency/unknown patient registration |
+| POST | `/api/v1/identities/{npi}/verify` | Run synthetic mock verification adapters |
+| GET | `/api/v1/me` | Patient reads their own identity profile |
+| POST | `/api/v1/identities/{npi}/crosswalks` | Registrar links a synthetic health-exchange/EHR subject |
+| GET | `/api/v1/identities/{npi}/audit` | Registrar reads identity audit history |
+
+## Government integration boundary
+
+The intended adapter ownership is:
+
+- **NADRA:** citizen identity/document verification and applicable alien-registration services.
+- **FIA IBMS Directorate / FIA Immigration Wing:** immigration arrival/departure and traveller-status assertions.
+- **Ministry of Interior / Directorate General of Immigration & Passports:** visa policy, issuance and authoritative visa-status decisions.
+- **Provincial Home Departments and police Special Branch / foreigner-registration units:** local foreigner registration where legally required and authorized.
+
+These are separate authorities and datasets. This project has no access to their systems. The mock adapters are deterministic test doubles and must be replaced only through written authorization, documented APIs, purpose limitation, security review and agency-approved agreements. Never scrape or query restricted databases.
+
+## Important safeguards and limitations
+
+- Identity verification status and visa status are separate. An expired, unknown or unverified visa must not block emergency care or become a clinical access-control decision.
+- A health-record consent grant is separate from identity proofing and immigration status.
+- NPI is an internal random opaque identifier; CNIC/passport numbers are not database primary keys.
+- Duplicate detection uses a keyed fingerprint for the same document type/country/document combination. It does not automatically merge people based on name or date of birth.
+- Temporary identities can later be reconciled only through an authorized, audited human workflow; automated merge is not implemented.
+- Crosswalks are currently stored in this registry only. The health-exchange API does not yet resolve NPI crosswalks automatically; the integration contract is a future adapter task.
+- The mock verification route is not cryptographic proof and does not contact NADRA, FIA, DGIP, Ministry of Interior or provincial police.
+- This is not production-ready. Legal authority, privacy impact assessment, data-sharing agreements, identity proofing, MFA, key management, operational monitoring, incident response, clinical safety review and independent security testing are prerequisites.
