@@ -77,6 +77,18 @@ The provider API has no host-published port and is attached only to the internal
 
 The private token is not an X-Road credential. It binds the authenticated Security Server-to-application hop. SS3 member registration, trust anchor, certificates, service publication, consumer ACL and end-to-end acceptance remain operator tasks.
 
+## Database configuration
+
+SQLite remains the default local/demo backend. To run the provider against PostgreSQL, install the pinned dependencies and set `FOREIGN_REGISTRY_DATABASE_URL` to a PostgreSQL connection URL, for example:
+
+```bash
+FOREIGN_REGISTRY_DATABASE_URL=postgresql://registry_app:CHANGE_ME@postgres:5432/foreign_registry
+```
+
+When `FOREIGN_REGISTRY_DATABASE_URL` is set, it takes precedence over `FOREIGN_REGISTRY_DATABASE`. The PostgreSQL adapter preserves the provider's parameterized query interface and transaction boundaries; `INSERT OR IGNORE` seed operations are translated to PostgreSQL conflict handling. Keep the database on a private network, use TLS where traffic crosses hosts, and provision credentials through the deployment secret manager rather than committing them to `.env` files.
+
+**Migration limitation:** this release still initializes the current schema with idempotent `CREATE TABLE IF NOT EXISTS` statements. It does not yet include versioned Alembic migrations, enforced relational foreign keys, connection pooling, automated backup/restore, or a tested production PostgreSQL deployment. PostgreSQL connectivity is an integration step, not a production-readiness certification. Keep SQLite for tests unless a PostgreSQL integration environment is explicitly configured.
+
 ## Run
 
 Provision the certificates and secret described in [ingress setup](../../../deploy/xroad-foreign-registry-ingress/README.md), then follow [X-Road onboarding](../../../xroad/deployment/foreign-national-xroad-onboarding.md).
