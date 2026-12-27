@@ -1,9 +1,10 @@
-# Pakistan Personal Data Protection Bill
+# Pakistan GDPR — Proposed Personal Data Protection Bill
+
 ## Proposed national legislative framework
 
 > **Status:** This is a model legislative draft prepared for policy, technical architecture and stakeholder review. It is not an Act of Parliament, an official Government of Pakistan text, legal advice or a statement of law currently in force. It must not be represented as binding legislation. It requires review by Pakistani constitutional, legislative and sectoral counsel before introduction or adoption.
 >
-> **Drafting approach:** This is an original Pakistan-focused proposal. It is not a word-substitution of the EU GDPR or UK GDPR. It reflects Pakistan's constitutional order, federal structure, existing statutory framework, public-sector institutions and national digital infrastructure.
+> **Drafting approach:** “Pakistan GDPR” is the project document's working title only. The proposed legislative instrument is styled the Pakistan Personal Data Protection Bill. This is an original Pakistan-focused proposal, not a word-substitution of the EU GDPR or UK GDPR. It reflects Pakistan's constitutional order, federal structure, existing statutory framework, public-sector institutions and national digital infrastructure.
 
 ---
 
