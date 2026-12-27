@@ -1302,11 +1302,16 @@ def submit_ibcc_application(payload: IBCCApplicationIn, actor: Actor = Depends(r
         raise HTTPException(status_code=422, detail="IBCC equivalence applications require eligible BISE/FBISE SSC-HSSC or Wifaq Sanvia Aama/Khasa credentials")
     if credential.verification_status != "VERIFIED":
         raise HTTPException(status_code=409, detail="Issuing board must verify the source record before equivalence application")
-    required_subjects = ({"URDU", "ENGLISH", "PAKISTAN_STUDIES"} if credential.credential_type == "SANVIA_AAMA_CERTIFICATE"
-                        else {"URDU", "ENGLISH", "ELECTIVE_1", "ELECTIVE_2"} if credential.credential_type == "SANVIA_KHASA_CERTIFICATE" else set())
-    supplied_subjects = {subject.strip().upper().replace(" ", "_") for subject in payload.additional_subjects_passed}
-    if required_subjects and not required_subjects.issubset(supplied_subjects):
-        raise HTTPException(status_code=422, detail=f"IBCC equivalence requires additional subjects: {', '.join(sorted(required_subjects))}")
+    supplied_subjects = {subject.strip().upper().replace(" ", "_") for subject in payload.additional_subjects_passed if subject.strip()}
+    if credential.credential_type == "SANVIA_AAMA_CERTIFICATE":
+        required_subjects = {"URDU", "ENGLISH", "PAKISTAN_STUDIES"}
+        if not required_subjects.issubset(supplied_subjects):
+            raise HTTPException(status_code=422, detail="IBCC Sanvia Aama equivalence requires Urdu, English and Pakistan Studies passes")
+    elif credential.credential_type == "SANVIA_KHASA_CERTIFICATE":
+        core_subjects = {"URDU", "ENGLISH"}
+        electives = supplied_subjects - core_subjects
+        if not core_subjects.issubset(supplied_subjects) or len(electives) < 2:
+            raise HTTPException(status_code=422, detail="IBCC Sanvia Khasa equivalence requires Urdu, English and two passed HSSC elective subjects")
     if eligible_madrasa and payload.requested_equivalence.upper() != ("SSC" if credential.credential_type == "SANVIA_AAMA_CERTIFICATE" else "HSSC"):
         raise HTTPException(status_code=422, detail="Sanvia Aama maps to the SSC equivalence route and Sanvia Khasa to HSSC")
     existing = db.scalar(select(IBCCApplication).where(IBCCApplication.credential_id == payload.credential_id, IBCCApplication.status == "PENDING"))
