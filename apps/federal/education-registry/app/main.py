@@ -423,7 +423,7 @@ def update_campus_status(campus_id: str, payload: RecognitionStatusIn,
     row.decided_by = actor.actor_id
     row.decided_at = datetime.now(timezone.utc)
     row.decision_reason = payload.reason
-    audit(db, actor, f"UNIVERSITY_CAMPUS_{payload.action}D", "university_campus", row.campus_id,
+    audit(db, actor, "UNIVERSITY_CAMPUS_SUSPENDED" if payload.action == "SUSPEND" else "UNIVERSITY_CAMPUS_REINSTATED", "university_campus", row.campus_id,
           {"from_status": expected, "to_status": target, "reason": payload.reason})
     db.commit()
     return {"campus_id": row.campus_id, "status": row.status, "decided_at": row.decided_at}
@@ -526,7 +526,7 @@ def update_program_recognition_status(recognition_id: str, payload: RecognitionS
     row.decided_by = actor.actor_id
     row.decided_at = datetime.now(timezone.utc)
     row.decision_reason = payload.reason
-    audit(db, actor, f"PROGRAM_RECOGNITION_{payload.action}D", "recognized_program", row.recognition_id,
+    audit(db, actor, "PROGRAM_RECOGNITION_SUSPENDED" if payload.action == "SUSPEND" else "PROGRAM_RECOGNITION_REINSTATED", "recognized_program", row.recognition_id,
           {"from_status": expected, "to_status": target, "reason": payload.reason})
     db.commit()
     return {"recognition_id": row.recognition_id, "status": row.status, "decided_at": row.decided_at}
