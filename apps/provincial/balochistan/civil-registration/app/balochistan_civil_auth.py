@@ -85,8 +85,10 @@ def verify_access_token(token: str, now: int | None = None) -> dict | None:
             roles = claims.get("roles", [])
             if not isinstance(roles, list) or not all(isinstance(role, str) for role in roles): return None
             user_id = claims.get("civil_user_id") or claims.get("user_id")
-            if not isinstance(user_id, str) or not user_id: return None
-            return {"user_id": user_id, "subject": claims.get("civil_subject") or claims["sub"], "roles": roles, "district_code": claims.get("district_code"), "office_code": claims.get("office_code")}
+            subject = claims.get("civil_subject") or claims["sub"]
+            if user_id is not None and (not isinstance(user_id, str) or not user_id): return None
+            if not isinstance(subject, str) or not subject: return None
+            return {"user_id": user_id, "subject": subject, "roles": roles, "district_code": claims.get("district_code"), "office_code": claims.get("office_code")}
         except Exception:
             return None
     try:
