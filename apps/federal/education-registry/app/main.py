@@ -1397,6 +1397,7 @@ HEC_APPROVED_DEENI_INSTITUTIONS = {
     "darul uloom mohammadia ghousia bhera sargodha",
     "darul uloom korangi creek karachi",
     "jamia-tur-rasheed karachi",
+    "jamia tur rashid ahsanabad karachi",
     "darul uloom jamia naeemia lahore",
     "jamia al-madina karachi",
     "jamia al-dirasat al-islamia",
@@ -1507,7 +1508,7 @@ def submit_hec_deeni_equivalence(payload: HECDeeniEquivalenceIn,
     periods = {item.sanad: item for item in payload.sanad_periods}
     expected_periods = ({"SANVIA_AAMA", "SANVIA_KHASA", "SHAHADAT_UL_ALIA"} if sanad_type == "SHAHADAT_UL_ALIA"
                         else {"SANVIA_AAMA", "SANVIA_KHASA", "SHAHADAT_UL_ALIA", "SHAHADAT_UL_ALAMIA"})
-    if payload.mode_of_study == "DARS_E_NIZAMI" and set(periods) != expected_periods:
+    if payload.mode_of_study == "DARS_E_NIZAMI" and (set(periods) != expected_periods or len(periods) != len(payload.sanad_periods)):
         raise HTTPException(status_code=422, detail="Provide year-wise start and completion dates for every required Deeni sanad")
     if periods:
         ordered = [periods[name] for name in ["SANVIA_AAMA", "SANVIA_KHASA", "SHAHADAT_UL_ALIA", "SHAHADAT_UL_ALAMIA"] if name in periods]
