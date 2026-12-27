@@ -959,3 +959,5 @@ def audit_log(actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = D
 
 
 app.mount("/hec", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "portal"), html=True), name="hec-portal")
+app.mount("/university-registrar", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "university-portal"), html=True), name="university-registrar-portal")
+app.mount("/ibcc", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "ibcc-portal"), html=True), name="ibcc-portal")
