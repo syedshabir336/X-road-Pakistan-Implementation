@@ -118,3 +118,61 @@ def test_officer_review_handles_requested_appointment_without_fake_notarization(
     )
     assert issued.status_code == 409
     assert "Notarization cannot be self-issued" in issued.json()["detail"]
+
+
+def _fee_payload(instrument_code, effective_from, effective_to=None):
+    return {
+        "service_type": "STAMP_PAPER",
+        "instrument_code": instrument_code,
+        "description": "Synthetic test fee schedule",
+        "amount_paisa": 12500,
+        "effective_from": effective_from,
+        "effective_to": effective_to,
+        "authority_reference": "TEST-NOTIFICATION-DATE",
+        "approved_by": "Test competent authority",
+    }
+
+
+def test_fee_schedule_rejects_inverted_effective_dates(client, monkeypatch):
+    import app.main as service
+    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    response = client.post(
+        "/api/v1/balochistan/stamp-services/fee-schedules",
+        headers={"X-Officer-Key": "test-officer-secret"},
+        json=_fee_payload("DATE_ORDER_TEST", "2026-12-31", "2026-01-01"),
+    )
+    assert response.status_code == 422
+
+
+def test_fee_schedule_rejects_overlapping_active_periods(client, monkeypatch):
+    from datetime import date, timedelta
+    import app.main as service
+    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    start = date.today().isoformat()
+    end = (date.today() + timedelta(days=30)).isoformat()
+    headers = {"X-Officer-Key": "test-officer-secret"}
+    first = client.post(
+        "/api/v1/balochistan/stamp-services/fee-schedules",
+        headers=headers, json=_fee_payload("OVERLAP_TEST", start, end),
+    )
+    assert first.status_code == 201
+    second = client.post(
+        "/api/v1/balochistan/stamp-services/fee-schedules",
+        headers=headers, json=_fee_payload("OVERLAP_TEST", end, None),
+    )
+    assert second.status_code == 409
+
+
+def test_future_fee_schedule_is_not_quoted_before_effective_date(client, monkeypatch):
+    from datetime import date, timedelta
+    import app.main as service
+    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    future = (date.today() + timedelta(days=10)).isoformat()
+    response = client.post(
+        "/api/v1/balochistan/stamp-services/fee-schedules",
+        headers={"X-Officer-Key": "test-officer-secret"},
+        json=_fee_payload("FUTURE_FEE_TEST", future),
+    )
+    assert response.status_code == 201
+    catalogue = client.get("/api/v1/balochistan/stamp-services/catalogue").json()
+    assert not any(item["instrument_code"] == "FUTURE_FEE_TEST" for item in catalogue["services"])
