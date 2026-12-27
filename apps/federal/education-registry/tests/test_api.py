@@ -492,9 +492,16 @@ def test_wifaq_madrasa_qualification_ibcc_attestation_and_equivalence(client):
  affiliation=client.post("/api/v1/education/institution-affiliations",headers=h("admin"),
   json={"institution_id":"SYN-MADRASA-1","board_institution_id":"SYN-WIFAQ-1"})
  assert affiliation.status_code==201,affiliation.text
+ own_affiliations=client.get("/api/v1/education/institution-affiliations",headers=h("madrasa"))
+ assert own_affiliations.status_code==200 and own_affiliations.json()[0]["board_type"]=="WIFAQ_UL_MADARIS"
+ madrasa_students=client.get("/api/v1/education/madrasa/students",headers=h("madrasa"))
+ assert madrasa_students.status_code==200 and any(x["student_ref"]==student["student_ref"] for x in madrasa_students.json())
+
  enrollment=client.post("/api/v1/education/enrollments",headers=h("wifaq"),json={
   "student_ref":student["student_ref"],"program":"Shahadat us Sanwia Aama","level":"SANVIA_AAMA","start_date":"2022-09-01"})
  assert enrollment.status_code==201,enrollment.text
+ madrasa_enrollments=client.get("/api/v1/education/madrasa/enrollments",headers=h("madrasa"))
+ assert madrasa_enrollments.status_code==200 and len(madrasa_enrollments.json())==0
  wrong_type=client.post("/api/v1/education/credentials",headers=h("wifaq"),json={
   "enrollment_id":enrollment.json()["enrollment_id"],"credential_type":"SANVIA_KHASA_CERTIFICATE",
   "credential_number":"SYN-WIFAQ-WRONG-0001","title":"Wrong Khasa sanad",
