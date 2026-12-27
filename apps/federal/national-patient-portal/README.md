@@ -8,7 +8,8 @@ A lightweight, responsive browser portal for the project's synthetic National He
 - Consolidated clinical-record timeline.
 - Organization/resource-scoped consent grants with patient-initiated revocation.
 - Access history.
-- Session-only token handling and explicit disconnect.
+- Same-origin API routing, session-only token handling, 15-minute inactivity timeout and explicit disconnect.
+- External JavaScript bundle protected by a restrictive script Content Security Policy.
 
 ## Run with Docker
 
@@ -19,7 +20,7 @@ docker build -t synthetic-national-patient-portal .
 docker run --rm --name patient-portal --network <your-compose-network> -p 8088:8080 synthetic-national-patient-portal
 ```
 
-Open http://localhost:8088. The default API base paths `/identity` and `/exchange` are reverse-proxied by Nginx to the two internal services. For a custom environment, enter absolute API base URLs on the sign-in panel; the APIs must permit the portal origin through an appropriately configured CORS policy.
+Open http://localhost:8088. The fixed same-origin API paths `/identity` and `/exchange` are reverse-proxied by Nginx to the two internal services. The browser does not accept arbitrary API base URLs, preventing patient bearer tokens from being sent to a user-entered third-party host. For a custom deployment, configure the Nginx upstream service names rather than changing API URLs in the browser.
 
 The portal can also be served as a static file from any HTTPS web server. Do not expose the internal API services publicly just to make the browser work; use a same-origin authenticated reverse proxy.
 
@@ -30,7 +31,7 @@ The current backend exposes operator-provisioned demo bearer-token maps rather t
 - An NHI patient token mapping to the synthetic NPI for `GET /api/v1/me`.
 - An HIE patient token mapping to the same NPI (or its registered patient crosswalk).
 
-Enter the token values without the `Bearer ` prefix. The browser adds the authorization header. Tokens are held in JavaScript memory only, not localStorage or cookies, and are cleared on sign-out or tab close.
+Enter the token values without the `Bearer ` prefix. The browser adds the authorization header. Tokens are held in JavaScript memory only, not localStorage or cookies, and are cleared on sign-out, after 15 minutes of inactivity, or when the tab closes. Requests are same-origin only, omit browser cookies, disable caching, and reject redirects.
 
 ## API contract used
 
