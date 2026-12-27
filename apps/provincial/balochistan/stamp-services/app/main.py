@@ -142,8 +142,21 @@ class FeeScheduleCreate(BaseModel):
         return value
 
 class AppointmentCreate(BaseModel):
-    appointment_at: str = Field(min_length=10, max_length=40)
+    appointment_at: str = Field(min_length=20, max_length=40, description="ISO 8601 date/time with an explicit UTC offset")
     appointment_location: str = Field(min_length=3, max_length=200)
+
+    @field_validator("appointment_at")
+    @classmethod
+    def validate_future_timezone_aware_datetime(cls, value: str) -> str:
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("must be a valid ISO 8601 date/time") from exc
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError("must include an explicit UTC offset, such as +05:00")
+        if parsed.astimezone(timezone.utc) <= datetime.now(timezone.utc):
+            raise ValueError("appointment must be in the future")
+        return value
 
 
 class TreasuryPaymentEvent(BaseModel):
