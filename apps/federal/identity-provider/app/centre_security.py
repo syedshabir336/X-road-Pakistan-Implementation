@@ -1,6 +1,10 @@
 import hmac
 import json
+import base64
+import json
 import os
+import urllib.parse
+import urllib.request
 import jwt
 
 from fastapi import Header, HTTPException
@@ -10,6 +14,28 @@ OIDC_ISSUER = os.getenv("OIDC_ISSUER", "http://localhost:8088/oidc")
 OIDC_AUDIENCE = os.getenv("OIDC_API_AUDIENCE", "pakistan-xroad-apis")
 OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "http://oidc-provider:8000/.well-known/jwks.json")
 OIDC_JWKS = jwt.PyJWKClient(OIDC_JWKS_URL, cache_keys=True, lifespan=300)
+OIDC_INTROSPECTION_REQUIRED = os.getenv("OIDC_INTROSPECTION_REQUIRED", "false").lower() == "true"
+OIDC_INTROSPECTION_URL = os.getenv("OIDC_INTROSPECTION_URL", "http://oidc-provider:8000/introspect")
+OIDC_INTROSPECTION_CLIENT_ID = os.getenv("OIDC_INTROSPECTION_CLIENT_ID", "")
+OIDC_INTROSPECTION_CLIENT_SECRET = os.getenv("OIDC_INTROSPECTION_CLIENT_SECRET", "")
+
+
+def oidc_session_is_active(raw: str) -> bool:
+    if not OIDC_INTROSPECTION_REQUIRED:
+        return True
+    if not OIDC_INTROSPECTION_CLIENT_ID or not OIDC_INTROSPECTION_CLIENT_SECRET:
+        return False
+    try:
+        credentials = base64.b64encode((OIDC_INTROSPECTION_CLIENT_ID + ":" + OIDC_INTROSPECTION_CLIENT_SECRET).encode()).decode()
+        body = urllib.parse.urlencode({"token": raw}).encode()
+        request = urllib.request.Request(OIDC_INTROSPECTION_URL, data=body, headers={"Authorization": "Basic " + credentials, "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=2) as response:
+            result = json.loads(response.read().decode())
+        return result.get("active") is True
+    except Exception:
+        return False
+
+
 
 
 def require_centre_staff(authorization: str | None = Header(default=None)) -> dict:
@@ -21,6 +47,7 @@ def require_centre_staff(authorization: str | None = Header(default=None)) -> di
         try:
             key = OIDC_JWKS.get_signing_key_from_jwt(supplied).key
             claims = jwt.decode(supplied, key, algorithms=["RS256"], issuer=OIDC_ISSUER, audience=OIDC_AUDIENCE, options={"require": ["exp", "iat", "sub", "iss", "aud"]})
+            if not oidc_session_is_active(supplied): raise ValueError("Inactive OIDC session")
         except Exception as exc:
             raise HTTPException(status_code=401, detail="OIDC access token validation failed") from exc
         staff_id, centre_id, roles = claims.get("staff_id"), claims.get("centre_id"), claims.get("roles")
