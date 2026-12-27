@@ -73,7 +73,7 @@ def _scope(record, user):
 
 @router.post("/applications", response_model=ApplicationOut, status_code=201)
 def submit(payload: ApplicationIn, user: dict = Depends(authenticated_user), db: Session = Depends(get_db)):
-    if has_role(user, "AUDITOR", "OBSERVER", "SECURITY_OFFICER") or not user.get("subject"):
+    if has_role(user, "AUDITOR", "OBSERVER", "SECURITY_OFFICER") or not user.get("user_id") or not user.get("subject"):
         raise HTTPException(status_code=403, detail="A citizen identity is required to submit an application.")
     if has_role(user, "DISTRICT_ADMIN") and user.get("district_code") != payload.district_code:
         raise HTTPException(status_code=403, detail="You may only submit applications in your district.")
@@ -127,7 +127,7 @@ def workflow(application_id: str, payload: WorkflowIn, user: dict = Depends(auth
         raise HTTPException(status_code=403, detail="Applicants cannot review or decide their own applications.")
     roles = set(user.get("roles", []))
     if payload.action == "START_REVIEW" and not roles & {"DISTRICT_ADMIN", "PROVINCIAL_ADMIN"}:
-        raise HTTPException(status_code=403, detail="Registrar or district authority role required.")
+        raise HTTPException(status_code=403, detail="District authority role required.")
     if payload.action in {"FIELD_VERIFY", "APPROVE", "REJECT", "ISSUE"} and "DISTRICT_ADMIN" not in roles:
         raise HTTPException(status_code=403, detail="Only the assigned district authority may perform this action.")
     if payload.action == "REVOKE" and not roles & {"DISTRICT_ADMIN", "PROVINCIAL_ADMIN"}:
@@ -159,13 +159,16 @@ def workflow(application_id: str, payload: WorkflowIn, user: dict = Depends(auth
     if payload.action == "ISSUE":
         if record.approved_by == user["subject"] or record.verified_by == user["subject"]:
             raise HTTPException(status_code=403, detail="The issuer must be different from both verifier and approving officer.")
-        if payload.expires_at and payload.expires_at <= datetime.now(timezone.utc):
+        expiry = payload.expires_at
+        if expiry and expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+        if expiry and expiry <= datetime.now(timezone.utc):
             raise HTTPException(status_code=422, detail="Expiry must be in the future.")
         record.certificate_number = f"BA-{record.certificate_type}-{uuid4().hex[:12].upper()}"
         raw_token = secrets.token_urlsafe(32)
         record.verification_token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
         record.issued_at = datetime.now(timezone.utc)
-        record.expires_at = payload.expires_at
+        record.expires_at = expiry
     if payload.action == "REVOKE":
         if not payload.note:
             raise HTTPException(status_code=422, detail="A revocation reason is required.")
@@ -200,7 +203,10 @@ def verify(token: str, db: Session = Depends(get_db)):
     if record is None:
         return {"status": "NOT_VALID"}
     now = datetime.now(timezone.utc)
-    state = "REVOKED" if record.revoked_at else "EXPIRED" if record.expires_at and record.expires_at <= now else "VALID"
+    expiry = record.expires_at
+    if expiry and expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    state = "REVOKED" if record.revoked_at else "EXPIRED" if expiry and expiry <= now else "VALID"
     return {"certificate_number": record.certificate_number, "certificate_type": record.certificate_type,
             "district_code": record.district_code, "status": state,
             "issued_at": record.issued_at, "expires_at": record.expires_at}
