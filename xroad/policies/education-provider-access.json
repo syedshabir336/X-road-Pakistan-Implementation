@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.0.0",
+  "policy_id": "PK-XROAD-EDUCATION-CREDENTIAL-VERIFY-001",
+  "status": "DRAFT_SYNTHETIC_ONLY",
+  "provider": {
+    "x_road_instance": "PAKISTAN-FUTURE",
+    "member_class": "GOV",
+    "member_code": "EDUCATION-FEDERAL",
+    "subsystem_code": "EDUCATION",
+    "service_code": "EDUCATION-CREDENTIAL-VERIFICATION",
+    "service_version": "v1"
+  },
+  "consumers": [
+    {
+      "x_road_instance": "PAKISTAN-FUTURE",
+      "member_class": "PROV",
+      "member_code": "EDUCATION-SINDH",
+      "subsystem_code": "EDUCATION",
+      "allowed_operations": [
+        "getPublicEducationCredentialVerification"
+      ],
+      "purpose": "Synthetic credential status check for a user-requested education workflow."
+    },
+    {
+      "x_road_instance": "PAKISTAN-FUTURE",
+      "member_class": "PROV",
+      "member_code": "EDUCATION-PUNJAB",
+      "subsystem_code": "EDUCATION",
+      "allowed_operations": [
+        "getPublicEducationCredentialVerification"
+      ],
+      "purpose": "Synthetic credential status check for a user-requested education workflow."
+    },
+    {
+      "x_road_instance": "PAKISTAN-FUTURE",
+      "member_class": "PROV",
+      "member_code": "EDUCATION-KHYBER-PAKHTUNKHWA",
+      "subsystem_code": "EDUCATION",
+      "allowed_operations": [
+        "getPublicEducationCredentialVerification"
+      ],
+      "purpose": "Synthetic credential status check for a user-requested education workflow."
+    },
+    {
+      "x_road_instance": "PAKISTAN-FUTURE",
+      "member_class": "PROV",
+      "member_code": "EDUCATION-BALOCHISTAN",
+      "subsystem_code": "EDUCATION",
+      "allowed_operations": [
+        "getPublicEducationCredentialVerification"
+      ],
+      "purpose": "Synthetic credential status check for a user-requested education workflow."
+    }
+  ],
+  "controls": {
+    "deny_by_default": true,
+    "require_xroad_client_identity": true,
+    "require_service_level_authorization": true,
+    "require_local_purpose_authorization": true,
+    "require_record_scope_authorization": true,
+    "prohibit_direct_database_access": true,
+    "prohibit_personal_identity_attributes": true,
+    "prohibit_bulk_export": true,
+    "audit_fields": [
+      "xroad_client_id",
+      "xroad_service_id",
+      "local_actor_ref",
+      "purpose",
+      "correlation_id",
+      "resource_ref",
+      "decision",
+      "occurred_at"
+    ],
+    "data_classification": "SYNTHETIC"
+  },
+  "note": "Draft policy only. Do not configure production ACLs or infer that any member is onboarded from this file."
+}
