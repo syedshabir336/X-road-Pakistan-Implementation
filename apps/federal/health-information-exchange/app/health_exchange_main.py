@@ -77,7 +77,8 @@ def patient(authorization:str|None=Header(default=None)):
     if OIDC_REQUIRED:
         claims=verified_claims(authorization)
         key=claims.get("npi")
-        if "PATIENT" not in claims.get("roles",[]) or not isinstance(key,str) or not key.startswith("npi-demo-"):
+        roles=claims.get("roles")
+        if not isinstance(roles,list) or not all(isinstance(role,str) for role in roles) or "PATIENT" not in roles or not isinstance(key,str) or not key.startswith("npi-demo-"):
             raise HTTPException(403,detail="Patient role and NPI claim required.")
         return canonical_patient_key(key)
     key=mapping("HEALTH_PATIENT_TOKENS").get(token(authorization))
@@ -89,12 +90,14 @@ def clinician(authorization:str|None=Header(default=None)):
         actor={"actor_id":claims.get("actor_id") or claims["sub"],"organization_id":claims.get("organization_id"),"roles":claims.get("roles",[])}
     else:
         actor=mapping("HEALTH_CLINICIAN_TOKENS").get(token(authorization))
-    if not isinstance(actor,dict) or "CLINICIAN" not in actor.get("roles",[]) or not actor.get("actor_id") or not actor.get("organization_id"): raise HTTPException(401,detail="Clinician authentication failed.")
+    roles=actor.get("roles") if isinstance(actor,dict) else None
+    if not isinstance(actor,dict) or not isinstance(roles,list) or not all(isinstance(role,str) for role in roles) or "CLINICIAN" not in roles or not actor.get("actor_id") or not actor.get("organization_id"): raise HTTPException(401,detail="Clinician authentication failed.")
     return actor
 def pharmacy(authorization:str|None=Header(default=None)):
     if OIDC_REQUIRED:
         claims=verified_claims(authorization)
-        if "PHARMACY" not in claims.get("roles",[]): raise HTTPException(403,detail="Pharmacy role required.")
+        roles=claims.get("roles")
+        if not isinstance(roles,list) or not all(isinstance(role,str) for role in roles) or "PHARMACY" not in roles: raise HTTPException(403,detail="Pharmacy role required.")
         value=claims.get("pharmacy_id") or claims.get("organization_id")
     else:
         value=mapping("HEALTH_PHARMACY_TOKENS").get(token(authorization))
@@ -103,7 +106,9 @@ def pharmacy(authorization:str|None=Header(default=None)):
 def provider(x_provider_key:str|None=Header(default=None),authorization:str|None=Header(default=None)):
     if OIDC_REQUIRED:
         claims=verified_claims(authorization)
-        if "PROVIDER" not in claims.get("roles",[]) or "xroad.service" not in claims.get("scope","").split():
+        roles=claims.get("roles")
+        scope=claims.get("scope","")
+        if not isinstance(roles,list) or not all(isinstance(role,str) for role in roles) or "PROVIDER" not in roles or not isinstance(scope,str) or "xroad.service" not in scope.split():
             raise HTTPException(status_code=403,detail="Provider service identity and scope required.")
         value=claims.get("provider_id")
     else:
