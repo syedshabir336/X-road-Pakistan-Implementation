@@ -69,16 +69,19 @@ def verified_claims(auth):
 def registrar(auth:str|None=Header(default=None,alias="Authorization")):
     if OIDC_REQUIRED:
         claims=verified_claims(auth)
-        if "REGISTRAR" not in claims.get("roles",[]): raise HTTPException(403,detail="Identity registrar role required.")
+        roles=claims.get("roles")
+        if not isinstance(roles,list) or not all(isinstance(role,str) for role in roles) or "REGISTRAR" not in roles: raise HTTPException(403,detail="Identity registrar role required.")
         return claims.get("actor_id") or claims["sub"]
     actor=credentials("NHI_REGISTRAR_TOKENS").get(bearer(auth))
-    if not isinstance(actor,dict) or not actor.get("actor_id") or "REGISTRAR" not in actor.get("roles",[]): raise HTTPException(401,detail="Authorized identity registrar required.")
+    roles=actor.get("roles") if isinstance(actor,dict) else None
+    if not isinstance(actor,dict) or not actor.get("actor_id") or not isinstance(roles,list) or not all(isinstance(role,str) for role in roles) or "REGISTRAR" not in roles: raise HTTPException(401,detail="Authorized identity registrar required.")
     return actor["actor_id"]
 def patient(auth:str|None=Header(default=None,alias="Authorization")):
     if OIDC_REQUIRED:
         claims=verified_claims(auth)
         npi=claims.get("npi")
-        if "PATIENT" not in claims.get("roles",[]) or not isinstance(npi,str) or not npi.startswith("npi-demo-"):
+        roles=claims.get("roles")
+        if not isinstance(roles,list) or not all(isinstance(role,str) for role in roles) or "PATIENT" not in roles or not isinstance(npi,str) or not npi.startswith("npi-demo-"): 
             raise HTTPException(403,detail="Patient role and NPI claim required.")
         return npi
     npi=credentials("NHI_PATIENT_TOKENS").get(bearer(auth))
