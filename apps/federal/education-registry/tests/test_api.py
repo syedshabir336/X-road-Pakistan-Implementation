@@ -616,6 +616,7 @@ def test_hec_deeni_alia_equivalence_requires_ibcc_and_bachelor_subjects(client):
  assert missing_subject.status_code==422
  application=client.post("/api/v1/education/hec/deeni-equivalence",headers=h("student_madrasa_alia"),json=base)
  assert application.status_code==201,application.text
+ assert application.json()["equivalent_to"]=="Bachelor (Pass), 14 years of schooling" and application.json()["published_fee_pkr"]==2000
  own=client.get("/api/v1/education/hec/deeni-equivalence",headers=h("student_madrasa_alia"))
  assert own.status_code==200 and own.json()[0]["sanad_type"]=="SHAHADAT_UL_ALIA"
  assert client.get("/api/v1/education/hec/deeni-equivalence",headers=h("hec")).json()[0]["application_id"]==application.json()["application_id"]
@@ -678,6 +679,7 @@ def test_hec_deeni_almiya_requires_ibcc_attestation_and_two_year_gaps(client):
  application=client.post("/api/v1/education/hec/deeni-equivalence",headers=h("student_madrasa_almiya"),json=payload)
  assert application.status_code==201,application.text
  assert application.json()["sanad_type"]=="SHAHADAT_UL_ALAMIA"
+ assert application.json()["equivalent_to"]=="MA Arabic/Islamic Studies, 16 years of education"
  decision=client.post(f"/api/v1/education/hec/deeni-equivalence/{application.json()['application_id']}/decision",
   headers=h("hec"),json={"decision":"APPROVED","reason":"Synthetic Almiya documentary review passed"})
  assert decision.status_code==200,decision.text
