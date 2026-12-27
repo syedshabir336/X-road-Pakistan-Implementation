@@ -387,6 +387,9 @@ volumes:
   ss3-db-data:
   ss3-conf-data:
   ss3-archive-data:
+  ss4-db-data:
+  ss4-conf-data:
+  ss4-archive-data:
   ss5-db-data:
   ss5-conf-data:
   ss5-archive-data:
@@ -400,5 +403,9 @@ networks:
     driver: bridge
   ss5-civil-backend:
     name: pakgov-ss5-civil-backend
+    driver: bridge
+    internal: true
+  education-provider-backend:
+    name: pakgov-education-provider-backend
     driver: bridge
     internal: true
