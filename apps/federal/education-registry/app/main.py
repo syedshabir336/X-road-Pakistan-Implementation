@@ -70,6 +70,22 @@ class Student(Base):
     data_classification: Mapped[str] = mapped_column(String(16), default="SYNTHETIC")
 
 
+class StudentInstitutionLink(Base):
+    __tablename__ = "education_student_institution_links"
+    student_ref: Mapped[str] = mapped_column(ForeignKey("education_students.student_ref"), primary_key=True)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("education_institutions.institution_id"), primary_key=True)
+    relationship_type: Mapped[str] = mapped_column(String(24), default="ENROLLED_AT")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class InstitutionBoardAffiliation(Base):
+    __tablename__ = "education_institution_board_affiliations"
+    institution_id: Mapped[str] = mapped_column(ForeignKey("education_institutions.institution_id"), primary_key=True)
+    board_institution_id: Mapped[str] = mapped_column(ForeignKey("education_institutions.institution_id"), primary_key=True)
+    status: Mapped[str] = mapped_column(String(24), default="ACTIVE", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 class UniversityCampus(Base):
     __tablename__ = "education_university_campuses"
     campus_id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -179,6 +195,7 @@ class IBCCApplication(Base):
     credential_id: Mapped[str] = mapped_column(ForeignKey("education_credentials.credential_id"), index=True)
     requested_equivalence: Mapped[str] = mapped_column(String(80))
     purpose: Mapped[str] = mapped_column(String(200), default="")
+    evidence_json: Mapped[str] = mapped_column(Text, default="{}")
     status: Mapped[str] = mapped_column(String(24), default="PENDING", index=True)
     decision_by: Mapped[str | None] = mapped_column(String(80), nullable=True)
     decision_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -236,7 +253,7 @@ def actor_from_header(authorization: str | None = Header(default=None), db: Sess
     except json.JSONDecodeError:
         raise HTTPException(status_code=503, detail="EDUCATION_API_KEYS is invalid JSON")
     entry = configured.get(token)
-    roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO", "SCHOOL_REGISTRAR", "BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT"}
+    roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO", "SCHOOL_REGISTRAR", "MADRASA_REGISTRAR", "BOARD_OFFICER", "MADRASA_BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT"}
     if isinstance(entry, dict) and entry.get("actor_id") and entry.get("role") in roles:
         return Actor(entry["actor_id"], entry["role"], entry.get("institution_id"), entry.get("student_ref"))
     digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
@@ -289,6 +306,11 @@ class InstitutionIn(BaseModel):
 class StaffAccountIn(BaseModel):
     actor_id: str = Field(min_length=3, max_length=80)
     institution_id: str = Field(min_length=3, max_length=64)
+
+
+class InstitutionBoardAffiliationIn(BaseModel):
+    institution_id: str = Field(min_length=3, max_length=64)
+    board_institution_id: str = Field(min_length=3, max_length=64)
 
 
 class InstitutionScopeIn(BaseModel):
@@ -384,6 +406,7 @@ class IBCCApplicationIn(BaseModel):
     credential_id: str
     requested_equivalence: str = Field(min_length=2, max_length=80)
     purpose: str = Field(default="", max_length=200)
+    additional_subjects_passed: list[str] = Field(default_factory=list, max_length=10)
 
 
 class IBCCDecisionIn(BaseModel):
@@ -473,7 +496,7 @@ def hec_audit_log(actor: Actor = Depends(require("HEC_OFFICER")), db: Session = 
 
 @app.post("/api/v1/education/institutions", status_code=201)
 def register_institution(payload: InstitutionIn, actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = Depends(db_session)):
-    if payload.institution_type not in {"SCHOOL", "PRIVATE_SCHOOL", "DISTRICT_EDUCATION_OFFICE", "BISE", "BBTE", "IBCC", "UNIVERSITY", "HEC"}:
+    if payload.institution_type not in {"SCHOOL", "PRIVATE_SCHOOL", "MADRASA", "DISTRICT_EDUCATION_OFFICE", "BISE", "FBISE", "BBTE", "WIFAQ_UL_MADARIS", "IBCC", "UNIVERSITY", "HEC"}:
         raise HTTPException(status_code=422, detail="Unsupported institution type")
     if payload.recognition_status not in {"PENDING", "RECOGNIZED", "SUSPENDED"}:
         raise HTTPException(status_code=422, detail="Invalid recognition status")
@@ -726,8 +749,9 @@ def update_program_recognition_status(recognition_id: str, payload: RecognitionS
 
 
 @app.post("/api/v1/education/students", status_code=201)
-def register_student(payload: StudentIn, actor: Actor = Depends(require("SCHOOL_REGISTRAR", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
-    institution = owned_institution(db, actor, {"SCHOOL", "UNIVERSITY"})
+def register_student(payload: StudentIn, actor: Actor = Depends(require("SCHOOL_REGISTRAR", "MADRASA_REGISTRAR", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
+    allowed = {"SCHOOL"} if actor.role == "SCHOOL_REGISTRAR" else {"MADRASA"} if actor.role == "MADRASA_REGISTRAR" else {"UNIVERSITY"}
+    institution = owned_institution(db, actor, allowed)
     student_ref = payload.student_ref or f"SYN-STU-{uuid.uuid4().hex[:20].upper()}"
     identity_subject_ref = payload.identity_subject_ref or f"SYN-SUBJECT-{uuid.uuid4().hex[:20].upper()}"
     ensure_synthetic(student_ref, identity_subject_ref)
@@ -737,20 +761,32 @@ def register_student(payload: StudentIn, actor: Actor = Depends(require("SCHOOL_
                   display_name=payload.display_name, date_of_birth=payload.date_of_birth,
                   data_classification="SYNTHETIC")
     db.add(row)
+    db.add(StudentInstitutionLink(student_ref=row.student_ref, institution_id=institution.institution_id))
     audit(db, actor, "STUDENT_REGISTERED", "student", row.student_ref, {"institution_id": institution.institution_id})
     db.commit()
     return {"student_ref": row.student_ref, "data_classification": row.data_classification}
 
 
 @app.post("/api/v1/education/enrollments", status_code=201)
-def create_enrollment(payload: EnrollmentIn, actor: Actor = Depends(require("SCHOOL_REGISTRAR", "BOARD_OFFICER", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
-    allowed_institutions = {"SCHOOL"} if actor.role == "SCHOOL_REGISTRAR" else {"BISE", "BBTE"} if actor.role == "BOARD_OFFICER" else {"UNIVERSITY"}
+def create_enrollment(payload: EnrollmentIn, actor: Actor = Depends(require("SCHOOL_REGISTRAR", "MADRASA_REGISTRAR", "BOARD_OFFICER", "MADRASA_BOARD_OFFICER", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
+    allowed_institutions = ({"SCHOOL"} if actor.role == "SCHOOL_REGISTRAR" else {"MADRASA"} if actor.role == "MADRASA_REGISTRAR" else {"BISE", "FBISE", "BBTE"} if actor.role == "BOARD_OFFICER" else {"WIFAQ_UL_MADARIS"} if actor.role == "MADRASA_BOARD_OFFICER" else {"UNIVERSITY"})
     institution = owned_institution(db, actor, allowed_institutions)
     if not db.get(Student, payload.student_ref):
         raise HTTPException(status_code=404, detail="Student not found")
-    allowed_levels = ({"PRIMARY", "MIDDLE", "MATRIC", "INTERMEDIATE"} if institution.institution_type == "SCHOOL" else {"MATRIC", "INTERMEDIATE"} if institution.institution_type == "BISE" else {"DAE", "D_COM"} if institution.institution_type == "BBTE" else {"UNDERGRADUATE", "POSTGRADUATE", "DOCTORAL"})
+    allowed_levels = ({"PRIMARY", "MIDDLE", "MATRIC", "INTERMEDIATE"} if institution.institution_type == "SCHOOL" else {"MUTAWASSITA", "SANVIA_AAMA", "SANVIA_KHASA", "SHAHADAT_UL_ALIA", "SHAHADAT_UL_ALAMIA"} if institution.institution_type == "MADRASA" else {"MATRIC", "INTERMEDIATE"} if institution.institution_type in {"BISE", "FBISE"} else {"DAE", "D_COM"} if institution.institution_type == "BBTE" else {"MUTAWASSITA", "SANVIA_AAMA", "SANVIA_KHASA", "SHAHADAT_UL_ALIA", "SHAHADAT_UL_ALAMIA"} if institution.institution_type == "WIFAQ_UL_MADARIS" else {"UNDERGRADUATE", "POSTGRADUATE", "DOCTORAL"})
     if payload.level not in allowed_levels:
         raise HTTPException(status_code=422, detail="Education level is not valid for this institution type")
+    if actor.role in {"BOARD_OFFICER", "MADRASA_BOARD_OFFICER"} and institution.institution_type in {"FBISE", "WIFAQ_UL_MADARIS"}:
+        source_type = "SCHOOL" if institution.institution_type == "FBISE" else "MADRASA"
+        linked = db.scalar(select(StudentInstitutionLink).join(
+            InstitutionBoardAffiliation, InstitutionBoardAffiliation.institution_id == StudentInstitutionLink.institution_id
+        ).join(Institution, Institution.institution_id == StudentInstitutionLink.institution_id).where(
+            StudentInstitutionLink.student_ref == payload.student_ref,
+            Institution.institution_type == source_type,
+            InstitutionBoardAffiliation.board_institution_id == institution.institution_id,
+            InstitutionBoardAffiliation.status == "ACTIVE"))
+        if not linked:
+            raise HTTPException(status_code=403, detail=f"Student must be registered at an institution affiliated with this {institution.institution_type} board")
     if institution.institution_type == "UNIVERSITY":
         if not payload.campus_code:
             raise HTTPException(status_code=422, detail="University enrollments require a campus_code")
