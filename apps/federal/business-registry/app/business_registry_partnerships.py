@@ -350,4 +350,14 @@ def create_partnership_router(get_db, require_business_applicant, require_regist
             headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
         )
 
+
+    @router.get("/registrar-portal", include_in_schema=False)
+    def registrar_portal():
+        """Serve the synthetic Registrar workspace; every API operation remains role/scope protected."""
+        return FileResponse(
+            Path(__file__).parent / "static" / "balochistan_registrar_portal.html",
+            media_type="text/html",
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        )
+
     return router

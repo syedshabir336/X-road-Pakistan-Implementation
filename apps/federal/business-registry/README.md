@@ -90,3 +90,14 @@ A minimal applicant-facing HTML interface is served at:
 The page supports OIDC bearer-token authenticated applicant sessions, loading only the caller's own applications, creating drafts, editing drafts or correction-requested applications, and submitting them to the Registrar. The token remains in page memory and is not written to browser storage. This is a developer/pilot shell, not a production sign-in experience: production deployment must integrate the authority-approved OIDC authorization-code flow and session lifecycle rather than asking end users to paste tokens.
 
 The form deliberately accepts fictional data only. Evidence metadata may be referenced but there is no binary upload, malware scanning, document quarantine, retention enforcement, or object-storage integration in this increment. Do not deploy for public filings until those controls, approved identity proofing, accessibility/security review, and competent-authority approval are complete.
+
+
+## Balochistan Registrar operations portal (pilot UI)
+
+A minimal authority workspace is served at:
+
+`GET /api/v1/business-registry/balochistan/partnership-applications/registrar-portal`
+
+The workspace lists the Registrar queue by workflow state, opens an application record, starts review, records a reasoned correction request, and submits a Registrar-attributed register/reject decision. It uses the existing API routes; server-side OIDC role and Balochistan authority-scope checks remain the security boundary. The page token is held in memory only. The UI route itself is public static content and grants no API access.
+
+This remains a synthetic pilot shell, not a production Registrar login or case-management deployment. Use fictional records only. The competent Registrar alone makes statutory decisions and supplies any official registration number. Production requires authority-approved OIDC sign-in, MFA and session controls, audited role provisioning, security/accessibility testing, operational approval, and document intake/storage controls.

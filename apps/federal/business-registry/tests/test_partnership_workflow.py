@@ -178,3 +178,21 @@ def test_applicant_portal_is_served_without_cache(client):
     assert response.headers["cache-control"] == "no-store"
     assert "Balochistan partnership registration" in response.text
     assert "synthetic" in response.text.lower()
+
+
+def test_registrar_portal_is_served_and_queue_remains_authenticated(client, monkeypatch):
+    page = client.get("/api/v1/business-registry/balochistan/partnership-applications/registrar-portal")
+    assert page.status_code == 200
+    assert "text/html" in page.headers["content-type"]
+    assert page.headers["cache-control"] == "no-store"
+    assert "Balochistan Registrar operations" in page.text
+    assert "synthetic" in page.text.lower()
+
+    monkeypatch.setattr(registry, "OIDC_REQUIRED", True)
+    monkeypatch.setattr(registry, "verified_oidc", lambda authorization: (_ for _ in ()).throw(
+        registry.HTTPException(status_code=401, detail="Invalid token.")))
+    denied = client.get(
+        "/api/v1/business-registry/balochistan/partnership-applications/registrar/queue",
+        headers={"Authorization": "Bearer invalid"},
+    )
+    assert denied.status_code == 401
