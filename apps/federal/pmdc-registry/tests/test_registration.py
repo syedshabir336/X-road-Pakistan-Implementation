@@ -78,6 +78,10 @@ def test_council_can_suspend_restore_renew_and_audit_register(tmp_path, monkeypa
     assert approved.status_code == 200
     reg_no = approved.json()["registration_no"]
     action_url = f"/api/v1/staff/register/{reg_no}/status"
+    # Lifecycle and audit routes also require council authentication.
+    assert client.post(action_url, params={"status":"SUSPENDED"}, json={"reason":"Unauthenticated status attempt"}).status_code == 401
+    assert client.post(f"/api/v1/staff/register/{reg_no}/renew", json={"reason":"Unauthenticated renewal","valid_until":"2030-12-31"}).status_code == 401
+    assert client.get(f"/api/v1/staff/register/{reg_no}/audit").status_code == 401
     suspended = client.post(action_url, params={"status":"SUSPENDED"}, headers=headers,
         json={"reason":"Synthetic test suspension"})
     assert suspended.status_code == 200
