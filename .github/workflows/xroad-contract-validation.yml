@@ -1,0 +1,26 @@
+name: xroad-contract-validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'xroad/**'
+      - 'scripts/validate_xroad_contracts.py'
+      - '.github/workflows/xroad-contract-validation.yml'
+  pull_request:
+    paths:
+      - 'xroad/**'
+      - 'scripts/validate_xroad_contracts.py'
+      - '.github/workflows/xroad-contract-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate project-owned X-Road catalogue, contract, and access policy
+        run: python3 scripts/validate_xroad_contracts.py
