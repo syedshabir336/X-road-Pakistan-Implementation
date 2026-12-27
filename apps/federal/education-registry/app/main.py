@@ -1100,6 +1100,9 @@ def _decide_authority_case(case_id: str, payload: AuthorityCaseDecisionIn, actor
         raise HTTPException(status_code=404, detail="Authority attestation case not found")
     if row.status != "PENDING":
         raise HTTPException(status_code=409, detail="Attestation case has already received a decision")
+    credential = db.get(Credential, row.credential_id)
+    if not credential or credential.verification_status != "VERIFIED":
+        raise HTTPException(status_code=409, detail="Underlying issuer credential is not currently verified")
     if payload.decision not in {"APPROVED", "REJECTED"}:
         raise HTTPException(status_code=422, detail="Decision must be APPROVED or REJECTED")
     row.status, row.decision_by = payload.decision, actor.actor_id
