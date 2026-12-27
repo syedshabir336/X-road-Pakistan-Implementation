@@ -88,7 +88,7 @@
                 "required": [
                   "certificate_type",
                   "certificate_number",
-                  "cnic_last4",
+                  "identity_subject_ref",
                   "consent_reference"
                 ],
                 "properties": {
@@ -103,14 +103,15 @@
                     "type": "string",
                     "maxLength": 48
                   },
-                  "cnic_last4": {
-                    "type": "string",
-                    "pattern": "^[0-9]{4}$"
-                  },
                   "consent_reference": {
                     "type": "string",
                     "minLength": 12,
                     "maxLength": 100
+                  },
+                  "identity_subject_ref": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128
                   }
                 }
               }
