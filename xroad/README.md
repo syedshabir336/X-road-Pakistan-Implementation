@@ -1,0 +1,33 @@
+# Project-owned X-Road service contracts
+
+This directory is the source of truth for the proposed Pakistan X-Road member catalogue, service contracts, and access policies. It describes a future, standalone trust domain. It does not register members, configure a Security Server, create certificates, or establish legal authority.
+
+## Contents
+
+- `registry/members.json`: proposed member classes, member identifiers, and subsystem names.
+- `contracts/education-credential-verification.openapi.json`: proposed REST provider contract for one-record synthetic credential verification.
+- `policies/education-provider-access.json`: deny-by-default consumer allow-list and purpose/record-scope controls.
+- `../scripts/validate_xroad_contracts.py`: offline consistency checks used by CI.
+
+## X-Road identifier structure
+
+A client identifier is composed from the X-Road instance, member class, member code, and optional subsystem code. This project proposes `PAKISTAN-FUTURE` as its instance name and `GOV`, `PROV`, and `EDU` as member classes. Member-class codes must be configured in the future Central Server before these identifiers can be registered. The catalogue entries are placeholders only.
+
+## Trust and authorization
+
+X-Road authenticates and protects member-to-member transport; it does not by itself prove a citizen's identity or grant a consumer legal permission to access a record. Each provider must independently enforce:
+
+1. X-Road client identity and service-level ACL.
+2. Local consumer allow-list and operation-level permission.
+3. Purpose limitation and record-level scope.
+4. Rate limits, replay/idempotency policy where applicable, and bounded response sizes.
+5. Auditing of member/client identity, service, purpose, correlation ID, resource reference, decision, and timestamp.
+6. Data minimisation; no CNIC or unnecessary personal information in cross-domain payloads.
+
+A Security Server header must never be trusted merely because a caller supplied it over a direct network connection. The provider must be reachable only through its intended Security Server path, and any trusted proxy identity must be cryptographically or network-bound to that path. Do not expose a direct bypass route.
+
+## Activation gates
+
+Before any real X-Road member is onboarded: approve the national trust-domain governance, configure member classes and identifiers, establish CA/trust-anchor and certificate lifecycle, register members/subsystems, publish service descriptions, configure consumer ACLs, conduct threat/privacy/security reviews, and test audit/incident/recovery controls. All real data exchange requires a documented legal basis and data-sharing agreement.
+
+All contracts and examples in this repository are synthetic and non-production.
