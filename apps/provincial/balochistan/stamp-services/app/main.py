@@ -304,7 +304,7 @@ def submit_application(reference: str, db: Session = Depends(get_db)):
         raise HTTPException(404, "Application not found")
     if record.status != ApplicationStatus.draft.value:
         raise HTTPException(409, "Only draft applications can be submitted")
-    today = date.today().isoformat()
+    today = pakistan_today().isoformat()
     schedule = db.scalar(select(FeeSchedule).where(
         FeeSchedule.active.is_(True), FeeSchedule.service_type == record.service_type,
         FeeSchedule.instrument_code == record.instrument_code,
