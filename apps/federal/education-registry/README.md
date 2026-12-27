@@ -26,7 +26,7 @@ The API starts with an isolated SQLite database by default. Configure `EDUCATION
 
 ## Roles
 
-`NATIONAL_ADMIN`, `SCHOOL_REGISTRAR`, `BOARD_OFFICER`, `IBCC_OFFICER`, `UNIVERSITY_REGISTRAR`, `HEC_OFFICER`.
+`NATIONAL_ADMIN`, `SCHOOL_REGISTRAR`, `BOARD_OFFICER`, `IBCC_OFFICER`, `UNIVERSITY_REGISTRAR`, `HEC_OFFICER`, `STUDENT` (student keys must be bound to a synthetic student_ref).
 
 ## Initial endpoints
 
@@ -41,6 +41,16 @@ The API starts with an isolated SQLite database by default. Configure `EDUCATION
 | GET | `/api/v1/education/students/{ref}/history` | NATIONAL_ADMIN (all); institution registrars (their own institution only) |
 | GET | `/api/v1/education/credentials/{id}/public-verification` | Public, minimal response |
 | GET | `/api/v1/education/audit` | NATIONAL_ADMIN |
+
+## IBCC equivalence workflow
+
+A synthetic student API key is bound to a student_ref. The student can submit an equivalence application only for their own Matric/Intermediate BISE credential after that credential has an IBCC verification status of VERIFIED. IBCC officers can list applications and record one APPROVED or REJECTED decision with a reason. Duplicate pending applications and repeat decisions are rejected.
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | /api/v1/education/ibcc/applications | STUDENT (own verified board credential) |
+| GET | /api/v1/education/ibcc/applications | STUDENT (own); IBCC_OFFICER (all) |
+| POST | /api/v1/education/ibcc/applications/{id}/decision | IBCC_OFFICER |
 
 ## Data model
 
