@@ -1,0 +1,40 @@
+name: National PMDC and PEC professional registers
+on:
+  pull_request:
+    paths:
+      - "apps/federal/pmdc-registry/**"
+      - "apps/federal/pec-registry/**"
+      - ".github/workflows/national-professional-registers.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/federal/pmdc-registry/**"
+      - "apps/federal/pec-registry/**"
+      - ".github/workflows/national-professional-registers.yml"
+permissions:
+  contents: read
+jobs:
+  pmdc:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/federal/pmdc-registry
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest httpx
+      - run: pytest -q
+  pec:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/federal/pec-registry
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest httpx
+      - run: pytest -q
