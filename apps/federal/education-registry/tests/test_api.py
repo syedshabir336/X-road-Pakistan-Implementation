@@ -14,6 +14,7 @@ TOKENS = {
  "madrasa":{"actor_id":"madrasa-1","role":"MADRASA_REGISTRAR","institution_id":"SYN-MADRASA-1"},
  "wifaq":{"actor_id":"wifaq-1","role":"MADRASA_BOARD_OFFICER","institution_id":"SYN-WIFAQ-1"},
  "student_madrasa":{"actor_id":"student-madrasa-1","role":"STUDENT","student_ref":"SYN-STU-MADRASA-1"},
+ "student_fbise":{"actor_id":"student-fbise-1","role":"STUDENT","student_ref":"SYN-STU-FBISE-1"},
  "board":{"actor_id":"board-1","role":"BOARD_OFFICER","institution_id":"SYN-BISE-1"},
  "bbte":{"actor_id":"bbte-1","role":"BOARD_OFFICER","institution_id":"SYN-BBTE-1"},
  "ibcc":{"actor_id":"ibcc-1","role":"IBCC_OFFICER"},
@@ -461,7 +462,7 @@ def test_fbise_school_affiliation_issuer_verification_and_ibcc_attestation(clien
  verified=client.post(f"/api/v1/education/credentials/{credential.json()['credential_id']}/verify",headers=h("fbise"),
   json={"decision":"VERIFIED","reason":"Synthetic FBISE examination register matched"})
  assert verified.status_code==200,verified.text
- case=client.post("/api/v1/education/ibcc/attestations",headers=h("student"),
+ case=client.post("/api/v1/education/ibcc/attestations",headers=h("student_fbise"),
   json={"credential_id":credential.json()["credential_id"],"purpose":"Synthetic FBISE certificate attestation"})
  assert case.status_code==201,case.text
  ibcc_queue=client.get("/api/v1/education/ibcc/credentials",headers=h("ibcc"))
