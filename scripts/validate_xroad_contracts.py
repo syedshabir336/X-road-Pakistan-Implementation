@@ -87,12 +87,11 @@ def main() -> int:
     foreign_paths = foreign_contract["paths"]
     assert set(foreign_paths) == {
         "/api/v1/passports/verify", "/api/v1/visas/verify",
-        "/api/v1/provincial-registrations/verify", "/api/v1/border-movements"
+        "/api/v1/provincial-registrations/verify"
     }
     assert foreign_paths["/api/v1/passports/verify"]["post"]["operationId"] == "verifyPassport"
     assert foreign_paths["/api/v1/visas/verify"]["post"]["operationId"] == "verifyVisa"
     assert foreign_paths["/api/v1/provincial-registrations/verify"]["post"]["operationId"] == "verifyProvincialRegistration"
-    assert foreign_paths["/api/v1/border-movements"]["get"]["operationId"] == "listBorderMovements"
     assert foreign_contract["info"]["title"].startswith("Synthetic Foreign National Registry")
     assert "not an official" in foreign_contract["info"]["description"].lower()
 
