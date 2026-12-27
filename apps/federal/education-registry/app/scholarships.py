@@ -13,7 +13,8 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import ForeignKey, String, Text, select
+from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.main import Actor, AuditEvent, Base, Student, audit, db_session, require
@@ -42,6 +43,7 @@ class ScholarshipAnnouncement(Base):
 
 class ScholarshipApplication(Base):
     __tablename__ = "education_hec_scholarship_applications"
+    __table_args__ = (UniqueConstraint("scholarship_id", "student_ref", name="uq_hec_scholarship_student"),)
     application_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     scholarship_id: Mapped[str] = mapped_column(ForeignKey("education_hec_scholarship_announcements.scholarship_id"), index=True)
     student_ref: Mapped[str] = mapped_column(ForeignKey("education_students.student_ref"), index=True)
@@ -248,7 +250,11 @@ def apply_for_scholarship(scholarship_id: str, payload: ScholarshipApply, actor:
     audit(db, actor, "HEC_SCHOLARSHIP_APPLICATION_SUBMITTED", "SCHOLARSHIP_APPLICATION", row.application_id,
           {"scholarship_id": scholarship_id, "verification_status": "VERIFIED",
            "eligibility_status": row.eligibility_status, "province": verified_province, "district_code": district_code})
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="You have already applied for this scholarship.") from exc
     return _application(row)
 
 
