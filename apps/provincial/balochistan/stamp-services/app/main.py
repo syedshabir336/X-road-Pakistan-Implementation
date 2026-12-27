@@ -16,7 +16,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, DateTime, Integer, String, Text, create_engine, select, or_
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session\nfrom sqlalchemy.exc import IntegrityError
 
 DATABASE_URL = os.getenv("BALOCHISTAN_STAMP_DATABASE_URL", "sqlite:///./balochistan_stamp_sandbox.db")
 CONNECT_ARGS = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
@@ -318,7 +318,11 @@ async def treasury_webhook(request: Request, db: Session = Depends(get_db), x_tr
     record.treasury_receipt = event.treasury_receipt
     record.status = ApplicationStatus.paid.value
     audit(db, record.reference, "TREASURY_PAYMENT_CONFIRMED", "PROVINCIAL_TREASURY", {"receipt": event.treasury_receipt, "amount_paisa": event.amount_paisa})
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "Payment reference or treasury receipt has already been recorded") from exc
     return {"reference": record.reference, "status": record.status, "treasury_receipt": record.treasury_receipt}
 
 
