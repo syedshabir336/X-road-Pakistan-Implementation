@@ -1,0 +1,75 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "National Jobs Portal — Education Verification Consumer Contract",
+    "version": "1.0.0",
+    "description": "Synthetic future X-Road contract. Not a live IBCC or HEC API. Each authority must formally approve and implement its own endpoint and scope."
+  },
+  "servers": [{"url": "https://xroad-consumer.example/REST"}],
+  "paths": {
+    "/{authority}/EDUCATION/VERIFY": {
+      "post": {
+        "summary": "Verify education credentials for a citizen's National Jobs Portal application",
+        "description": "Separate service instance for IBCC and HEC. The citizen must give explicit, purpose-specific consent. IBCC only responds within its attestation/equivalence remit; HEC only responds within its degree-attestation/equivalence remit. University/board source verification remains with the issuing authority. Return only minimum qualification facts needed for recruitment. No document images, CNIC, date of birth or unrelated academic history.",
+        "parameters": [
+          {"name": "authority", "in": "path", "required": true, "schema": {"type": "string", "enum": ["IBCC", "HEC"]}},
+          {"name": "X-Road-Client", "in": "header", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["student_identity_ref", "credential_refs", "purpose", "consent_reference", "requesting_service"],
+                "properties": {
+                  "student_identity_ref": {"type": "string", "minLength": 8, "maxLength": 128},
+                  "credential_refs": {"type": "array", "maxItems": 30, "items": {"type": "string", "minLength": 5, "maxLength": 128}},
+                  "purpose": {"type": "string", "const": "NATIONAL_JOB_APPLICATION"},
+                  "consent_reference": {"type": "string", "minLength": 12, "maxLength": 100},
+                  "requesting_service": {"type": "string", "const": "NATIONAL_JOBS_PORTAL"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authority verification result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["verified", "status", "credentials"],
+                  "properties": {
+                    "verified": {"type": "boolean"},
+                    "status": {"type": "string", "enum": ["VERIFIED", "PARTIALLY_VERIFIED", "NOT_VERIFIED", "NOT_IN_REMIT", "REVOKED", "EXPIRED"]},
+                    "credentials": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "credential_ref": {"type": "string"},
+                          "qualification_level": {"type": "string"},
+                          "qualification_title": {"type": "string"},
+                          "awarding_body": {"type": "string"},
+                          "issue_year": {"type": "string"},
+                          "result": {"type": "string"},
+                          "verification_reference": {"type": "string"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Invalid purpose, consent or credential reference"},
+          "403": {"description": "X-Road consumer not authorised"},
+          "503": {"description": "Authority verification service unavailable"}
+        }
+      }
+    }
+  }
+}
