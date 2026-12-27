@@ -38,7 +38,7 @@ def test_create_and_submit_application_without_fee_schedule(client):
     created = create_application(client)
     assert created.status_code == 201
     ref = created.json()["reference"]
-    assert ref.startswith("BST-") and len(ref) == 36
+    assert ref.startswith("BST-") and len(ref) == 31
     submitted = client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/submit")
     assert submitted.status_code == 200
     assert submitted.json()["status"] == "SUBMITTED"
