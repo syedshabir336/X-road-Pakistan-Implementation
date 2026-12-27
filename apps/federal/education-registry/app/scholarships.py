@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from datetime import datetime, timezone
@@ -20,6 +21,11 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from app.main import Actor, AuditEvent, Base, Student, audit, db_session, require
 
 router = APIRouter(prefix="/api/v1/education/hec/scholarships", tags=["hec-scholarships"])
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 PROVINCES = {"BALOCHISTAN", "PUNJAB", "SINDH", "KHYBER_PAKHTUNKHWA", "ISLAMABAD_CAPITAL_TERRITORY", "GILGIT_BALTISTAN", "AZAD_JAMMU_KASHMIR"}
 CERTIFICATE_TYPES = {"LOCAL", "DOMICILE"}
@@ -124,6 +130,9 @@ def _verify_with_province(province: str, payload: ScholarshipApply, identity_sub
     provider = providers.get(province) if isinstance(providers, dict) else None
     if not isinstance(provider, dict) or not provider.get("url") or not provider.get("client_id"):
         raise HTTPException(status_code=503, detail=f"No trusted X-Road domicile provider is configured for {province}.")
+    parsed_url = urllib.parse.urlparse(provider["url"])
+    if parsed_url.scheme != "https" or not parsed_url.netloc:
+        raise HTTPException(status_code=503, detail="Provincial X-Road provider must use a configured HTTPS endpoint.")
     body = json.dumps({
         "certificate_type": payload.certificate_type,
         "certificate_number": payload.certificate_number,
@@ -136,7 +145,8 @@ def _verify_with_province(province: str, payload: ScholarshipApply, identity_sub
                  "X-Road-Client": provider["client_id"]},
     )
     try:
-        with urllib.request.urlopen(request, timeout=5) as response:
+        opener = urllib.request.build_opener(_NoRedirect)
+        with opener.open(request, timeout=5) as response:
             if response.status != 200 or response.headers.get("Content-Type", "").split(";", 1)[0] != "application/json":
                 raise HTTPException(status_code=503, detail="Provincial verification provider returned an invalid response.")
             raw = response.read(32769)
