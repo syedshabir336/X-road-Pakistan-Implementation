@@ -50,3 +50,19 @@ Example client entry (replace with a randomly generated secret):
 
     OIDC_CONFIDENTIAL_CLIENTS=[{"client_id":"hie-provider-demo","client_secret":"REPLACE-WITH-32-PLUS-RANDOM-CHARACTERS","roles":["PROVIDER"],"claims":{"provider_id":"demo-provider-1"}}]
 
+
+## Administrator provisioning
+
+For ongoing account management, prefer the offline CLI over editing bootstrap environment values. Bootstrap is insert-only and is intended for first-start fixtures.
+
+Create a patient account (interactive password prompt):
+
+    docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin create-user --username demo.patient --display-name "Demo Patient" --roles PATIENT --claims '{"npi":"npi-demo-patient1"}'
+
+Create a registrar or staff account by changing the roles and signed claims. Disable an account or confidential client with:
+
+    docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin disable-user --username demo.patient
+    docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin disable-client --client-id hie-provider-demo
+
+Provision a machine client with create-client; the CLI generates a random secret and displays it once. Store it in a secret manager and pass it only to the calling service. Never put generated secrets in Git, command history, logs, or issue trackers. CLI operations are local to the container and add audit events.
+
