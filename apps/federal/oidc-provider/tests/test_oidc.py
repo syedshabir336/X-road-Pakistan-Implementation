@@ -10,6 +10,15 @@ def b64u(value):
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
 
 
+def test_production_mode_fails_closed_until_supported_deployment_exists(monkeypatch):
+    monkeypatch.setattr(api, "DEPLOYMENT_ENV", "production")
+    try:
+        api.initialize()
+        assert False, "production startup must be rejected"
+    except RuntimeError as exc:
+        assert "Production startup is disabled" in str(exc)
+
+
 def test_discovery_and_jwks(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "DB", str(tmp_path / "oidc.db"))
     monkeypatch.setattr(api, "KEY", str(tmp_path / "signing.pem"))
