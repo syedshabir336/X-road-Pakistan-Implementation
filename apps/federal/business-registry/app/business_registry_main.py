@@ -308,6 +308,63 @@ def readiness(db:Session=Depends(get_db)):
     return {"status":"ready","service":"national-business-registry","data_classification":"SYNTHETIC"}
 @app.get("/api/v1/business-registry/entity-types")
 def entity_types(): return [{"entity_type":k,"registering_authority":v} for k,v in ENTITY_AUTHORITIES.items()]
+def require_persistent_applicant(actor:dict):
+    """Dashboard access requires a stable authenticated subject, never demo identity."""
+    if actor.get("demo") or not actor.get("applicant_reference"):
+        raise HTTPException(status_code=503,detail="Applicant dashboard requires an authenticated OIDC identity.")
+    return actor["applicant_reference"]
+
+@app.get("/api/v1/business-registry/my/businesses",response_model=list[BusinessOut])
+def list_my_businesses(
+    limit:int=Query(default=20,ge=1,le=100),
+    offset:int=Query(default=0,ge=0),
+    actor:dict=Depends(require_business_applicant),
+    db:Session=Depends(get_db),
+):
+    applicant_reference=require_persistent_applicant(actor)
+    return db.scalars(
+        select(Business)
+        .where(Business.applicant_reference==applicant_reference)
+        .order_by(Business.created_at.desc(),Business.business_id)
+        .offset(offset)
+        .limit(limit)
+    ).all()
+
+@app.get("/api/v1/business-registry/my/businesses/{business_id}",response_model=BusinessOut)
+def get_my_business(business_id:str,actor:dict=Depends(require_business_applicant),db:Session=Depends(get_db)):
+    require_persistent_applicant(actor)
+    business=db.get(Business,business_id)
+    if business is None:
+        raise HTTPException(status_code=404,detail="Business application not found.")
+    authorize_business_applicant(actor,business)
+    return business
+
+@app.get("/api/v1/business-registry/my/businesses/{business_id}/filings",response_model=list[StatutoryFilingOut])
+def list_my_business_filings(business_id:str,actor:dict=Depends(require_business_applicant),db:Session=Depends(get_db)):
+    require_persistent_applicant(actor)
+    business=db.get(Business,business_id)
+    if business is None:
+        raise HTTPException(status_code=404,detail="Business application not found.")
+    authorize_business_applicant(actor,business)
+    return db.scalars(
+        select(BusinessStatutoryFiling)
+        .where(BusinessStatutoryFiling.business_id==business_id)
+        .order_by(BusinessStatutoryFiling.created_at.desc(),BusinessStatutoryFiling.filing_id)
+    ).all()
+
+@app.get("/api/v1/business-registry/my/businesses/{business_id}/ownership-changes",response_model=list[OwnershipChangeOut])
+def list_my_ownership_changes(business_id:str,actor:dict=Depends(require_business_applicant),db:Session=Depends(get_db)):
+    require_persistent_applicant(actor)
+    business=db.get(Business,business_id)
+    if business is None:
+        raise HTTPException(status_code=404,detail="Business application not found.")
+    authorize_business_applicant(actor,business)
+    return db.scalars(
+        select(BusinessOwnershipChange)
+        .where(BusinessOwnershipChange.business_id==business_id)
+        .order_by(BusinessOwnershipChange.created_at.desc(),BusinessOwnershipChange.change_id)
+    ).all()
+
 @app.post("/api/v1/business-registry/businesses",response_model=BusinessOut,status_code=status.HTTP_201_CREATED)
 def reserve_business_name(payload:BusinessCreate,actor:dict=Depends(require_business_applicant),db:Session=Depends(get_db)):
     authority=ENTITY_AUTHORITIES[payload.entity_type]
