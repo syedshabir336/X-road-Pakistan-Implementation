@@ -70,6 +70,7 @@ def initialize():
         CREATE TABLE IF NOT EXISTS tickets(ticket TEXT PRIMARY KEY,client TEXT,redirect TEXT,state TEXT,nonce TEXT,challenge TEXT,scope TEXT,expires INTEGER);
         CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY,sub TEXT,client TEXT,redirect TEXT,challenge TEXT,nonce TEXT,scope TEXT,expires INTEGER,used INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS refresh(token TEXT PRIMARY KEY,sub TEXT,client TEXT,scope TEXT,expires INTEGER,used INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS access_sessions(jti TEXT PRIMARY KEY,sub TEXT NOT NULL,client TEXT NOT NULL,expires INTEGER NOT NULL,revoked INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY,sub TEXT,action TEXT,outcome TEXT,at INTEGER);
         CREATE TABLE IF NOT EXISTS login_failures(username TEXT PRIMARY KEY,failures INTEGER NOT NULL,locked_until INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS oidc_clients(client_id TEXT PRIMARY KEY,secret_hash TEXT NOT NULL,roles TEXT NOT NULL,claims TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);
@@ -142,7 +143,7 @@ def health(): return {"status":"ok","classification":"SYNTHETIC"}
 
 @app.get("/.well-known/openid-configuration")
 def discovery():
-    return {"issuer":ISSUER,"authorization_endpoint":ISSUER+"/authorize","token_endpoint":ISSUER+"/token","userinfo_endpoint":ISSUER+"/userinfo","jwks_uri":ISSUER+"/.well-known/jwks.json","response_types_supported":["code"],"subject_types_supported":["public"],"id_token_signing_alg_values_supported":["RS256"],"scopes_supported":["openid","profile","xroad.service"],"token_endpoint_auth_methods_supported":["none","client_secret_basic"],"grant_types_supported":["authorization_code","refresh_token","client_credentials"],"code_challenge_methods_supported":["S256"]}
+    return {"issuer":ISSUER,"authorization_endpoint":ISSUER+"/authorize","token_endpoint":ISSUER+"/token","userinfo_endpoint":ISSUER+"/userinfo","introspection_endpoint":ISSUER+"/introspect","revocation_endpoint":ISSUER+"/revoke","jwks_uri":ISSUER+"/.well-known/jwks.json","response_types_supported":["code"],"subject_types_supported":["public"],"id_token_signing_alg_values_supported":["RS256"],"scopes_supported":["openid","profile","xroad.service"],"token_endpoint_auth_methods_supported":["none","client_secret_basic"],"grant_types_supported":["authorization_code","refresh_token","client_credentials"],"code_challenge_methods_supported":["S256"]}
 
 @app.get("/.well-known/jwks.json")
 def jwks():
@@ -262,7 +263,9 @@ async def token(request:Request,response:Response):
             scope=get("scope") or "xroad.service"
             if scope!="xroad.service": raise HTTPException(400,"invalid_scope")
             machine_claims=json.loads(machine["claims"]); machine_roles=json.loads(machine["roles"])
-            access=sign({**machine_claims,"iss":ISSUER,"sub":"service:"+machine_id,"client_id":machine_id,"iat":now,"nbf":now-2,"exp":now+TTL,"jti":str(uuid.uuid4()),"aud":AUDIENCE,"scope":scope,"roles":machine_roles})
+            jti=str(uuid.uuid4())
+            access=sign({**machine_claims,"iss":ISSUER,"sub":"service:"+machine_id,"client_id":machine_id,"iat":now,"nbf":now-2,"exp":now+TTL,"jti":jti,"aud":AUDIENCE,"scope":scope,"roles":machine_roles})
+            c.execute("INSERT INTO access_sessions VALUES(?,?,?,?,0)",(jti,"service:"+machine_id,machine_id,now+TTL))
         return {"access_token":access,"token_type":"Bearer","expires_in":TTL,"scope":scope}
     if client!=CLIENT_ID: raise HTTPException(400,"invalid_client")
     with connect() as c:
@@ -284,7 +287,9 @@ async def token(request:Request,response:Response):
             scope=old["scope"]; nonce=None
         else: raise HTTPException(400,"unsupported_grant_type")
         claims=json.loads(user["claims"]); roles=json.loads(user["roles"])
-        access=sign({**claims,"name":user["name"],"preferred_username":user["username"],"iss":ISSUER,"sub":user["sub"],"iat":now,"nbf":now-2,"exp":now+TTL,"jti":str(uuid.uuid4()),"aud":AUDIENCE,"scope":scope,"roles":roles})
+        jti=str(uuid.uuid4())
+        access=sign({**claims,"name":user["name"],"preferred_username":user["username"],"iss":ISSUER,"sub":user["sub"],"iat":now,"nbf":now-2,"exp":now+TTL,"jti":jti,"aud":AUDIENCE,"scope":scope,"roles":roles})
+        c.execute("INSERT INTO access_sessions VALUES(?,?,?,?,0)",(jti,user["sub"],client,now+TTL))
         idc={"iss":ISSUER,"sub":user["sub"],"aud":CLIENT_ID,"iat":now,"exp":now+TTL,"name":user["name"],"preferred_username":user["username"]}
         if nonce: idc["nonce"]=nonce
         ident=sign(idc); refresh=random_token()
@@ -304,8 +309,61 @@ def userinfo(request:Request):
     except jwt.PyJWTError: raise HTTPException(401,"Invalid access token")
     return {"sub":c["sub"],"roles":c.get("roles",[]),"name":c.get("name"),"preferred_username":c.get("preferred_username")}
 
+
+def authenticate_oauth_client(request:Request):
+    auth=request.headers.get("authorization","")
+    if not auth.startswith("Basic "): raise HTTPException(401,"client authentication required",headers={"WWW-Authenticate":"Basic"})
+    try:
+        decoded=base64.b64decode(auth[6:],validate=True).decode("utf-8")
+        client_id,secret=decoded.split(":",1)
+    except Exception as exc: raise HTTPException(401,"invalid_client") from exc
+    with connect() as c:
+        client=c.execute("SELECT * FROM oidc_clients WHERE client_id=? AND active=1",(client_id,)).fetchone()
+        if not client or not check_password(secret,client["secret_hash"]): raise HTTPException(401,"invalid_client")
+    return client_id
+
+
+@app.post("/introspect")
+async def introspect(request:Request):
+    client_id=authenticate_oauth_client(request)
+    d=parse_qs((await request.body()).decode()); raw=(d.get("token") or [""])[0]
+    if not raw: raise HTTPException(400,"token is required")
+    try:
+        header=jwt.get_unverified_header(raw)
+        key=SIGNING_PUBLIC_KEYS.get(header.get("kid"))
+        if key is None: raise jwt.InvalidTokenError("Unknown signing key")
+        claims=jwt.decode(raw,key,algorithms=["RS256"],issuer=ISSUER,audience=AUDIENCE)
+    except jwt.PyJWTError:
+        return JSONResponse({"active":False},headers={"Cache-Control":"no-store"})
+    with connect() as c:
+        session=c.execute("SELECT * FROM access_sessions WHERE jti=? AND sub=? AND client=? AND expires>=? AND revoked=0",(claims.get("jti"),claims.get("sub"),claims.get("client_id",CLIENT_ID),int(time.time()))).fetchone()
+        if not session: return JSONResponse({"active":False},headers={"Cache-Control":"no-store"})
+        if claims.get("sub","").startswith("service:"):
+            registered=c.execute("SELECT active FROM oidc_clients WHERE client_id=?",(claims.get("client_id"),)).fetchone()
+            if not registered or not registered["active"]: return JSONResponse({"active":False},headers={"Cache-Control":"no-store"})
+        else:
+            user=c.execute("SELECT active FROM users WHERE sub=?",(claims.get("sub"),)).fetchone()
+            if not user or not user["active"]: return JSONResponse({"active":False},headers={"Cache-Control":"no-store"})
+    return JSONResponse({"active":True,"sub":claims["sub"],"client_id":claims.get("client_id",CLIENT_ID),"scope":claims.get("scope",""),"roles":claims.get("roles",[]),"exp":claims["exp"],"iat":claims["iat"],"iss":claims["iss"],"aud":claims["aud"]},headers={"Cache-Control":"no-store"})
+
+
 @app.post("/revoke")
 async def revoke(request:Request):
-    d=parse_qs((await request.body()).decode()); value=(d.get("token") or [""])[0]
-    with connect() as c: c.execute("UPDATE refresh SET used=1 WHERE token=?",(digest(value),))
-    return JSONResponse({"revoked":True})
+    client_id=authenticate_oauth_client(request)
+    d=parse_qs((await request.body()).decode()); raw=(d.get("token") or [""])[0]
+    if not raw: return Response(status_code=200)
+    with connect() as c:
+        refresh=c.execute("SELECT * FROM refresh WHERE token=? AND client=?",(digest(raw),client_id)).fetchone()
+        if refresh:
+            c.execute("UPDATE refresh SET used=1 WHERE token=?",(digest(raw),))
+            return Response(status_code=200)
+        try:
+            header=jwt.get_unverified_header(raw)
+            key=SIGNING_PUBLIC_KEYS.get(header.get("kid"))
+            if key is None: raise jwt.InvalidTokenError("Unknown signing key")
+            claims=jwt.decode(raw,key,algorithms=["RS256"],issuer=ISSUER,audience=AUDIENCE,options={"verify_exp":False})
+        except jwt.PyJWTError:
+            return Response(status_code=200)
+        if claims.get("client_id",CLIENT_ID)==client_id:
+            c.execute("UPDATE access_sessions SET revoked=1 WHERE jti=? AND client=?",(claims.get("jti"),client_id))
+    return Response(status_code=200)
