@@ -94,6 +94,8 @@ class JobApplication(Base):
     ibcc_result_json: Mapped[str] = mapped_column(Text, default="{}")
     hec_result_json: Mapped[str] = mapped_column(Text, default="{}")
     consent_reference: Mapped[str] = mapped_column(String(100), default="")
+    consent_policy_version: Mapped[str] = mapped_column(String(40), default="")
+    consented_at: Mapped[datetime | None] = mapped_column(nullable=True)
     verified_at: Mapped[datetime | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc))
 
@@ -146,6 +148,7 @@ class ApplyRequest(BaseModel):
 class EducationConsent(BaseModel):
     consent: bool
     consent_reference: str = Field(min_length=12, max_length=100)
+    policy_version: str = Field(default="NJP-EDU-VERIFICATION-v1", min_length=5, max_length=40)
     credential_refs: list[str] = Field(default_factory=list, max_length=30)
 
 
@@ -442,11 +445,13 @@ def verify_education(application_id: str, payload: EducationConsent, actor: Acto
     hec = _provider_call("HEC", student, payload.credential_refs, payload.consent_reference)
     row.ibcc_result_json, row.hec_result_json = json.dumps(ibcc), json.dumps(hec)
     row.consent_reference = payload.consent_reference
+    row.consent_policy_version = payload.policy_version
+    row.consented_at = datetime.now(timezone.utc)
     row.verified_at = datetime.now(timezone.utc)
     row.education_verification_status = "VERIFIED" if ibcc["verified"] and hec["verified"] else (
         "PARTIALLY_VERIFIED" if ibcc["verified"] or hec["verified"] else "UNVERIFIED")
     audit(db, actor, "NATIONAL_JOB_EDUCATION_VERIFICATION_REQUESTED", "JOB_APPLICATION", row.application_id,
-          {"consent_reference": payload.consent_reference, "ibcc_status": ibcc["status"], "hec_status": hec["status"]})
+          {"consent_reference": payload.consent_reference, "consent_policy_version": payload.policy_version, "ibcc_status": ibcc["status"], "hec_status": hec["status"]})
     db.commit()
     return _application(row)
 
