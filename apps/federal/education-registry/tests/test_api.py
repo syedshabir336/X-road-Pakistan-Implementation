@@ -414,6 +414,12 @@ def test_bbte_issues_own_technical_diplomas_and_ibcc_attests_separately(client):
  technical_queue=client.get("/api/v1/education/ibcc/technical-credentials",headers=h("ibcc"))
  assert technical_queue.status_code==200
  assert any(row["credential_id"]==credential_id for row in technical_queue.json())
+ board_enrollments=client.get("/api/v1/education/board/enrollments",headers=h("bbte"))
+ assert board_enrollments.status_code==200
+ assert any(row["enrollment_id"]==dae.json()["enrollment_id"] for row in board_enrollments.json())
+ board_credentials=client.get("/api/v1/education/board/credentials",headers=h("bbte"))
+ assert board_credentials.status_code==200
+ assert any(row["credential_id"]==credential_id for row in board_credentials.json())
 
  # The pilot intentionally does not infer IBCC equivalence for BBTE diplomas.
  equivalence=client.post("/api/v1/education/ibcc/applications",headers=h("student"),
