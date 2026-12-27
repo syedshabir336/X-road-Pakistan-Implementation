@@ -78,17 +78,13 @@ The provider API has no host-published port and is attached only to the internal
 
 The private token is not an X-Road credential. It binds the authenticated Security Server-to-application hop. SS3 member registration, trust anchor, certificates, service publication, consumer ACL and end-to-end acceptance remain operator tasks.
 
-## Database configuration
+## PostgreSQL database
 
-SQLite remains the default local/demo backend. To run the provider against PostgreSQL, install the pinned dependencies and set `FOREIGN_REGISTRY_DATABASE_URL` to a PostgreSQL connection URL, for example:
+PostgreSQL is the only supported database for this service. The Compose stack provisions PostgreSQL 16 and connects the registry API over the private `foreign-registry-backend` network. The API refuses to start if `FOREIGN_REGISTRY_DATABASE_URL` is missing or is not a PostgreSQL URL.
 
-```bash
-FOREIGN_REGISTRY_DATABASE_URL=postgresql://pakistan_gov:CHANGE_ME@db:5432/pakistan_gov
-```
+For Compose, the connection URL is assembled from `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` (defaults are for local synthetic development only). For a standalone run, install the pinned requirements and set `FOREIGN_REGISTRY_DATABASE_URL` to a PostgreSQL connection URL.
 
-When `FOREIGN_REGISTRY_DATABASE_URL` is set, it takes precedence over `FOREIGN_REGISTRY_DATABASE`. The PostgreSQL adapter preserves the provider's parameterized query interface and transaction boundaries; `INSERT OR IGNORE` seed operations are translated to PostgreSQL conflict handling. Keep the database on a private network, use TLS where traffic crosses hosts, and provision credentials through the deployment secret manager rather than committing them to `.env` files.
-
-**Migration limitation:** this release still initializes the current schema with idempotent `CREATE TABLE IF NOT EXISTS` statements. It does not yet include versioned Alembic migrations, enforced relational foreign keys, connection pooling, automated backup/restore, or a tested production PostgreSQL deployment. PostgreSQL connectivity is an integration step, not a production-readiness certification. Keep SQLite for tests unless a PostgreSQL integration environment is explicitly configured.
+The registry schema is initialized in PostgreSQL at startup. All registry data, audit events and synthetic seed assertions are stored in PostgreSQL; there is no SQLite backend or SQLite data directory. Keep the database on a private network, use TLS where traffic crosses hosts, and provision credentials through deployment secrets rather than committing them to `.env` files.
 
 ## Run
 
