@@ -75,7 +75,11 @@ class ScholarshipApply(BaseModel):
     consent_reference: str = Field(min_length=12, max_length=100)
 
 
-def _utc(value: datetime) -> datetime:\n    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)\n\n\ndef _json_list(value: str) -> list[str]:
+def _utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+def _json_list(value: str) -> list[str]:
     try:
         result = json.loads(value)
         return result if isinstance(result, list) else []
