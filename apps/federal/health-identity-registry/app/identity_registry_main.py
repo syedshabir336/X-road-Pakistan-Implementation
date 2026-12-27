@@ -37,11 +37,11 @@ def credentials(env):
 def bearer(value):
     if not value or not value.startswith("Bearer "): raise HTTPException(401,detail="Bearer authentication required.")
     return value[7:]
-def registrar(auth:str|None=Header(default=None)):
+def registrar(auth:str|None=Header(default=None,alias="Authorization")):
     actor=credentials("NHI_REGISTRAR_TOKENS").get(bearer(auth))
     if not isinstance(actor,dict) or not actor.get("actor_id") or "REGISTRAR" not in actor.get("roles",[]): raise HTTPException(401,detail="Authorized identity registrar required.")
     return actor["actor_id"]
-def patient(auth:str|None=Header(default=None)):
+def patient(auth:str|None=Header(default=None,alias="Authorization")):
     npi=credentials("NHI_PATIENT_TOKENS").get(bearer(auth))
     if not isinstance(npi,str) or not npi.startswith("npi-demo-"): raise HTTPException(401,detail="Patient authentication failed.")
     return npi
