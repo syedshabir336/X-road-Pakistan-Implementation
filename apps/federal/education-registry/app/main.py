@@ -197,7 +197,7 @@ def actor_from_header(authorization: str | None = Header(default=None)) -> Actor
     except json.JSONDecodeError:
         raise HTTPException(status_code=503, detail="EDUCATION_API_KEYS is invalid JSON")
     entry = configured.get(token)
-    roles = {"NATIONAL_ADMIN", "SCHOOL_REGISTRAR", "BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT"}
+    roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "SCHOOL_REGISTRAR", "BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT"}
     if not isinstance(entry, dict) or not entry.get("actor_id") or entry.get("role") not in roles:
         raise HTTPException(status_code=403, detail="Invalid or unauthorized API key")
     return Actor(entry["actor_id"], entry["role"], entry.get("institution_id"), entry.get("student_ref"))
@@ -986,6 +986,55 @@ def audit_log(actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = D
 
 
 
+@app.get("/api/v1/education/directorate/balochistan/schools")
+def list_balochistan_directorate_schools(actor: Actor = Depends(require("BALOCHISTAN_DIRECTORATE")), db: Session = Depends(db_session)):
+    """List Balochistan government-school institutions and synthetic enrolment totals."""
+    schools = db.scalars(select(Institution).where(
+        Institution.institution_type == "SCHOOL",
+        Institution.province.ilike("balochistan")
+    ).order_by(Institution.name).limit(1000)).all()
+    result = []
+    for school in schools:
+        count = db.scalar(select(Integer).select_from(Enrollment).where(
+            Enrollment.institution_id == school.institution_id
+        ).with_only_columns(Integer)) if False else None
+        enrolments = db.scalars(select(Enrollment).where(
+            Enrollment.institution_id == school.institution_id
+        )).all()
+        result.append({
+            "institution_id": school.institution_id,
+            "name": school.name,
+            "province": school.province,
+            "recognition_status": school.recognition_status,
+            "student_count": len({row.student_ref for row in enrolments}),
+            "enrolment_count": len(enrolments),
+            "active_enrolment_count": sum(1 for row in enrolments if row.status == "ACTIVE"),
+            "data_classification": "SYNTHETIC",
+        })
+    return result
+
+
+@app.get("/api/v1/education/directorate/balochistan/summary")
+def balochistan_directorate_summary(actor: Actor = Depends(require("BALOCHISTAN_DIRECTORATE")), db: Session = Depends(db_session)):
+    """Return province-scoped aggregate counts; no individual student data."""
+    schools = db.scalars(select(Institution).where(
+        Institution.institution_type == "SCHOOL",
+        Institution.province.ilike("balochistan")
+    )).all()
+    school_ids = [row.institution_id for row in schools]
+    enrolments = db.scalars(select(Enrollment).where(
+        Enrollment.institution_id.in_(school_ids)
+    )).all() if school_ids else []
+    return {
+        "school_count": len(schools),
+        "recognized_school_count": sum(1 for row in schools if row.recognition_status == "RECOGNIZED"),
+        "student_count": len({row.student_ref for row in enrolments}),
+        "enrolment_count": len(enrolments),
+        "active_enrolment_count": sum(1 for row in enrolments if row.status == "ACTIVE"),
+        "data_classification": "SYNTHETIC",
+    }
+
+
 @app.get("/api/v1/education/school/students")
 def list_school_students(actor: Actor = Depends(require("SCHOOL_REGISTRAR")), db: Session = Depends(db_session)):
     """Return only synthetic students with enrolments at the authenticated school."""
@@ -1157,6 +1206,8 @@ def student_self_service(actor: Actor = Depends(require("STUDENT")), db: Session
 app.mount("/student", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "student-portal"), html=True), name="student-portal")
 
 app.mount("/school", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "school-portal"), html=True), name="school-portal")
+
+app.mount("/directorate-balochistan", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "directorate-portal"), html=True), name="balochistan-directorate-portal")
 
 app.mount("/board", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "board-portal"), html=True), name="board-portal")
 
