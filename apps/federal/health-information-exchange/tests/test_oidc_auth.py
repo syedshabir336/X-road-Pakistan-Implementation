@@ -1,0 +1,37 @@
+import time
+from types import SimpleNamespace
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import HTTPException
+from app import health_exchange_main as api
+
+class StubJwks:
+    def __init__(self,key): self.key=key
+    def get_signing_key_from_jwt(self,token): return SimpleNamespace(key=self.key)
+
+@pytest.fixture
+def oidc(monkeypatch):
+    private=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+    monkeypatch.setattr(api,"OIDC_REQUIRED",True)
+    monkeypatch.setattr(api,"OIDC_ISSUER","https://identity.example.test")
+    monkeypatch.setattr(api,"OIDC_AUDIENCE","pakistan-xroad-apis")
+    monkeypatch.setattr(api,"OIDC_JWKS",StubJwks(private.public_key()))
+    monkeypatch.setattr(api,"canonical_patient_key",lambda npi:"demo-patient-001")
+    def issue(**overrides):
+        claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"subject-123","iat":int(time.time()),"exp":int(time.time())+300,"roles":["PATIENT"],"npi":"npi-demo-123"}
+        claims.update(overrides)
+        return jwt.encode(claims,private,algorithm="RS256")
+    return issue
+
+def test_patient_clinician_and_pharmacy_roles_from_oidc(oidc):
+    assert api.patient("Bearer "+oidc())=="demo-patient-001"
+    clinician=api.clinician("Bearer "+oidc(roles=["CLINICIAN"],actor_id="doctor-4",organization_id="hospital-2"))
+    assert clinician=={"actor_id":"doctor-4","organization_id":"hospital-2","roles":["CLINICIAN"]}
+    assert api.pharmacy("Bearer "+oidc(roles=["PHARMACY"],pharmacy_id="pharmacy-3"))=="pharmacy-3"
+
+def test_oidc_rejects_invalid_audience_and_role(oidc):
+    with pytest.raises(HTTPException):
+        api.clinician("Bearer "+oidc(aud="another-api",roles=["CLINICIAN"],organization_id="hospital-2"))
+    with pytest.raises(HTTPException):
+        api.patient("Bearer "+oidc(roles=["CLINICIAN"]))
