@@ -32,6 +32,7 @@ HEALTH_PROVIDER_API_KEYS={"replace-with-random-provider-key":"hospital-demo-001"
 HEALTH_PATIENT_TOKENS={"replace-with-random-patient-token":"demo-patient-0001"}
 HEALTH_CLINICIAN_TOKENS={"replace-with-random-clinician-token":{"actor_id":"doctor-demo-1","organization_id":"hospital-demo-001","roles":["CLINICIAN"]}}
 HEALTH_PHARMACY_TOKENS={"replace-with-random-pharmacy-token":"pharmacy-demo-001"}
+NHI_HEALTH_EXCHANGE_LINK_TOKEN=use-a-separate-high-entropy-shared-secret
 ```
 
 The service defaults to empty credential maps, so protected operations fail closed until credentials are configured. The identifiers and records must remain synthetic.
@@ -41,6 +42,7 @@ The service defaults to empty credential maps, so protected operations fail clos
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health`, `/health/ready` | Liveness and database readiness |
+| POST | `/api/v1/identity-links` | NHI service creates an authenticated one-to-one NPI-to-patient-key mapping |
 | POST | `/api/v1/providers/{provider_id}/patients/{patient_key}/records` | Provider submits a FHIR-shaped resource |
 | POST | `/api/v1/patients/{patient_key}/consents` | Citizen grants organization-scoped resource consent |
 | POST | `/api/v1/patients/{patient_key}/consents/{consent_id}/revoke` | Citizen revokes consent |
@@ -51,7 +53,13 @@ The service defaults to empty credential maps, so protected operations fail clos
 | POST | `/api/v1/pharmacies/prescriptions/{prescription_id}/dispense` | Pharmacy records one atomic demo dispense |
 | GET | `/api/v1/patients/{patient_key}/access-history` | Citizen views access and consent audit events |
 
-Provider credentials map to a provider ID; clinician credentials map to an actor and organization; pharmacy credentials map to a pharmacy ID. Patient tokens map to opaque demo patient keys. No CNIC field or raw national identifier is accepted by these routes.
+Provider credentials map to a provider ID; clinician credentials map to an actor and organization; pharmacy credentials map to a pharmacy ID. Patient tokens may map either to a synthetic exchange patient key or to an NPI already linked by the registrar. No CNIC field or raw national identifier is accepted by these routes.
+
+### NPI identity linking
+
+The NHI registrar creates a `HEALTH_EXCHANGE` crosswalk. NHI calls the exchange's internal `POST /api/v1/identity-links` operation using the shared `NHI_HEALTH_EXCHANGE_LINK_TOKEN`. The exchange enforces one-to-one NPI/patient-key links and supports idempotent retries for the same pair. Patient tokens mapped to that NPI can then read their own records and grant/revoke consent using the NPI in the route; clinicians can request records by NPI and remain subject to the existing organization/resource-type consent checks.
+
+The link operation is an internal Compose-network integration for this sandbox, not an X-Road transaction. Keep the shared secret out of source control and rotate it independently. A production deployment must move this operation behind an authenticated X-Road service contract and stronger identity-bound patient authentication.
 
 ## Test
 
