@@ -289,8 +289,9 @@ class AuditEvent(Base):
 
 
 class Actor:
-    def __init__(self, actor_id: str, role: str, institution_id: str | None, student_ref: str | None = None):
+    def __init__(self, actor_id: str, role: str, institution_id: str | None, student_ref: str | None = None, identity_subject_ref: str | None = None):
         self.actor_id, self.role, self.institution_id, self.student_ref = actor_id, role, institution_id, student_ref
+        self.identity_subject_ref = identity_subject_ref
 
 
 def db_session():
@@ -313,7 +314,7 @@ def actor_from_header(authorization: str | None = Header(default=None), db: Sess
                 raise ValueError("Inactive OIDC session")
         except Exception as exc:
             raise HTTPException(status_code=401, detail="OIDC access token validation failed") from exc
-        allowed_roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO", "SCHOOL_REGISTRAR", "MADRASA_REGISTRAR", "BOARD_OFFICER", "MADRASA_BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT", "JOB_EMPLOYER"}
+        allowed_roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO", "SCHOOL_REGISTRAR", "MADRASA_REGISTRAR", "BOARD_OFFICER", "MADRASA_BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT", "CITIZEN", "JOB_EMPLOYER"}
         roles = claims.get("roles", [])
         role = claims.get("education_role")
         if not isinstance(roles, list) or not role or role not in allowed_roles or role not in roles:
@@ -321,11 +322,14 @@ def actor_from_header(authorization: str | None = Header(default=None), db: Sess
         actor_id = claims.get("actor_id") or claims["sub"]
         institution_id = claims.get("institution_id")
         student_ref = claims.get("student_ref")
+        identity_subject_ref = claims.get("identity_subject_ref")
         if not isinstance(actor_id, str) or not actor_id:
             raise HTTPException(status_code=403, detail="Education actor identity is missing")
         if role == "STUDENT" and (not isinstance(student_ref, str) or not student_ref.startswith("SYN-STU-")):
             raise HTTPException(status_code=403, detail="Student identity claim is invalid")
-        return Actor(actor_id, role, institution_id, student_ref)
+        if role == "CITIZEN" and (not isinstance(identity_subject_ref, str) or len(identity_subject_ref) < 8 or len(identity_subject_ref) > 128):
+            raise HTTPException(status_code=403, detail="Citizen X-Road identity subject reference is missing or invalid")
+        return Actor(actor_id, role, institution_id, student_ref, identity_subject_ref)
     try:
         configured = json.loads(os.getenv("EDUCATION_API_KEYS", "{}"))
     except json.JSONDecodeError:
@@ -333,7 +337,10 @@ def actor_from_header(authorization: str | None = Header(default=None), db: Sess
     entry = configured.get(token)
     roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO", "SCHOOL_REGISTRAR", "MADRASA_REGISTRAR", "BOARD_OFFICER", "MADRASA_BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT", "JOB_EMPLOYER"}
     if isinstance(entry, dict) and entry.get("actor_id") and entry.get("role") in roles:
-        return Actor(entry["actor_id"], entry["role"], entry.get("institution_id"), entry.get("student_ref"))
+        identity_subject_ref = entry.get("identity_subject_ref")
+        if entry.get("role") == "CITIZEN" and (not isinstance(identity_subject_ref, str) or len(identity_subject_ref) < 8 or len(identity_subject_ref) > 128):
+            raise HTTPException(status_code=403, detail="Citizen X-Road identity subject reference is missing or invalid")
+        return Actor(entry["actor_id"], entry["role"], entry.get("institution_id"), entry.get("student_ref"), identity_subject_ref)
     digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
     account = db.scalar(select(StaffAccount).where(StaffAccount.token_hash == digest, StaffAccount.active.is_(True)))
     if account:
