@@ -133,3 +133,29 @@ def test_applicant_cannot_read_another_applications_record(client, monkeypatch):
                        headers={"Authorization": "Bearer applicant-two"})
     assert own.status_code == 200
     assert other.status_code == 404
+
+
+def test_registrar_correction_can_be_edited_and_resubmitted(client, monkeypatch):
+    created = client.post("/api/v1/business-registry/balochistan/partnership-applications",
+                          json=application_payload()).json()
+    app_id = created["application_id"]
+    client.post(f"/api/v1/business-registry/balochistan/partnership-applications/{app_id}/submit")
+    monkeypatch.setattr(registry, "OIDC_REQUIRED", True)
+    monkeypatch.setattr(registry, "verified_oidc", lambda authorization: {
+        "sub": "balochistan-registrar", "registrar_id": "BALOCHISTAN-REG-02",
+        "roles": ["REGISTRAR"], "authority": "PROVINCIAL_REGISTRAR", "province": "BALOCHISTAN"
+    })
+    headers = {"Authorization": "Bearer registrar"}
+    requested = client.post(
+        f"/api/v1/business-registry/balochistan/partnership-applications/{app_id}/corrections",
+        headers=headers, json={"note": "Please correct the synthetic evidence reference."})
+    assert requested.status_code == 200
+    edited = client.put(
+        f"/api/v1/business-registry/balochistan/partnership-applications/mine/{app_id}",
+        json=application_payload())
+    assert edited.status_code == 200
+    assert edited.json()["status"] == "DRAFT"
+    resubmitted = client.post(
+        f"/api/v1/business-registry/balochistan/partnership-applications/{app_id}/submit")
+    assert resubmitted.status_code == 200
+    assert resubmitted.json()["status"] == "SUBMITTED"

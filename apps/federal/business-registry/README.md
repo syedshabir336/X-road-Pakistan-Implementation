@@ -76,3 +76,6 @@ The Balochistan pilot exposes an applicant draft/submit flow and a province-scop
 - No 48-hour clock is started. The statutory clock remains disabled pending competent-authority confirmation of its trigger and computation rules.
 
 Use synthetic names, addresses, identity references, and evidence only. Never submit real CNICs or confidential records to this demonstrator.
+
+
+The applicant may update a `DRAFT` or `CORRECTION_REQUESTED` application using `PUT /api/v1/business-registry/balochistan/partnership-applications/mine/{application_id}`. The update returns it to `DRAFT`; the applicant must explicitly submit it again.
