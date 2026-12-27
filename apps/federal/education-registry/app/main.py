@@ -1437,6 +1437,10 @@ def _hec_deeni_case_dict(row: HECDeeniEquivalenceApplication, issuer: Institutio
     return {
         "application_id": row.application_id, "student_ref": row.student_ref,
         "credential_id": row.credential_id, "sanad_type": row.sanad_type,
+        "equivalent_to": ("Bachelor (Pass), 14 years of schooling" if row.sanad_type == "SHAHADAT_UL_ALIA"
+                          else "MA Arabic/Islamic Studies, 16 years of education"),
+        "scope": "Teaching Arabic/Islamic Studies and pursuing higher studies",
+        "published_fee_pkr": 2000,
         "mode_of_study": row.mode_of_study, "issuer": issuer.name,
         "evidence": json.loads(row.evidence_json), "status": row.status,
         "decision_reason": row.decision_reason, "created_at": row.created_at,
@@ -1540,7 +1544,11 @@ def submit_hec_deeni_equivalence(payload: HECDeeniEquivalenceIn,
           {"credential_id": credential.credential_id, "sanad_type": sanad_type, "issuer_institution_id": issuer.institution_id})
     db.commit()
     return {"application_id": row.application_id, "sanad_type": row.sanad_type,
-            "mode_of_study": row.mode_of_study, "status": row.status, "data_classification": "SYNTHETIC"}
+            "equivalent_to": ("Bachelor (Pass), 14 years of schooling" if row.sanad_type == "SHAHADAT_UL_ALIA"
+                              else "MA Arabic/Islamic Studies, 16 years of education"),
+            "scope": "Teaching Arabic/Islamic Studies and pursuing higher studies",
+            "published_fee_pkr": 2000, "mode_of_study": row.mode_of_study,
+            "status": row.status, "data_classification": "SYNTHETIC"}
 
 
 @app.get("/api/v1/education/hec/deeni-equivalence")
