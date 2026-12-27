@@ -34,3 +34,24 @@ def test_practitioner_application_and_council_approval(tmp_path, monkeypatch):
     reg_no = decision.json()["registration_no"]
     assert client.get(f"/api/v1/register/verify/{reg_no}").json()["record"]["status"] == "ACTIVE"
     assert client.get("/api/v1/register", params={"q":"Test Practitioner"}).json()["count"] == 1
+
+def test_rejects_mismatched_medical_dental_category(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "pmdc-mismatch.sqlite3"))
+    main.init_db()
+    client = TestClient(main.app)
+    payload = {
+        "full_name": "Test Practitioner",
+        "email": "doctor@example.test",
+        "qualification": "MBBS",
+        "institution": "Recognised Medical College",
+        "graduation_year": 2024,
+        "category": "MEDICAL",
+        "registration_pathway": "PROVISIONAL_LOCAL",
+        "practitioner_type": "DENTAL",
+        "nre_neb_status": "PENDING",
+        "house_job_completed": False,
+        "evidence_refs": [],
+    }
+    response = client.post("/api/v1/applications", json=payload)
+    assert response.status_code == 422
+    assert "must match" in response.json()["detail"]
