@@ -448,16 +448,52 @@ def revoke_officer(username: str, actor: OfficerAccount = Depends(require_permis
 
 
 @app.post("/api/v1/balochistan/stamp-services/officer-session")
-def officer_login(payload: OfficerLogin, db: Session = Depends(get_db)):
+def officer_login(payload: OfficerLogin, request: Request, db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    client_key = _login_client_key(request)
+    _check_login_throttle(db, client_key, now)
     account = db.scalar(select(OfficerAccount).where(OfficerAccount.username == payload.username.lower()))
-    if account is None or not account.active or account.revoked_at is not None or not _password_matches(payload.password, account.password_hash):
-        raise HTTPException(401, "Invalid officer username or password")
+    encoded_hash = account.password_hash if account is not None else _password_hash("invalid-officer-login-placeholder")
+    password_ok = _password_matches(payload.password, encoded_hash)
+    account_ok = account is not None and account.active and account.revoked_at is None
+    mfa_ok = True
+    if account_ok and account.mfa_enabled:
+        mfa_ok = _verify_totp(_officer_mfa_secret(account), payload.totp_code)
+    if not (password_ok and account_ok and mfa_ok):
+        _record_login_failure(db, client_key, now)
+        raise HTTPException(401, "Invalid officer credentials or authenticator code")
+    attempt = db.get(OfficerLoginThrottle, client_key)
+    if attempt is not None:
+        db.delete(attempt)
     token = secrets.token_urlsafe(32)
-    expires = datetime.now(timezone.utc) + timedelta(hours=OFFICER_SESSION_HOURS)
+    expires = now + timedelta(hours=OFFICER_SESSION_HOURS)
     db.add(OfficerSession(officer_id=account.id, token_hash=hashlib.sha256(token.encode("utf-8")).hexdigest(), expires_at=expires))
     db.commit()
     return {"access_token": token, "token_type": "bearer", "expires_at": expires,
+        "mfa_enrollment_required": not account.mfa_enabled,
         "officer": {"username": account.username, "display_name": account.display_name, "role": account.role, "district": account.district}}
+
+
+@app.post("/api/v1/balochistan/stamp-services/officer-mfa/setup")
+def officer_mfa_setup(actor: OfficerAccount = Depends(require_permission("mfa.enroll")), db: Session = Depends(get_db)):
+    secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+    actor.mfa_secret_enc = _mfa_fernet().encrypt(secret.encode("ascii")).decode("ascii")
+    actor.mfa_enabled = False
+    db.commit()
+    label = f"Balochistan Stamp Services:{actor.username}"
+    issuer = "Balochistan Stamp Services"
+    uri = f"otpauth://totp/{label}?secret={secret}&issuer={issuer}&algorithm=SHA1&digits=6&period=30"
+    return {"secret": secret, "otpauth_uri": uri, "message": "Scan this secret in an authenticator app; it is shown only during setup."}
+
+
+@app.post("/api/v1/balochistan/stamp-services/officer-mfa/confirm")
+def officer_mfa_confirm(payload: OfficerMfaCode, actor: OfficerAccount = Depends(require_permission("mfa.enroll")), db: Session = Depends(get_db)):
+    secret = _officer_mfa_secret(actor)
+    if not _verify_totp(secret, payload.totp_code):
+        raise HTTPException(401, "Invalid authenticator code")
+    actor.mfa_enabled = True
+    db.commit()
+    return {"mfa_enabled": True, "message": "Authenticator MFA is enabled for this officer."}
 
 
 @app.delete("/api/v1/balochistan/stamp-services/officer-session")
@@ -500,7 +536,13 @@ def _audit_hash_payload(
 @app.on_event("startup")
 def startup():
     Base.metadata.create_all(bind=engine)
-    # Additive compatibility migration for sandbox databases created before hash chaining.
+    # Additive compatibility migration for sandbox databases created before hash chaining and MFA.
+    officer_columns = {item["name"] for item in sqlalchemy_inspect(engine).get_columns("stamp_officer_accounts")}
+    with engine.begin() as connection:
+        if "mfa_secret_enc" not in officer_columns:
+            connection.execute(sql_text("ALTER TABLE stamp_officer_accounts ADD COLUMN mfa_secret_enc TEXT"))
+        if "mfa_enabled" not in officer_columns:
+            connection.execute(sql_text("ALTER TABLE stamp_officer_accounts ADD COLUMN mfa_enabled BOOLEAN NOT NULL DEFAULT 0"))
     columns = {item["name"] for item in sqlalchemy_inspect(engine).get_columns("stamp_audit_events")}
     with engine.begin() as connection:
         if "previous_hash" not in columns:
