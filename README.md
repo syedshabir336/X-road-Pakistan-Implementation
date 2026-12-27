@@ -239,3 +239,16 @@ The synthetic National Health Identity registry issues opaque demo NPIs, support
 ### Synthetic foreign-national X-Road services
 
 The National Health Identity registry now queries project-owned synthetic passport, visa and provincial foreigner-registration services through the internal X-Road consumer/provider Security Servers (SS2/SS3). See [provider implementation](apps/federal/synthetic-foreign-national-registry/README.md) and [X-Road onboarding instructions](xroad/deployment/foreign-national-xroad-onboarding.md). This simulation has no live dependency on FIA, DGIP, NADRA or provincial police and does not represent official government verification.
+
+
+## First-party OpenID Connect identity service
+
+The project now includes a separately deployable, project-owned OIDC provider for the synthetic prototype. It implements discovery/JWKS, RS256 signing, Authorization Code + PKCE S256, administrator-provisioned users, short-lived API access tokens, and rotating refresh tokens. The patient portal uses the provider through its same-origin Nginx route; the National Health Identity and Health Information Exchange APIs validate issuer, audience, signature and expiry, and apply role/NPI/organization checks when the OIDC overlay is enabled.
+
+Configure OIDC_BOOTSTRAP_USERS in your untracked local .env, then start the OIDC-enabled stack:
+
+    docker compose -f compose.yaml -f compose.oidc.yaml up --build -d oidc-provider national-patient-portal health-identity-registry health-exchange-api
+
+Open http://localhost:8088 and sign in with the provisioned synthetic account. For the patient portal, the account must have PATIENT role and an NPI claim, and that NPI must have an authorized health-exchange identity crosswalk. Clinician accounts need CLINICIAN, actor_id and organization_id claims; registrar accounts need REGISTRAR. A login is not a substitute for patient consent, ownership enforcement, organization boundaries or X-Road member/service authorization.
+
+The overlay enables OIDC enforcement for the health identity and health exchange user-facing routes. Other prototype departments and machine-to-machine provider credentials still have service-specific authentication and are not yet migrated to this IdP. See apps/federal/oidc-provider/README.md for configuration and the current scope. This is a synthetic development implementation, not a certified OIDC product or production identity system.
