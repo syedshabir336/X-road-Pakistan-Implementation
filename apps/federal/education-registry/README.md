@@ -40,13 +40,25 @@ The API starts with an isolated SQLite database by default. Configure `EDUCATION
 
 ### Docker Compose
 
-The root `compose.yaml` includes `education-registry-api` on the X-Road network with a dedicated persistent volume and loopback-only port `8800`. Set `EDUCATION_API_KEYS` in the root `.env` file before starting Compose; Compose intentionally refuses to start the service without it. Example synthetic-only local configuration:
+The root `compose.yaml` keeps the education API on a private, internal backend network. It has no published host port and is not directly attached to the X-Road network. The default local Compose stack therefore does not expose the credential-verification operation to X-Road.
 
-```dotenv
-EDUCATION_API_KEYS={"demo-admin":{"actor_id":"demo-admin","role":"NATIONAL_ADMIN"}}
+The optional `xroad-education-ingress` profile adds:
+- dedicated education provider Security Server `ss4`;
+- Nginx ingress reachable from the X-Road network and private application backend;
+- mutual TLS validation of the connecting Security Server client certificate;
+- a private proxy-to-application token that the application checks before trusting forwarded X-Road identity metadata.
+
+Before starting that profile, set `EDUCATION_API_KEYS` and a unique high-entropy `EDUCATION_XROAD_INGRESS_TOKEN` in the root `.env`. Provision the ingress certificate, private key, and dedicated Security Server client CA under the ignored local directory `secrets/education-xroad-ingress/`. See [the ingress deployment guide](../../../deploy/xroad-education-ingress/README.md) for the exact files and operator setup.
+
+Start the profile only after provisioning the trust material:
+
+```bash
+docker compose --profile xroad-education-ingress up --build education-registry-api education-xroad-ingress ss4
 ```
 
-Start with `docker compose up --build education-registry-api`. OpenAPI documentation is available at `http://127.0.0.1:8800/docs`. This is network placement only: X-Road member registration, service ACLs, client authentication, and service-description configuration are not yet implemented. The CI workflow at `.github/workflows/national-education-registry.yml` installs dependencies, compiles the app, and runs the API tests.
+The profile publishes only SS4 management/client ports on loopback. The education API itself is not published. SS4 member registration, trust-anchor installation, its client certificate, service ACL, and service-description configuration remain explicit operator tasks. The ingress validates a Security Server TLS client certificate; the application then checks the forwarded X-Road client/service identifiers against its own local policy. This is not citizen identity proof or legal authorization.
+
+For domain-workflow development without X-Road, run the Python application directly using the local development command above. The credential-verification endpoint intentionally returns 503 unless the trusted ingress token and identity context are present. CI compiles the app and runs API and provider-authorization tests.
 
 ## Roles
 
