@@ -1,10 +1,10 @@
 """OIDC provider."""
-import os, sqlite3, json, time, uuid, secrets, hashlib, base64
+import os, sqlite3, json, time, uuid, secrets, hashlib, base64, re
 from pathlib import Path
 from contextlib import asynccontextmanager, contextmanager
 from urllib.parse import parse_qs, urlencode
 import jwt
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, Request, Response, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -55,14 +55,20 @@ def initialize():
         CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY,sub TEXT,client TEXT,redirect TEXT,challenge TEXT,nonce TEXT,scope TEXT,expires INTEGER,used INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS refresh(token TEXT PRIMARY KEY,sub TEXT,client TEXT,scope TEXT,expires INTEGER,used INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY,sub TEXT,action TEXT,outcome TEXT,at INTEGER);
+        CREATE TABLE IF NOT EXISTS login_failures(username TEXT PRIMARY KEY,failures INTEGER NOT NULL,locked_until INTEGER NOT NULL DEFAULT 0);
         """)
+    with connect() as c:
+        cols={row[1] for row in c.execute("PRAGMA table_info(tickets)").fetchall()}
+        if "attempts" not in cols: c.execute("ALTER TABLE tickets ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
     raw=os.getenv("OIDC_BOOTSTRAP_USERS","")
     if raw:
         users=json.loads(raw)
         if not isinstance(users,list): raise RuntimeError("OIDC_BOOTSTRAP_USERS must be a JSON array")
         with connect() as c:
             for u in users:
-                if not all(isinstance(u.get(k),str) and u[k] for k in ("username","password","display_name")): raise RuntimeError("Invalid bootstrap account")
+                if not all(isinstance(u.get(k),str) and u[k] for k in ("username","password","display_name")) or len(u["password"])<12: raise RuntimeError("Bootstrap passwords must be at least 12 characters")
+                reserved={"iss","sub","aud","exp","iat","nbf","jti","scope","roles"}
+                if not isinstance(u.get("claims",{}),dict) or reserved.intersection(u.get("claims",{})): raise RuntimeError("Bootstrap claims cannot override reserved token claims")
                 if not c.execute("SELECT 1 FROM users WHERE username=?",(u["username"],)).fetchone():
                     c.execute("INSERT INTO users VALUES(?,?,?,?,?,?,1)",(str(uuid.uuid4()),u["username"],u["display_name"],hash_password(u["password"]),json.dumps(u.get("roles",[])),json.dumps(u.get("claims",{}))))
 
@@ -93,22 +99,31 @@ def jwks():
 def authorize(response_type:str,client_id:str,redirect_uri:str,scope:str,state:str,nonce:str,code_challenge:str,code_challenge_method:str):
     allowed=[x.strip() for x in os.getenv("OIDC_REDIRECT_URIS","http://localhost:8088/callback,http://127.0.0.1:8088/callback").split(",")]
     if response_type!="code" or client_id!=CLIENT_ID or redirect_uri not in allowed: raise HTTPException(400,"Unregistered client or redirect URI")
-    if "openid" not in scope.split() or code_challenge_method!="S256" or len(code_challenge)<40 or not state or not nonce: raise HTTPException(400,"OIDC scope, state, nonce and S256 PKCE are required")
+    if not set(scope.split()).issubset({"openid","profile"}) or "openid" not in scope.split() or code_challenge_method!="S256" or not re.fullmatch(r"[A-Za-z0-9_-]{43,128}",code_challenge) or not state or not nonce: raise HTTPException(400,"OIDC scope, state, nonce and S256 PKCE are required")
     t=random_token()
-    with connect() as c: c.execute("INSERT INTO tickets VALUES(?,?,?,?,?,?,?,?)",(digest(t),client_id,redirect_uri,state,nonce,code_challenge,scope,int(time.time())+300))
+    with connect() as c: c.execute("INSERT INTO tickets(ticket,client,redirect,state,nonce,challenge,scope,expires) VALUES(?,?,?,?,?,?,?,?)",(digest(t),client_id,redirect_uri,state,nonce,code_challenge,scope,int(time.time())+300))
     return HTMLResponse(f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pakistan X-Road sign in</title><h1>Pakistan X-Road</h1><p>Sign in to your prototype account</p><form method="post" action="{ISSUER}/login"><input type="hidden" name="ticket" value="{t}"><label>Username <input name="username" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>""")
 
 @app.post("/login")
 async def login(request:Request):
     d=parse_qs((await request.body()).decode()); get=lambda k:(d.get(k) or [""])[0]
-    t=get("ticket"); username=get("username"); password=get("password")
+    t=get("ticket"); username=get("username"); password=get("password"); now=int(time.time())
+    if not t or len(username)>120 or len(password)>1024: raise HTTPException(400,"Invalid login request")
     with connect() as c:
         ticket=c.execute("SELECT * FROM tickets WHERE ticket=? AND expires>=?",(digest(t),int(time.time()))).fetchone()
         if not ticket: raise HTTPException(400,"Login request expired")
+        failure=c.execute("SELECT * FROM login_failures WHERE username=?",(username,)).fetchone()
+        if failure and failure["locked_until"]>now: raise HTTPException(429,"Too many sign-in attempts. Try again later.")
         user=c.execute("SELECT * FROM users WHERE username=? AND active=1",(username,)).fetchone()
         if not user or not check_password(password,user["password"]):
+            count=(failure["failures"] if failure else 0)+1
+            locked=now+300 if count>=5 else 0
+            c.execute("INSERT INTO login_failures VALUES(?,?,?) ON CONFLICT(username) DO UPDATE SET failures=excluded.failures,locked_until=excluded.locked_until",(username,count,locked))
+            c.execute("UPDATE tickets SET attempts=attempts+1 WHERE ticket=?",(digest(t),))
             audit(user["sub"] if user else None,"LOGIN","DENIED")
+            if c.execute("SELECT attempts FROM tickets WHERE ticket=?",(digest(t),)).fetchone()["attempts"]>=5: c.execute("DELETE FROM tickets WHERE ticket=?",(digest(t),))
             return HTMLResponse("<h1>Sign-in failed</h1><p>Username or password is incorrect.</p>",status_code=401)
+        c.execute("DELETE FROM login_failures WHERE username=?",(username,))
         c.execute("DELETE FROM tickets WHERE ticket=?",(digest(t),))
         code=random_token()
         c.execute("INSERT INTO codes VALUES(?,?,?,?,?,?,?,?,0)",(digest(code),user["sub"],ticket["client"],ticket["redirect"],ticket["challenge"],ticket["nonce"],ticket["scope"],int(time.time())+120))
@@ -116,7 +131,9 @@ async def login(request:Request):
     return RedirectResponse(ticket["redirect"]+"?"+urlencode({"code":code,"state":ticket["state"]}),status_code=303)
 
 @app.post("/token")
-async def token(request:Request):
+async def token(request:Request,response:Response):
+    response.headers["Cache-Control"]="no-store"
+    response.headers["Pragma"]="no-cache"
     d=parse_qs((await request.body()).decode()); get=lambda k:(d.get(k) or [""])[0]
     client=get("client_id"); grant=get("grant_type"); now=int(time.time())
     if client!=CLIENT_ID: raise HTTPException(400,"invalid_client")
@@ -125,7 +142,7 @@ async def token(request:Request):
             code=get("code"); verifier=get("code_verifier")
             row=c.execute("SELECT * FROM codes WHERE code=?",(digest(code),)).fetchone()
             if not row or row["used"] or row["expires"]<now or row["client"]!=client or row["redirect"]!=get("redirect_uri"): raise HTTPException(400,"invalid_grant")
-            if not secrets.compare_digest(b64u(hashlib.sha256(verifier.encode()).digest()),row["challenge"]): raise HTTPException(400,"invalid_grant")
+            if not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}",verifier) or not secrets.compare_digest(b64u(hashlib.sha256(verifier.encode()).digest()),row["challenge"]): raise HTTPException(400,"invalid_grant")
             c.execute("UPDATE codes SET used=1 WHERE code=?",(digest(code),))
             user=c.execute("SELECT * FROM users WHERE sub=? AND active=1",(row["sub"],)).fetchone()
             if not user: raise HTTPException(400,"invalid_grant")
@@ -139,7 +156,7 @@ async def token(request:Request):
             scope=old["scope"]; nonce=None
         else: raise HTTPException(400,"unsupported_grant_type")
         claims=json.loads(user["claims"]); roles=json.loads(user["roles"])
-        access=sign({**claims,"iss":ISSUER,"sub":user["sub"],"iat":now,"nbf":now-2,"exp":now+TTL,"jti":str(uuid.uuid4()),"aud":AUDIENCE,"scope":scope,"roles":roles})
+        access=sign({**claims,"name":user["name"],"preferred_username":user["username"],"iss":ISSUER,"sub":user["sub"],"iat":now,"nbf":now-2,"exp":now+TTL,"jti":str(uuid.uuid4()),"aud":AUDIENCE,"scope":scope,"roles":roles})
         idc={"iss":ISSUER,"sub":user["sub"],"aud":CLIENT_ID,"iat":now,"exp":now+TTL,"name":user["name"],"preferred_username":user["username"]}
         if nonce: idc["nonce"]=nonce
         ident=sign(idc); refresh=random_token()
@@ -152,7 +169,7 @@ def userinfo(request:Request):
     if not auth.startswith("Bearer "): raise HTTPException(401,"Bearer token required")
     try: c=jwt.decode(auth[7:],PUBLIC,algorithms=["RS256"],issuer=ISSUER,audience=AUDIENCE)
     except jwt.PyJWTError: raise HTTPException(401,"Invalid access token")
-    return {"sub":c["sub"],"roles":c.get("roles",[]),"name":c.get("name")}
+    return {"sub":c["sub"],"roles":c.get("roles",[]),"name":c.get("name"),"preferred_username":c.get("preferred_username")}
 
 @app.post("/revoke")
 async def revoke(request:Request):
