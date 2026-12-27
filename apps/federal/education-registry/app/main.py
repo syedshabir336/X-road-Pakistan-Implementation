@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
@@ -371,6 +372,36 @@ def xroad_openapi():
     }
 
 
+
+@app.get("/api/v1/education/hec/institutions")
+def hec_list_institutions(actor: Actor = Depends(require("HEC_OFFICER")), db: Session = Depends(db_session)):
+    rows = db.scalars(select(Institution).where(Institution.institution_type == "UNIVERSITY").order_by(Institution.name)).all()
+    return [{"institution_id": r.institution_id, "name": r.name, "province": r.province,
+             "recognition_status": r.recognition_status, "data_classification": "SYNTHETIC"} for r in rows]
+
+
+@app.get("/api/v1/education/hec/credentials")
+def hec_list_credentials(actor: Actor = Depends(require("HEC_OFFICER")), db: Session = Depends(db_session)):
+    rows = db.execute(select(Credential, Institution).join(Institution, Credential.issuer_institution_id == Institution.institution_id)
+                      .where(Institution.institution_type == "UNIVERSITY").order_by(Credential.award_date.desc()).limit(500)).all()
+    return [{"credential_id": credential.credential_id, "credential_type": credential.credential_type,
+             "credential_number": credential.credential_number, "title": credential.title,
+             "award_date": credential.award_date, "verification_status": credential.verification_status,
+             "issuer_institution_id": issuer.institution_id, "issuer": issuer.name,
+             "data_classification": "SYNTHETIC"} for credential, issuer in rows]
+
+
+@app.get("/api/v1/education/hec/audit")
+def hec_audit_log(actor: Actor = Depends(require("HEC_OFFICER")), db: Session = Depends(db_session)):
+    actions = {"INSTITUTION_SUSPENDED", "INSTITUTION_REINSTATED", "UNIVERSITY_CAMPUS_SUBMITTED",
+               "UNIVERSITY_CAMPUS_DECIDED", "UNIVERSITY_CAMPUS_SUSPENDED", "UNIVERSITY_CAMPUS_REINSTATED",
+               "PROGRAM_RECOGNITION_SUBMITTED", "PROGRAM_RECOGNITION_DECIDED",
+               "PROGRAM_RECOGNITION_SUSPENDED", "PROGRAM_RECOGNITION_REINSTATED"}
+    rows = db.scalars(select(AuditEvent).where(AuditEvent.action.in_(actions))
+                      .order_by(AuditEvent.occurred_at.desc()).limit(300)).all()
+    return [{"event_id": e.event_id, "actor_id": e.actor_id, "action": e.action,
+             "resource_type": e.resource_type, "resource_id": e.resource_id,
+             "occurred_at": e.occurred_at, "details": json.loads(e.details)} for e in rows]
 
 @app.post("/api/v1/education/institutions", status_code=201)
 def register_institution(payload: InstitutionIn, actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = Depends(db_session)):
@@ -924,3 +955,6 @@ def audit_log(actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = D
     rows = db.scalars(select(AuditEvent).order_by(AuditEvent.occurred_at.desc()).limit(500)).all()
     return [{"event_id": e.event_id, "actor_id": e.actor_id, "action": e.action, "resource_type": e.resource_type,
              "resource_id": e.resource_id, "occurred_at": e.occurred_at, "details": json.loads(e.details)} for e in rows]
+
+
+app.mount("/hec", StaticFiles(directory="portal", html=True), name="hec-portal")
