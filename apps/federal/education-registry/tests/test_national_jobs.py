@@ -15,6 +15,7 @@ TOKENS = {
     "employer": {"actor_id": "job-employer-1", "role": "JOB_EMPLOYER"},
     "private": {"actor_id": "job-private-1", "role": "JOB_EMPLOYER"},
     "citizen": {"actor_id": "job-citizen-1", "role": "CITIZEN", "identity_subject_ref": "SYN-CITIZEN-SUBJECT-1"},
+    "citizen_without_ref": {"actor_id": "job-citizen-no-ref", "role": "CITIZEN"},
 }
 
 
@@ -42,6 +43,11 @@ def client(monkeypatch):
 
 def h(token):
     return {"Authorization": f"Bearer {token}"}
+
+
+def test_citizen_identity_requires_pseudonymous_xroad_subject_reference(client):
+    response = client.get("/api/v1/national-jobs/session", headers=h("citizen_without_ref"))
+    assert response.status_code == 403
 
 
 def setup_employer(client):
