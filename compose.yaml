@@ -221,6 +221,25 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Synthetic patient-facing portal; browser traffic is proxied to the two internal APIs.
+  national-patient-portal:
+    build: ./apps/federal/national-patient-portal
+    container_name: pakgov-national-patient-portal
+    ports:
+      - "127.0.0.1:8088:8080"
+    networks: [xroad-network]
+    depends_on:
+      health-identity-registry:
+        condition: service_healthy
+      health-exchange-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   # Independent synthetic national business registry; isolated persistent database.
   business-registry-api:
     build: ./apps/federal/business-registry
