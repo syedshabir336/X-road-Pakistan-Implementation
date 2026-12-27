@@ -8,6 +8,7 @@ from app.main import Base, app, db_session
 
 TOKENS = {
  "admin":{"actor_id":"admin-1","role":"NATIONAL_ADMIN"},
+ "deo":{"actor_id":"deo-1","role":"BALOCHISTAN_DEO","institution_id":"SYN-DEO-QUETTA"},
  "school":{"actor_id":"school-1","role":"SCHOOL_REGISTRAR","institution_id":"SYN-SCHOOL-1"},
  "board":{"actor_id":"board-1","role":"BOARD_OFFICER","institution_id":"SYN-BISE-1"},
  "ibcc":{"actor_id":"ibcc-1","role":"IBCC_OFFICER"},
@@ -65,7 +66,7 @@ def test_full_school_bise_ibcc_university_hec_flow(client):
  assert board.status_code==201,board.text
  cert=client.post("/api/v1/education/credentials",headers=h("board"),json={"enrollment_id":board.json()["enrollment_id"],"credential_type":"MATRIC_CERTIFICATE","credential_number":"SYN-BISE-2025-0001","title":"Matriculation Certificate","award_date":"2025-06-01","result_summary":"A1","source_hash":"a"*64})
  assert cert.status_code==201,cert.text
- verify=client.post(f"/api/v1/education/credentials/{cert.json()['credential_id']}/verify",headers=h("ibcc"),json={"decision":"VERIFIED","reason":"Synthetic board record matched"})
+ verify=client.post(f"/api/v1/education/credentials/{cert.json()['credential_id']}/verify",headers=h("board"),json={"decision":"VERIFIED","reason":"Synthetic board source record matched"})
  assert verify.status_code==200
  uni=client.post("/api/v1/education/enrollments",headers=h("uni"),json={"student_ref":student["student_ref"],"program":"BS Computer Science","level":"UNDERGRADUATE","start_date":"2026-09-01","campus_code":"MAIN"})
  assert uni.status_code==201,uni.text
@@ -78,7 +79,7 @@ def test_full_school_bise_ibcc_university_hec_flow(client):
  assert clearance.status_code==200 and clearance.json()["status"]=="ELIGIBLE"
  degree=client.post("/api/v1/education/credentials",headers=h("uni"),json={"enrollment_id":uni.json()["enrollment_id"],"credential_type":"DEGREE","credential_number":"SYN-UNI-2030-0001","title":"BS Computer Science","award_date":"2030-06-01","result_summary":"CGPA 3.70","source_hash":"b"*64})
  assert degree.status_code==201,degree.text
- hec=client.post(f"/api/v1/education/credentials/{degree.json()['credential_id']}/verify",headers=h("hec"),json={"decision":"VERIFIED","reason":"Synthetic university award confirmed"})
+ hec=client.post(f"/api/v1/education/credentials/{degree.json()['credential_id']}/verify",headers=h("uni"),json={"decision":"VERIFIED","reason":"Synthetic university source record confirmed"})
  assert hec.status_code==200
  for token,expected in [("school","SYN-SCHOOL-1"),("uni","SYN-UNI-1")]:
   history=client.get(f"/api/v1/education/students/{student['student_ref']}/history",headers=h(token))
@@ -141,7 +142,7 @@ def test_ibcc_equivalence_application_lifecycle(client):
  cid=credential.json()["credential_id"]
  before=client.post("/api/v1/education/ibcc/applications",headers=h("student"),json={"credential_id":cid,"requested_equivalence":"SSC / Grade 10","purpose":"University admission"})
  assert before.status_code==409
- verified=client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("ibcc"),json={"decision":"VERIFIED","reason":"Synthetic board record matched"})
+ verified=client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("board"),json={"decision":"VERIFIED","reason":"Synthetic board source record matched"})
  assert verified.status_code==200
  application=client.post("/api/v1/education/ibcc/applications",headers=h("student"),json={"credential_id":cid,"requested_equivalence":"SSC / Grade 10","purpose":"University admission"})
  assert application.status_code==201,application.text
@@ -246,7 +247,7 @@ def test_issuing_board_can_revoke_credential_and_public_status_updates(client):
  enrollment=client.post("/api/v1/education/enrollments",headers=h("board"),json={"student_ref":student["student_ref"],"program":"BISE Matric Examination","level":"MATRIC","start_date":"2025-01-01"})
  credential=client.post("/api/v1/education/credentials",headers=h("board"),json={"enrollment_id":enrollment.json()["enrollment_id"],"credential_type":"MATRIC_CERTIFICATE","credential_number":"SYN-REVOKE-0001","title":"Matriculation Certificate","award_date":"2025-06-01","source_hash":"f"*64})
  cid=credential.json()["credential_id"]
- assert client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("ibcc"),json={"decision":"VERIFIED","reason":"Synthetic credential matched"}).status_code==200
+ assert client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("board"),json={"decision":"VERIFIED","reason":"Synthetic issuer credential matched"}).status_code==200
  application=client.post("/api/v1/education/ibcc/applications",headers=h("student"),json={"credential_id":cid,"requested_equivalence":"SSC"})
  assert application.status_code==201
  aid=application.json()["application_id"]
@@ -256,7 +257,7 @@ def test_issuing_board_can_revoke_credential_and_public_status_updates(client):
  assert client.get(f"/api/v1/education/credentials/{cid}/public-verification").json()["verification_status"]=="REVOKED"
  applications=client.get("/api/v1/education/ibcc/applications",headers=h("student")).json()
  assert next(item for item in applications if item["application_id"]==aid)["status"]=="CREDENTIAL_REVOKED"
- assert client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("ibcc"),json={"decision":"VERIFIED","reason":"Attempt to restore revoked credential"}).status_code==409
+ assert client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("board"),json={"decision":"VERIFIED","reason":"Attempt to restore revoked credential"}).status_code==409
  assert client.post(f"/api/v1/education/credentials/{cid}/revoke",headers=h("board"),json={"reason":"Repeated revocation"}).status_code==409
  assert client.post("/api/v1/education/ibcc/applications",headers=h("student"),json={"credential_id":cid,"requested_equivalence":"SSC"}).status_code==409
  audit=client.get("/api/v1/education/audit",headers=h("admin")).json()
@@ -289,3 +290,89 @@ def test_hec_portal_is_served_and_requires_hec_role_for_data(client):
  assert listed.json()==[{"institution_id":"SYN-UNI-1","name":"Synthetic University","province":"","recognition_status":"RECOGNIZED","data_classification":"SYNTHETIC"}]
  audit=client.get("/api/v1/education/hec/audit",headers=h("hec"))
  assert audit.status_code==200 and isinstance(audit.json(),list)
+
+
+def test_only_issuer_verifies_source_records_and_ibcc_attests_separately(client):
+ institution(client,"SYN-SCHOOL-1","Synthetic School","SCHOOL")
+ institution(client,"SYN-BISE-1","Synthetic Board","BISE")
+ student={"student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student"}
+ assert client.post("/api/v1/education/students",headers=h("school"),json=student).status_code==201
+ board=client.post("/api/v1/education/enrollments",headers=h("board"),json={"student_ref":student["student_ref"],"program":"BISE Matric Examination","level":"MATRIC","start_date":"2025-01-01"})
+ cert=client.post("/api/v1/education/credentials",headers=h("board"),json={"enrollment_id":board.json()["enrollment_id"],"credential_type":"MATRIC_CERTIFICATE","credential_number":"SYN-BOUNDARY-0001","title":"Matriculation Certificate","award_date":"2025-06-01","source_hash":"f"*64})
+ cid=cert.json()["credential_id"]
+ denied=client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("ibcc"),json={"decision":"VERIFIED","reason":"Not the issuer"})
+ assert denied.status_code==403
+ assert client.post("/api/v1/education/ibcc/attestations",headers=h("student"),json={"credential_id":cid}).status_code==409
+ verified=client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("board"),json={"decision":"VERIFIED","reason":"Matched to board register"})
+ assert verified.status_code==200
+ case=client.post("/api/v1/education/ibcc/attestations",headers=h("student"),json={"credential_id":cid,"purpose":"Employment"})
+ assert case.status_code==201,case.text
+ case_id=case.json()["case_id"]
+ assert client.get("/api/v1/education/ibcc/attestations",headers=h("ibcc")).status_code==200
+ decision=client.post(f"/api/v1/education/ibcc/attestations/{case_id}/decision",headers=h("ibcc"),json={"decision":"APPROVED","reason":"Synthetic attestation criteria met"})
+ assert decision.status_code==200 and decision.json()["status"]=="APPROVED"
+ assert client.post(f"/api/v1/education/ibcc/attestations/{case_id}/decision",headers=h("ibcc"),json={"decision":"REJECTED","reason":"Duplicate decision"}).status_code==409
+
+
+def test_hec_attestation_is_separate_from_university_source_verification(client):
+ institution(client,"SYN-UNI-1","Synthetic University","UNIVERSITY")
+ approve_university_program(client)
+ assert client.post("/api/v1/education/students",headers=h("uni"),json={"student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student"}).status_code==201
+ enrollment=client.post("/api/v1/education/enrollments",headers=h("uni"),json={"student_ref":"SYN-STU-0001","program":"BS Computer Science","level":"UNDERGRADUATE","start_date":"2026-09-01","campus_code":"MAIN"})
+ eid=enrollment.json()["enrollment_id"]
+ for i in range(8):
+  client.post(f"/api/v1/education/enrollments/{eid}/semesters",headers=h("uni"),json={"academic_period":f"{2026+i//2}-{'FALL' if i%2==0 else 'SPRING'}","credits_attempted":15,"credits_earned":15,"gpa":3.5})
+ client.post(f"/api/v1/education/enrollments/{eid}/graduation-assessment",headers=h("uni"),json={"minimum_credits":120,"minimum_gpa":2.0})
+ degree=client.post("/api/v1/education/credentials",headers=h("uni"),json={"enrollment_id":eid,"credential_type":"DEGREE","credential_number":"SYN-HEC-ATTEST-1","title":"BS Computer Science","award_date":"2030-06-01","source_hash":"e"*64})
+ cid=degree.json()["credential_id"]
+ assert client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("hec"),json={"decision":"VERIFIED","reason":"Wrong authority"}).status_code==403
+ assert client.post("/api/v1/education/hec/attestations",headers=h("student"),json={"credential_id":cid}).status_code==409
+ assert client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("uni"),json={"decision":"VERIFIED","reason":"Matched to university record"}).status_code==200
+ case=client.post("/api/v1/education/hec/attestations",headers=h("student"),json={"credential_id":cid,"purpose":"Employment"})
+ assert case.status_code==201,case.text
+ decision=client.post(f"/api/v1/education/hec/attestations/{case.json()['case_id']}/decision",headers=h("hec"),json={"decision":"APPROVED","reason":"Synthetic HEC attestation review completed"})
+ assert decision.status_code==200 and decision.json()["status"]=="APPROVED"
+
+
+def test_balochistan_deo_is_limited_to_assigned_district(client):
+ for iid,name,kind in [
+  ("SYN-DEO-QUETTA","Synthetic Quetta DEO","DISTRICT_EDUCATION_OFFICE"),
+  ("SYN-SCHOOL-QTA","Synthetic Quetta Government School","SCHOOL"),
+  ("SYN-SCHOOL-KHZ","Synthetic Khuzdar Government School","SCHOOL"),
+ ]:
+  r=client.post("/api/v1/education/institutions",headers=h("admin"),json={"institution_id":iid,"name":name,"institution_type":kind,"province":"Balochistan","recognition_status":"RECOGNIZED"})
+  assert r.status_code==201,r.text
+ for iid,district,division in [
+  ("SYN-DEO-QUETTA","Quetta","Quetta"),
+  ("SYN-SCHOOL-QTA","Quetta","Quetta"),
+  ("SYN-SCHOOL-KHZ","Khuzdar","Kalat"),
+ ]:
+  r=client.post("/api/v1/education/institution-scopes",headers=h("admin"),json={"institution_id":iid,"division":division,"district":district})
+  assert r.status_code==200,r.text
+ schools=client.get("/api/v1/education/deo/balochistan/schools",headers=h("deo"))
+ assert schools.status_code==200
+ assert [row["institution_id"] for row in schools.json()]==["SYN-SCHOOL-QTA"]
+ allowed=client.post("/api/v1/education/staff-accounts/school",headers=h("deo"),json={"actor_id":"quettaschool-registrar","institution_id":"SYN-SCHOOL-QTA"})
+ assert allowed.status_code==201,allowed.text
+ denied=client.post("/api/v1/education/staff-accounts/school",headers=h("deo"),json={"actor_id":"khuzdarschool-registrar","institution_id":"SYN-SCHOOL-KHZ"})
+ assert denied.status_code==403
+ assert client.get("/api/v1/education/deo/balochistan/schools",headers=h("school")).status_code==403
+
+
+def test_private_school_is_not_in_directorate_or_deo_school_scope(client):
+ for iid,name,kind in [
+  ("SYN-DEO-QUETTA","Synthetic Quetta DEO","DISTRICT_EDUCATION_OFFICE"),
+  ("SYN-PUBLIC-QTA","Synthetic Government School","SCHOOL"),
+  ("SYN-PRIVATE-QTA","Synthetic Private School","PRIVATE_SCHOOL"),
+ ]:
+  r=client.post("/api/v1/education/institutions",headers=h("admin"),json={"institution_id":iid,"name":name,"institution_type":kind,"province":"Balochistan","recognition_status":"RECOGNIZED"})
+  assert r.status_code==201,r.text
+ for iid in ["SYN-DEO-QUETTA","SYN-PUBLIC-QTA"]:
+  assert client.post("/api/v1/education/institution-scopes",headers=h("admin"),json={"institution_id":iid,"division":"Quetta","district":"Quetta"}).status_code==200
+ directorate=client.get("/api/v1/education/directorate/balochistan/schools",headers=h("admin"))
+ assert directorate.status_code==403
+ deo=client.get("/api/v1/education/deo/balochistan/schools",headers=h("deo"))
+ assert deo.status_code==200
+ assert [row["institution_id"] for row in deo.json()]==["SYN-PUBLIC-QTA"]
+ denied=client.post("/api/v1/education/staff-accounts/school",headers=h("deo"),json={"actor_id":"private-school-user","institution_id":"SYN-PRIVATE-QTA"})
+ assert denied.status_code==404
