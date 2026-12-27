@@ -1,6 +1,7 @@
 import time
 from types import SimpleNamespace
 import jwt
+import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from app import balochistan_civil_auth as auth
 
@@ -50,3 +51,16 @@ def test_civil_registry_rejects_revoked_oidc_session(monkeypatch):
     monkeypatch.setattr(auth,"oidc_session_is_active",lambda raw:False)
     claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"oidc-subject","iat":int(time.time()),"exp":int(time.time())+300,"civil_subject":"civil-subject-9","roles":["REGISTRAR"]}
     assert auth.verify_access_token(jwt.encode(claims,private,algorithm="RS256")) is None
+
+@pytest.mark.parametrize("payload,content_type,expected",[(b'{"active":true}',"application/json",True),(b'{"active":true}',"text/plain",False),(b"x"*65537,"application/json",False),(b"[]","application/json",False)])
+def test_introspection_rejects_oversized_or_invalid_responses(monkeypatch,payload,content_type,expected):
+    class Response:
+        headers={"Content-Type":content_type}
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def read(self,size): assert size==65537; return payload
+    monkeypatch.setattr(auth,"OIDC_INTROSPECTION_REQUIRED",True)
+    monkeypatch.setattr(auth,"OIDC_INTROSPECTION_CLIENT_ID","client")
+    monkeypatch.setattr(auth,"OIDC_INTROSPECTION_CLIENT_SECRET","secret")
+    monkeypatch.setattr(auth.urllib.request,"urlopen",lambda request,timeout:Response())
+    assert auth.oidc_session_is_active("opaque-token") is expected
