@@ -186,18 +186,18 @@ def test_visa_approval_revalidates_linked_person_and_passport(client,monkeypatch
  passport_fp=api.passport_fingerprint(passport_number,"US")
  with api.connect() as db:
   if invalidated_record=="passport_suspended":
-   db.execute("UPDATE foreign_passport_records SET status='SUSPENDED' WHERE passport_fp=?",(passport_fp,))
+   db.execute("UPDATE foreign_passport_records SET status='SUSPENDED' WHERE passport_fp=%s",(passport_fp,))
   elif invalidated_record=="passport_expired":
-   db.execute("UPDATE foreign_passport_records SET expiry=? WHERE passport_fp=?",
+   db.execute("UPDATE foreign_passport_records SET expiry=%s WHERE passport_fp=%s",
     ((date.today().replace(year=date.today().year-1)).isoformat(),passport_fp))
   else:
-   db.execute("UPDATE foreign_persons SET status='SUSPENDED' WHERE person_ref=?",(person_ref,))
+   db.execute("UPDATE foreign_persons SET status='SUSPENDED' WHERE person_ref=%s",(person_ref,))
  decision=client.post(f"/api/v1/registry/visa-cases/{case.json()['case_id']}/decision",
   headers=auth("IMMIGRATION_OFFICER"),json={"decision":"APPROVED","reason":"Synthetic approval revalidation test"})
  assert decision.status_code==409,decision.text
  with api.connect() as db:
-  stored_case=db.execute("SELECT status FROM foreign_visa_cases WHERE case_id=?",(case.json()["case_id"],)).fetchone()
-  stored_assertion=db.execute("SELECT status FROM visa_assertions WHERE visa_fp=?",
+  stored_case=db.execute("SELECT status FROM foreign_visa_cases WHERE case_id=%s",(case.json()["case_id"],)).fetchone()
+  stored_assertion=db.execute("SELECT status FROM visa_assertions WHERE visa_fp=%s",
    (api.fp("VISA:"+case.json()["visa_reference"]),)).fetchone()
  assert stored_case["status"]=="PENDING"
  assert stored_assertion["status"]=="PENDING"
