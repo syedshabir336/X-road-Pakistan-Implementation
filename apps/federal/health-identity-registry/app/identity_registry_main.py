@@ -65,16 +65,16 @@ class CitizenIn(BaseModel):
     document_type:str
     document_number:str=Field(min_length=8,max_length=40)
     issuing_country:str="PK"
-    document_expiry:str|None=None
+    document_expiry:str|None=Field(default=None,pattern=r"^\d{4}-\d{2}-\d{2}$")
 class ForeignerIn(BaseModel):
     full_name:str=Field(min_length=2,max_length=160)
     date_of_birth:str|None=Field(default=None,pattern=r"^\d{4}-\d{2}-\d{2}$")
     passport_number:str=Field(min_length=6,max_length=40)
     passport_country:str=Field(min_length=2,max_length=3)
-    passport_expiry:str
+    passport_expiry:str=Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     visa_reference:str=Field(min_length=4,max_length=80)
     visa_category:str=Field(min_length=2,max_length=80)
-    visa_expiry:str
+    visa_expiry:str=Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
 class TemporaryIn(BaseModel):
     full_name:str=Field(min_length=2,max_length=160)
     date_of_birth:str|None=None
@@ -119,14 +119,15 @@ def verify(npi:str,actor:str=Depends(registrar)):
         # Deterministic mock only. It never calls NADRA, FIA, DGIP or a provincial police database.
         # DEMO-VERIFIED prefix is a test fixture, not evidence of a real identity.
         verified=doc["fingerprint"]==fingerprint(doc["document_type"]+":"+doc["issuing_country"]+":DEMO-VERIFIED")
-        status="VERIFIED" if verified else "FAILED"
+        doc_expiry=datetime.fromisoformat(doc["document_expiry"]).date() if doc["document_expiry"] else None
+        status="EXPIRED" if verified and doc_expiry and doc_expiry<now().date() else ("VERIFIED" if verified else "FAILED")
         d.execute("UPDATE documents SET verification_status=?,verified_at=? WHERE document_id=?",(status,iso(),doc["document_id"]))
         d.execute("UPDATE identities SET identity_status=? WHERE npi=?",(status,npi))
         visa=None
         if person["person_type"]=="FOREIGN_NATIONAL":
             v=d.execute("SELECT * FROM foreign_status WHERE npi=?",(npi,)).fetchone()
             exp=datetime.fromisoformat(v["visa_expiry"]).date()
-            visa_status="VALID" if verified and exp>=now().date() else ("EXPIRED" if exp<now().date() else "UNKNOWN")
+            visa_status="VALID" if status=="VERIFIED" and exp>=now().date() else ("EXPIRED" if exp<now().date() else "UNKNOWN")
             d.execute("UPDATE foreign_status SET visa_status=?,checked_at=? WHERE npi=?",(visa_status,iso(),npi))
             visa={"visa_status":visa_status,"visa_expiry":v["visa_expiry"],"verification_source":"MOCK_FIA_IBMS_IMMIGRATION_ADAPTER"}
     audit(npi,actor,"IDENTITY_VERIFICATION_"+status)
