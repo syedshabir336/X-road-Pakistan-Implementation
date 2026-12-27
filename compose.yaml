@@ -173,6 +173,7 @@ services:
       HEALTH_PATIENT_TOKENS: "${HEALTH_PATIENT_TOKENS:-}"
       HEALTH_CLINICIAN_TOKENS: "${HEALTH_CLINICIAN_TOKENS:-}"
       HEALTH_PHARMACY_TOKENS: "${HEALTH_PHARMACY_TOKENS:-}"
+      HEALTH_IDENTITY_LINK_TOKEN: ${NHI_HEALTH_EXCHANGE_LINK_TOKEN:-}
     volumes:
       - health-exchange-data:/data
       - health-provider-data:/provider-data
@@ -196,6 +197,8 @@ services:
       NHI_FINGERPRINT_SECRET: ${NHI_FINGERPRINT_SECRET:-local-demo-only-change-me}
       NHI_REGISTRAR_TOKENS: "${NHI_REGISTRAR_TOKENS:-}"
       NHI_PATIENT_TOKENS: "${NHI_PATIENT_TOKENS:-}"
+      NHI_HEALTH_EXCHANGE_LINK_URL: ${NHI_HEALTH_EXCHANGE_LINK_URL:-http://health-exchange-api:8000/api/v1/identity-links}
+      NHI_HEALTH_EXCHANGE_LINK_TOKEN: ${NHI_HEALTH_EXCHANGE_LINK_TOKEN:-}
       NHI_XROAD_CLIENT_ID: ${NHI_XROAD_CLIENT_ID:-TEST/GOV/PK-DEMO-FEDERAL/HEALTH-IDENTITY}
       NHI_XROAD_PASSPORT_VERIFY_URL: ${NHI_XROAD_PASSPORT_VERIFY_URL:-http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/passports/verify}
       NHI_XROAD_VISA_VERIFY_URL: ${NHI_XROAD_VISA_VERIFY_URL:-http://ss2:8080/r1/TEST/GOV/PK-DEMO-FOREIGN-REGISTRY/FOREIGN-NATIONALS/ForeignNationalRegistry/api/v1/visas/verify}
@@ -208,6 +211,8 @@ services:
     depends_on:
       ss2:
         condition: service_started
+      health-exchange-api:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
       interval: 15s
