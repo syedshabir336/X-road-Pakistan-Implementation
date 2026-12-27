@@ -1,4 +1,6 @@
 import importlib.util
+import hashlib
+import hmac
 import tempfile
 import uuid
 from datetime import datetime, timezone
@@ -91,10 +93,8 @@ def test_vehicle_transfer_updates_platform_registry_only_after_verified_review(m
                 "party_reference": party, "provider_reference": "SYNTH-PROVIDER-1",
                 "outcome": "VERIFIED", "verified_at": datetime.now(timezone.utc).isoformat(),
             }
-            event["signature"] = app.biometric_signature(
-                event["event_id"], ref, party, event["provider_reference"],
-                event["outcome"], event["verified_at"]
-            )
+            signed = "|".join((event["event_id"], ref, party, event["provider_reference"], event["outcome"], event["verified_at"]))
+            event["signature"] = hmac.new(b"test-biometric-secret", signed.encode(), hashlib.sha256).hexdigest()
             accepted = client.post(f"/api/v1/transfers/{ref}/biometric-events",
                                    headers=provider, json=event)
             assert accepted.status_code == 201
