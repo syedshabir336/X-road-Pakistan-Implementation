@@ -250,3 +250,8 @@ curl -i \
 The credential identifier above is a placeholder; use a credential created in the synthetic registry. The public response intentionally excludes `student_ref`, identity references, enrollment history, and other student data. The route is public at the application layer; X-Road member authentication and provider ACLs are the inter-organisational access boundary. The existing bearer-key authentication remains required for private registry operations and is not bypassed by X-Road.
 
 This wiring does **not** automatically register the subsystem, import the service, install certificates, or approve consumer ACLs. Those steps must be completed in the running X-Road administration interfaces. The test topology and identifiers are fictional and not a national trust domain.
+
+
+### HEC officer portal
+
+The HEC administration frontend is served directly by the education registry at `http://localhost:8800/hec/` after the registry container is running. It uses HEC-role bearer authentication against the registry API. It is intentionally **not** included in the X-Road service description: X-Road publishes only the public credential-verification operation. Do not expose the officer portal or its administrative APIs as a broadly accessible X-Road service. See [`apps/federal/education-registry/README.md`](../apps/federal/education-registry/README.md) for portal functions and limitations.
