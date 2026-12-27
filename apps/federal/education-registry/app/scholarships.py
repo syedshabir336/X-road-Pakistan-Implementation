@@ -77,7 +77,7 @@ class ScholarshipApply(BaseModel):
     consent_reference: str = Field(min_length=12, max_length=100)
 
 
-def _json_list(value: str) -> list[str]:
+def _utc(value: datetime) -> datetime:\n    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)\n\n\ndef _json_list(value: str) -> list[str]:
     try:
         result = json.loads(value)
         return result if isinstance(result, list) else []
@@ -179,7 +179,7 @@ def publish_scholarship(scholarship_id: str, actor: Actor = Depends(require("HEC
     row = db.get(ScholarshipAnnouncement, scholarship_id)
     if not row:
         raise HTTPException(status_code=404, detail="Scholarship announcement not found.")
-    if row.status != "DRAFT" or row.closes_at <= datetime.now(timezone.utc):
+    if row.status != "DRAFT" or _utc(row.closes_at) <= datetime.now(timezone.utc):
         raise HTTPException(status_code=409, detail="Only an open draft can be published.")
     row.status = "PUBLISHED"
     row.published_at = datetime.now(timezone.utc)
@@ -210,7 +210,7 @@ def apply_for_scholarship(scholarship_id: str, payload: ScholarshipApply, actor:
     if not scholarship or scholarship.status != "PUBLISHED":
         raise HTTPException(status_code=404, detail="Published scholarship not found.")
     now = datetime.now(timezone.utc)
-    closes_at = scholarship.closes_at.replace(tzinfo=timezone.utc) if scholarship.closes_at.tzinfo is None else scholarship.closes_at.astimezone(timezone.utc)
+    closes_at = _utc(scholarship.closes_at)
     if closes_at <= now:
         raise HTTPException(status_code=409, detail="The scholarship application window has closed.")
     if db.scalar(select(ScholarshipApplication).where(
