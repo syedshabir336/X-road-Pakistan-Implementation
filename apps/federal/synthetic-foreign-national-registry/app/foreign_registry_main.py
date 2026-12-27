@@ -108,8 +108,8 @@ def verify_province(p:ProvinceQuery,ctx=Depends(caller_context)):
    record=d.execute("SELECT valid_from,valid_until,person_ref FROM foreign_provincial_records WHERE registration_fp=?",(fp("PROV:"+p.province_code+":"+p.registration_reference),)).fetchone()
    person=d.execute("SELECT status FROM foreign_persons WHERE person_ref=?",(record["person_ref"],)).fetchone() if record else None
    passport=d.execute("SELECT status,expiry FROM foreign_passport_records WHERE passport_fp=?",(record["passport_fp"],)).fetchone() if record else None
-  if record and date.fromisoformat(record["valid_from"])>date.today(): status="NOT_YET_VALID"
-  if record and date.fromisoformat(record["valid_until"])<date.today(): status="EXPIRED"
+  if record and status=="ACTIVE" and date.fromisoformat(record["valid_from"])>date.today(): status="NOT_YET_VALID"
+  if record and status=="ACTIVE" and date.fromisoformat(record["valid_until"])<date.today(): status="EXPIRED"
   if person and person["status"]!="ACTIVE": status="SUSPENDED"
   if passport and (passport["status"]!="ACTIVE" or date.fromisoformat(passport["expiry"])<date.today()): status="SUSPENDED"
  audit(ctx,"ProvincialForeignerRegistration",status)
