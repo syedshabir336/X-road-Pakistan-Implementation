@@ -56,7 +56,7 @@ jobs:
         working-directory: apps/federal/pmdc-registry
         run: |
           pip install -r requirements.txt pytest httpx
-          pytest -q
+          PYTHONPATH=. pytest -q
       - name: Test PEC national engineer registry
         working-directory: apps/federal/pec-registry
         run: |
