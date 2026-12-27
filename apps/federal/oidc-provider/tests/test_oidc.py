@@ -93,7 +93,11 @@ def test_signing_key_rotation_publishes_old_and_new_keys_and_accepts_old_token(t
     monkeypatch.setenv("OIDC_BOOTSTRAP_USERS", "[]")
     with TestClient(api.app) as client:
         old_kid = api.KID
-        old_token = api.sign({"iss": api.ISSUER, "sub": "rotation-test", "aud": api.AUDIENCE, "iat": int(api.time.time()), "exp": int(api.time.time()) + 300, "roles": ["PATIENT"]})
+        old_jti = "rotation-session"
+        old_exp = int(api.time.time()) + 300
+        old_token = api.sign({"iss": api.ISSUER, "sub": "rotation-test", "aud": api.AUDIENCE, "iat": int(api.time.time()), "exp": old_exp, "jti": old_jti, "roles": ["PATIENT"]})
+        with api.connect() as db:
+            db.execute("INSERT INTO access_sessions VALUES(?,?,?,?,0)", (old_jti, "rotation-test", api.CLIENT_ID, old_exp))
         archive, new_kid = api.rotate_signing_key(str(tmp_path / "keys"))
         assert new_kid != old_kid
         monkeypatch.setenv("OIDC_PREVIOUS_SIGNING_KEYS", archive)
