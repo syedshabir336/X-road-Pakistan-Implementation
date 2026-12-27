@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from fastapi import FastAPI, Depends
 
+from app.main import app
 from app.xroad_access import (
     SERVICE_ID, XRoadCallerContext, authorize_credential_verification,
     trusted_xroad_context,
@@ -61,3 +62,16 @@ def test_missing_ingress_context_dependency_fails_closed():
     with TestClient(app) as client:
         response = client.get("/probe")
     assert response.status_code == 503
+
+
+def test_client_supplied_xroad_header_cannot_authenticate_request():
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/education/credentials/synthetic-credential-001/public-verification",
+            headers={
+                "X-Road-Client": CLIENT,
+                "X-Road-Purpose": PURPOSE,
+            },
+        )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Trusted X-Road ingress is not configured"
