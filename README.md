@@ -234,3 +234,8 @@ TBD. No license has been selected yet; do not assume the repository is open for 
 ## National health identity and foreign-national registration sandbox
 
 The synthetic National Health Identity registry issues opaque demo NPIs, supports citizen, foreign-national and temporary emergency identity workflows, and models separate NADRA, FIA/immigration and provincial foreigner-registration adapters. It is not connected to government databases and must not receive real identity or patient data. See [NHI registry documentation](apps/federal/health-identity-registry/README.md) and the [Pakistani authority/integration architecture](docs/national-health-identity-architecture.md).
+
+ 
+### Synthetic foreign-national X-Road services
+
+The National Health Identity registry now queries project-owned synthetic passport, visa and provincial foreigner-registration services through the internal X-Road consumer/provider Security Servers (SS2/SS3). See [provider implementation](apps/federal/synthetic-foreign-national-registry/README.md) and [X-Road onboarding instructions](xroad/deployment/foreign-national-xroad-onboarding.md). This simulation has no live dependency on FIA, DGIP, NADRA or provincial police and does not represent official government verification.
