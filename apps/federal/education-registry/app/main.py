@@ -358,6 +358,26 @@ def register_institution(payload: InstitutionIn, actor: Actor = Depends(require(
     return {"institution_id": row.institution_id, "recognition_status": row.recognition_status, "data_classification": "SYNTHETIC"}
 
 
+@app.post("/api/v1/education/institutions/{institution_id}/status")
+def update_institution_status(institution_id: str, payload: RecognitionStatusIn,
+                               actor: Actor = Depends(require("HEC_OFFICER")), db: Session = Depends(db_session)):
+    institution = db.get(Institution, institution_id)
+    if not institution or institution.institution_type != "UNIVERSITY":
+        raise HTTPException(status_code=404, detail="HEC-governed university institution not found")
+    transitions = {"SUSPEND": ("RECOGNIZED", "SUSPENDED"), "REINSTATE": ("SUSPENDED", "RECOGNIZED")}
+    if payload.action not in transitions:
+        raise HTTPException(status_code=422, detail="Action must be SUSPEND or REINSTATE")
+    expected, target = transitions[payload.action]
+    if institution.recognition_status != expected:
+        raise HTTPException(status_code=409, detail=f"Institution must be {expected} before this action")
+    institution.recognition_status = target
+    audit(db, actor, "INSTITUTION_SUSPENDED" if payload.action == "SUSPEND" else "INSTITUTION_REINSTATED",
+          "institution", institution.institution_id,
+          {"from_status": expected, "to_status": target, "reason": payload.reason})
+    db.commit()
+    return {"institution_id": institution.institution_id, "recognition_status": institution.recognition_status}
+
+
 @app.post("/api/v1/education/campuses", status_code=201)
 def submit_university_campus(payload: CampusIn, actor: Actor = Depends(require("UNIVERSITY_REGISTRAR")),
                              db: Session = Depends(db_session)):
@@ -731,6 +751,31 @@ def verify_credential(credential_id: str, payload: VerificationIn, actor: Actor 
     audit(db, actor, "CREDENTIAL_VERIFICATION_DECIDED", "credential", credential_id, {"decision": payload.decision})
     db.commit()
     return {"credential_id": credential_id, "verification_status": credential.verification_status, "verified_at": credential.verified_at}
+
+
+@app.post("/api/v1/education/credentials/{credential_id}/revoke")
+def revoke_credential(credential_id: str, payload: VerificationIn,
+                     actor: Actor = Depends(require("BOARD_OFFICER", "UNIVERSITY_REGISTRAR")),
+                     db: Session = Depends(db_session)):
+    credential = db.get(Credential, credential_id)
+    if not credential:
+        raise HTTPException(status_code=404, detail="Credential not found")
+    issuer = db.get(Institution, credential.issuer_institution_id)
+    expected_role = "BOARD_OFFICER" if issuer and issuer.institution_type == "BISE" else "UNIVERSITY_REGISTRAR" if issuer and issuer.institution_type == "UNIVERSITY" else None
+    if actor.role != expected_role or actor.institution_id != credential.issuer_institution_id:
+        raise HTTPException(status_code=403, detail="Only the issuing institution may revoke its credential")
+    if credential.verification_status == "REVOKED":
+        raise HTTPException(status_code=409, detail="Credential is already revoked")
+    previous_status = credential.verification_status
+    credential.verification_status = "REVOKED"
+    credential.verified_by = actor.actor_id
+    credential.verified_at = datetime.now(timezone.utc)
+    credential.verification_reason = payload.reason
+    audit(db, actor, "CREDENTIAL_REVOKED", "credential", credential_id,
+          {"previous_status": previous_status, "reason": payload.reason})
+    db.commit()
+    return {"credential_id": credential_id, "verification_status": credential.verification_status,
+            "revoked_at": credential.verified_at}
 
 
 @app.get("/api/v1/education/students/{student_ref}/history")
