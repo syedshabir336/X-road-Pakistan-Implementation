@@ -44,10 +44,10 @@ Start with `docker compose up --build education-registry-api`. OpenAPI documenta
 |---|---|---|
 | POST | `/api/v1/education/institutions` | NATIONAL_ADMIN |
 | POST/GET | `/api/v1/education/campuses` | UNIVERSITY_REGISTRAR (submit/list own); HEC_OFFICER (list all) |
-| POST | `/api/v1/education/campuses/{id}/decision` | HEC_OFFICER |
+| POST | `/api/v1/education/campuses/{id}/decision` | HEC_OFFICER (initial approval/rejection) |\n| POST | `/api/v1/education/campuses/{id}/status` | HEC_OFFICER (suspend/reinstate) |
 | POST | `/api/v1/education/program-recognitions` | UNIVERSITY_REGISTRAR (submit) |
 | GET | `/api/v1/education/program-recognitions` | Owning university; HEC (all) |
-| POST | `/api/v1/education/program-recognitions/{id}/decision` | HEC_OFFICER |
+| POST | `/api/v1/education/program-recognitions/{id}/decision` | HEC_OFFICER (initial approval/rejection) |\n| POST | `/api/v1/education/program-recognitions/{id}/status` | HEC_OFFICER (suspend/reinstate) |
 | POST | `/api/v1/education/students` | SCHOOL_REGISTRAR, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/enrollments` | SCHOOL_REGISTRAR, BOARD_OFFICER, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/enrollments/{id}/events` | Owning school/university |
@@ -61,7 +61,7 @@ Start with `docker compose up --build education-registry-api`. OpenAPI documenta
 
 ## HEC program and campus recognition workflow
 
-A university registrar submits a synthetic recognition record for a campus and program code/title, level, and validity period. An HEC officer records one APPROVED or REJECTED decision with a reason. University enrollment creation is blocked unless an approved record for the same institution, program title, and level covers the enrollment start date. Campus and program codes are retained for the recognition record and audit trail; the current enrollment payload does not yet select a campus code, so enforcement is institution/program-level rather than campus-specific. A future iteration should bind each enrollment to a registered campus identifier before claiming campus-level enforcement.
+A university registrar submits a synthetic recognition record for an HEC-approved campus and program code/title, level, and validity period. An HEC officer records one APPROVED or REJECTED initial decision with a reason. HEC can subsequently suspend an approved campus or program recognition, then reinstate a suspended record with a reason. New university enrollments require an approved campus and an approved program recognition for that same campus, title, and level covering the enrollment start date. Suspended campuses and programs cannot authorize new enrollments. Existing records are retained. Recognition listing reports an approved record as EXPIRED when its valid_until date has passed; expiry does not erase or rewrite its original decision. After expiry, a university may submit a new recognition record as a renewal, subject to a fresh HEC decision. Only one pending or currently effective approved recognition for a campus/program code may exist at a time. Every suspension and reinstatement is appended to the audit log.
 
 | Method | Endpoint | Access |
 |---|---|---|
@@ -69,7 +69,7 @@ A university registrar submits a synthetic recognition record for a campus and p
 | GET | /api/v1/education/program-recognitions | Owning UNIVERSITY_REGISTRAR; HEC_OFFICER (all) |
 | POST | /api/v1/education/program-recognitions/{id}/decision | HEC_OFFICER |
 
-## University semester and graduation workflow
+### HEC suspension and renewal controls\n\n| Method | Endpoint | Access |\n|---|---|---|\n| POST | `/api/v1/education/campuses/{id}/status` | HEC_OFFICER (`SUSPEND` / `REINSTATE`) |\n| POST | `/api/v1/education/program-recognitions/{id}/status` | HEC_OFFICER (`SUSPEND` / `REINSTATE`) |\n\nStatus changes require a reason and are recorded as separate audit events. Repeated or invalid transitions are rejected. Expired approvals remain visible in history, and renewal creates a new pending record rather than overwriting the prior approval.\n\n## University semester and graduation workflow
 
 University registrars can record one result per academic period with attempted/earned credits, GPA (0–4), and academic standing. A graduation assessment computes earned credits and credit-weighted cumulative GPA against institution-supplied thresholds (defaults: 120 credits and 2.0 CGPA). A degree credential cannot be issued until a current assessment is ELIGIBLE. Recording a later semester result supersedes previous graduation assessments; the university must reassess before degree issuance. These thresholds are configurable demo rules, not a claim about every HEC program or university policy.
 
