@@ -275,6 +275,9 @@ class VerificationIn(BaseModel):
     decision: str
     reason: str = Field(min_length=5, max_length=500)
 
+class CredentialRevocationIn(BaseModel):
+    reason: str = Field(min_length=5, max_length=500)
+
 
 class UniversitySemesterIn(BaseModel):
     academic_period: str = Field(min_length=3, max_length=32)
@@ -754,7 +757,7 @@ def verify_credential(credential_id: str, payload: VerificationIn, actor: Actor 
 
 
 @app.post("/api/v1/education/credentials/{credential_id}/revoke")
-def revoke_credential(credential_id: str, payload: VerificationIn,
+def revoke_credential(credential_id: str, payload: CredentialRevocationIn,
                      actor: Actor = Depends(require("BOARD_OFFICER", "UNIVERSITY_REGISTRAR")),
                      db: Session = Depends(db_session)):
     credential = db.get(Credential, credential_id)
