@@ -1,0 +1,51 @@
+# National Education Records — synthetic demonstrator
+
+Independent, synthetic-data proof of concept for a federated Pakistani education record lifecycle. It is not an official HEC, IBCC, BISE, school, university, or government system and has no live institutional integrations.
+
+## Authority boundaries
+
+- Schools and universities create their own student enrollment records and append academic events.
+- BISE-authorized board operators issue Matric and Intermediate examination credentials.
+- University registrars issue transcripts, degrees, and diplomas for their own enrollments.
+- IBCC officers decide verification of board-issued credentials in this demonstrator.
+- HEC officers decide verification of university-issued credentials in this demonstrator.
+- The original institution remains the source of truth. A submitted credential is **PENDING** until the relevant authority makes a recorded decision.
+- The API deliberately accepts only reserved `SYN-STU-` and `SYN-SUBJECT-` identifiers. It does not accept or store CNICs.
+
+## Run locally
+
+```bash
+cd apps/federal/education-registry
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+export EDUCATION_API_KEYS='{"demo-admin":{"actor_id":"demo-admin","role":"NATIONAL_ADMIN"}}'
+uvicorn app.main:app --reload
+```
+
+The API starts with an isolated SQLite database by default. Configure `EDUCATION_DATABASE_URL` for another database. API keys are configured as JSON mapping opaque bearer tokens to `actor_id`, `role`, and (for institution-bound users) `institution_id`. Never use sample keys or SQLite defaults with real data.\n\n### Docker Compose\n\nThe root `compose.yaml` includes `education-registry-api` on the X-Road network with a dedicated persistent volume and loopback-only port `8800`. Set `EDUCATION_API_KEYS` in the root `.env` file before starting Compose; Compose intentionally refuses to start the service without it. Example synthetic-only local configuration:\n\n```dotenv\nEDUCATION_API_KEYS={"demo-admin":{"actor_id":"demo-admin","role":"NATIONAL_ADMIN"}}\n```\n\nStart with `docker compose up --build education-registry-api`. OpenAPI documentation is available at `http://127.0.0.1:8800/docs`. This is network placement only: X-Road member registration, service ACLs, client authentication, and service-description configuration are not yet implemented. The CI workflow at `.github/workflows/national-education-registry.yml` installs dependencies, compiles the app, and runs the API tests.
+
+## Roles
+
+`NATIONAL_ADMIN`, `SCHOOL_REGISTRAR`, `BOARD_OFFICER`, `IBCC_OFFICER`, `UNIVERSITY_REGISTRAR`, `HEC_OFFICER`.
+
+## Initial endpoints
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/v1/education/institutions` | NATIONAL_ADMIN |
+| POST | `/api/v1/education/students` | SCHOOL_REGISTRAR, UNIVERSITY_REGISTRAR |
+| POST | `/api/v1/education/enrollments` | SCHOOL_REGISTRAR, BOARD_OFFICER, UNIVERSITY_REGISTRAR |
+| POST | `/api/v1/education/enrollments/{id}/events` | Owning school/university |
+| POST | `/api/v1/education/credentials` | BOARD_OFFICER, UNIVERSITY_REGISTRAR |
+| POST | `/api/v1/education/credentials/{id}/verify` | IBCC_OFFICER or HEC_OFFICER, according to issuer |
+| GET | `/api/v1/education/students/{ref}/history` | NATIONAL_ADMIN (all); institution registrars (their own institution only) |
+| GET | `/api/v1/education/credentials/{id}/public-verification` | Public, minimal response |
+| GET | `/api/v1/education/audit` | NATIONAL_ADMIN |
+
+## Data model
+
+Institution → Student → Enrollment → append-only academic events → issued credential → authority verification decision. The student identity subject reference is an opaque synthetic link, not a CNIC. The national education history is assembled from custodian-owned records; it is not a central authority to silently edit school or university source records.
+
+## Production gates — not implemented
+
+This service is a starting demonstrator, not production-ready. Before real data or government connectivity: formal legal mandate and data-sharing agreements; privacy impact assessment and retention policy; institution onboarding and authoritative recognition registries; robust OIDC/mTLS service identity and X-Road member/service ACL integration; per-institution database isolation or row-level authorization; student/guardian consent and access delegation; immutable/WORM audit storage; cryptographic issuer signatures and key rotation; formal credential schemas and revocation/correction workflows; Alembic migrations; backups, monitoring, incident response, penetration testing, and independent security review. The current `create_all` startup is demo-only and must be replaced by reviewed migrations. The API-key header mechanism is a local development shim, not production authentication.
