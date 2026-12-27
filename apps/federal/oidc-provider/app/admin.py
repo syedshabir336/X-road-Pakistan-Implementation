@@ -16,7 +16,7 @@ def main():
     sub=parser.add_subparsers(dest="command",required=True)
     user=sub.add_parser("create-user");user.add_argument("--username",required=True);user.add_argument("--display-name",required=True);user.add_argument("--roles",nargs="+",required=True);user.add_argument("--claims",default="{}")
     disable_user=sub.add_parser("disable-user");disable_user.add_argument("--username",required=True)
-    reset_password=sub.add_parser("reset-password",help="Reset a user's password and revoke outstanding refresh credentials")
+    reset_password=sub.add_parser("reset-password",help="Reset a user's password and revoke active sessions and outstanding credentials")
     reset_password.add_argument("--username",required=True)
     revoke_sessions=sub.add_parser("revoke-sessions",help="Immediately revoke all sessions and outstanding credentials for a user")
     revoke_sessions.add_argument("--username",required=True)
@@ -79,7 +79,7 @@ def main():
             c.execute("DELETE FROM mfa_pending WHERE sub=?",(user["sub"],))
             c.execute("UPDATE access_sessions SET revoked=1 WHERE sub=?",(user["sub"],))
         oidc.audit(user["sub"],"PASSWORD_RESET_BY_ADMIN","SUCCESS")
-        print("Password reset. Existing refresh credentials, authorization codes, and pending MFA challenges were revoked.")
+        print("Password reset. Existing access sessions, refresh credentials, authorization codes, and pending MFA challenges were revoked.")
     elif args.command=="create-client":
         try: claims=json.loads(args.claims)
         except json.JSONDecodeError: parser.error("--claims must be valid JSON.")
@@ -143,7 +143,7 @@ def main():
             c.execute("UPDATE refresh SET used=1 WHERE sub=?",(user["sub"],))
             c.execute("DELETE FROM codes WHERE sub=?",(user["sub"],))
         oidc.audit(user["sub"],"MFA_DISABLED_BY_ADMIN","SUCCESS")
-        print("MFA disabled. For privileged roles, subsequent login remains blocked until MFA is re-enrolled.")
+        print("MFA disabled; existing sessions and credentials were revoked. For privileged roles, subsequent login remains blocked until MFA is re-enrolled.")
     elif args.command=="rotate-signing-key":
         archive,new_kid=oidc.rotate_signing_key(args.archive_dir)
         oidc.audit("local-admin","SIGNING_KEY_ROTATED","SUCCESS")
