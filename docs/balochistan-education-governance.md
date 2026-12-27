@@ -25,7 +25,7 @@ Status: synthetic pilot architecture; not an official government system or legal
 5. The issuing BISE verifies a BISE credential against its own register. IBCC attestation and equivalence are separate decisions and have separate case records.
 6. The issuing university verifies its transcript/degree against its own academic records. HEC degree attestation is a separate decision and has a separate case record.
 7. Revocation of an issuer credential invalidates linked attestation/equivalence cases, while preserving the audit trail.
-8. BBISE and BBTE are distinct examination authorities. IBCC's published attestation rules cover eligible BISE and Board of Technical Education awards; the current API pilot models BBISE SSC/HSSC credentials only. BBTE/technical-diploma issuer verification and IBCC attestation are a separately scoped next integration.
+8. BBISE and BBTE are distinct examination authorities. The pilot models BBISE SSC/HSSC credentials and a bounded BBTE technical pathway for DAE/D.Com diplomas. BBTE operators issue and verify only credentials linked to BBTE-owned technical enrollments. Eligible BBTE diplomas may enter a separate IBCC attestation case after issuer verification; this does not automatically grant equivalence. The technical pathway is synthetic and does not establish an official BBTE integration or decide real-world eligibility.
 9. HEC recognition of an institution/campus/programme is not the same thing as professional accreditation by a statutory accreditation council. Those councils remain separate future integrations.
 
 ## Balochistan scope provisioning
@@ -54,5 +54,6 @@ These are technical controls for a synthetic demonstrator. They do not themselve
 
 - The source references above describe institutional mandates and published procedures; they do not constitute legal advice or a full provincial organogram.
 - The current district list and DEO reporting lines must be validated against current Balochistan notifications before seeding official institutions.
+- The BBTE pilot supports only synthetic DAE and D.Com diplomas. Other technical awards, examination schemes, and IBCC equivalence pathways require separate rule validation before implementation.
 - The pilot uses synthetic identifiers and synthetic records only. No live government systems or institutional databases are connected.
 - The demo API-key mechanism is not production authentication. Production requires formal data-sharing agreements, approved legal basis, privacy/security review, strong identity and access management, signed credentials, retention controls and independent security assessment.

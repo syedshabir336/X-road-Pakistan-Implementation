@@ -473,7 +473,7 @@ def hec_audit_log(actor: Actor = Depends(require("HEC_OFFICER")), db: Session = 
 
 @app.post("/api/v1/education/institutions", status_code=201)
 def register_institution(payload: InstitutionIn, actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = Depends(db_session)):
-    if payload.institution_type not in {"SCHOOL", "PRIVATE_SCHOOL", "DISTRICT_EDUCATION_OFFICE", "BISE", "IBCC", "UNIVERSITY", "HEC"}:
+    if payload.institution_type not in {"SCHOOL", "PRIVATE_SCHOOL", "DISTRICT_EDUCATION_OFFICE", "BISE", "BBTE", "IBCC", "UNIVERSITY", "HEC"}:
         raise HTTPException(status_code=422, detail="Unsupported institution type")
     if payload.recognition_status not in {"PENDING", "RECOGNIZED", "SUSPENDED"}:
         raise HTTPException(status_code=422, detail="Invalid recognition status")
@@ -744,11 +744,11 @@ def register_student(payload: StudentIn, actor: Actor = Depends(require("SCHOOL_
 
 @app.post("/api/v1/education/enrollments", status_code=201)
 def create_enrollment(payload: EnrollmentIn, actor: Actor = Depends(require("SCHOOL_REGISTRAR", "BOARD_OFFICER", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
-    allowed_institutions = {"SCHOOL"} if actor.role == "SCHOOL_REGISTRAR" else {"BISE"} if actor.role == "BOARD_OFFICER" else {"UNIVERSITY"}
+    allowed_institutions = {"SCHOOL"} if actor.role == "SCHOOL_REGISTRAR" else {"BISE", "BBTE"} if actor.role == "BOARD_OFFICER" else {"UNIVERSITY"}
     institution = owned_institution(db, actor, allowed_institutions)
     if not db.get(Student, payload.student_ref):
         raise HTTPException(status_code=404, detail="Student not found")
-    allowed_levels = ({"PRIMARY", "MIDDLE", "MATRIC", "INTERMEDIATE"} if institution.institution_type == "SCHOOL" else {"MATRIC", "INTERMEDIATE"} if institution.institution_type == "BISE" else {"UNDERGRADUATE", "POSTGRADUATE", "DOCTORAL"})
+    allowed_levels = ({"PRIMARY", "MIDDLE", "MATRIC", "INTERMEDIATE"} if institution.institution_type == "SCHOOL" else {"MATRIC", "INTERMEDIATE"} if institution.institution_type == "BISE" else {"DAE", "D_COM"} if institution.institution_type == "BBTE" else {"UNDERGRADUATE", "POSTGRADUATE", "DOCTORAL"})
     if payload.level not in allowed_levels:
         raise HTTPException(status_code=422, detail="Education level is not valid for this institution type")
     if institution.institution_type == "UNIVERSITY":
@@ -878,18 +878,30 @@ def assess_graduation(enrollment_id: str, payload: GraduationAssessmentIn,
 
 @app.post("/api/v1/education/credentials", status_code=201)
 def issue_credential(payload: CredentialIn, actor: Actor = Depends(require("BOARD_OFFICER", "UNIVERSITY_REGISTRAR")), db: Session = Depends(db_session)):
-    allowed = {"BISE"} if actor.role == "BOARD_OFFICER" else {"UNIVERSITY"}
+    allowed = {"BISE", "BBTE"} if actor.role == "BOARD_OFFICER" else {"UNIVERSITY"}
     institution = owned_institution(db, actor, allowed)
     enrollment = db.get(Enrollment, payload.enrollment_id)
     if not enrollment:
         raise HTTPException(status_code=404, detail="Enrollment not found")
     if actor.role == "BOARD_OFFICER":
-        if enrollment.institution_id != institution.institution_id or enrollment.level not in {"MATRIC", "INTERMEDIATE"} or payload.credential_type not in {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"}:
-            raise HTTPException(status_code=403, detail="Boards may issue Matric/Intermediate credentials only for eligible school records")
-        if payload.credential_type == "MATRIC_CERTIFICATE" and enrollment.level != "MATRIC":
-            raise HTTPException(status_code=422, detail="Matric credential requires a Matric enrollment")
-        if payload.credential_type == "INTERMEDIATE_CERTIFICATE" and enrollment.level != "INTERMEDIATE":
-            raise HTTPException(status_code=422, detail="Intermediate credential requires an Intermediate enrollment")
+        if enrollment.institution_id != institution.institution_id:
+            raise HTTPException(status_code=403, detail="Board may issue credentials only for its own examination enrollments")
+        if institution.institution_type == "BISE":
+            if enrollment.level not in {"MATRIC", "INTERMEDIATE"} or payload.credential_type not in {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"}:
+                raise HTTPException(status_code=403, detail="BISE may issue only its own Matric/Intermediate examination credentials")
+            if payload.credential_type == "MATRIC_CERTIFICATE" and enrollment.level != "MATRIC":
+                raise HTTPException(status_code=422, detail="Matric credential requires a Matric enrollment")
+            if payload.credential_type == "INTERMEDIATE_CERTIFICATE" and enrollment.level != "INTERMEDIATE":
+                raise HTTPException(status_code=422, detail="Intermediate credential requires an Intermediate enrollment")
+        elif institution.institution_type == "BBTE":
+            if enrollment.level not in {"DAE", "D_COM"} or payload.credential_type not in {"DAE_DIPLOMA", "D_COM_DIPLOMA"}:
+                raise HTTPException(status_code=403, detail="BBTE may issue only its supported technical diploma credentials")
+            if payload.credential_type == "DAE_DIPLOMA" and enrollment.level != "DAE":
+                raise HTTPException(status_code=422, detail="DAE diploma requires a DAE enrollment")
+            if payload.credential_type == "D_COM_DIPLOMA" and enrollment.level != "D_COM":
+                raise HTTPException(status_code=422, detail="D.Com diploma requires a D.Com enrollment")
+        else:
+            raise HTTPException(status_code=403, detail="Board officer must be bound to a BISE or BBTE issuer")
     elif enrollment.institution_id != institution.institution_id or payload.credential_type not in {"TRANSCRIPT", "DEGREE", "DIPLOMA"}:
         raise HTTPException(status_code=403, detail="University may issue credentials only for its own enrollments")
     elif payload.credential_type == "DEGREE":
@@ -915,7 +927,7 @@ def verify_credential(credential_id: str, payload: VerificationIn, actor: Actor 
     if not credential:
         raise HTTPException(status_code=404, detail="Credential not found")
     issuer = db.get(Institution, credential.issuer_institution_id)
-    expected_role = "BOARD_OFFICER" if issuer and issuer.institution_type == "BISE" else "UNIVERSITY_REGISTRAR" if issuer and issuer.institution_type == "UNIVERSITY" else None
+    expected_role = "BOARD_OFFICER" if issuer and issuer.institution_type in {"BISE", "BBTE"} else "UNIVERSITY_REGISTRAR" if issuer and issuer.institution_type == "UNIVERSITY" else None
     if actor.role != expected_role or actor.institution_id != credential.issuer_institution_id:
         raise HTTPException(status_code=403, detail="Only the issuing board or university may verify its own source record")
     if payload.decision not in {"VERIFIED", "REJECTED"}:
@@ -939,7 +951,7 @@ def revoke_credential(credential_id: str, payload: CredentialRevocationIn,
     if not credential:
         raise HTTPException(status_code=404, detail="Credential not found")
     issuer = db.get(Institution, credential.issuer_institution_id)
-    expected_role = "BOARD_OFFICER" if issuer and issuer.institution_type == "BISE" else "UNIVERSITY_REGISTRAR" if issuer and issuer.institution_type == "UNIVERSITY" else None
+    expected_role = "BOARD_OFFICER" if issuer and issuer.institution_type in {"BISE", "BBTE"} else "UNIVERSITY_REGISTRAR" if issuer and issuer.institution_type == "UNIVERSITY" else None
     if actor.role != expected_role or actor.institution_id != credential.issuer_institution_id:
         raise HTTPException(status_code=403, detail="Only the issuing institution may revoke its credential")
     if credential.verification_status == "REVOKED":
@@ -1057,9 +1069,9 @@ def _submit_authority_case(payload: AuthorityCaseIn, actor: Actor, db: Session, 
     if not credential or credential.student_ref != actor.student_ref:
         raise HTTPException(status_code=404, detail="Credential not found for this student")
     issuer = db.get(Institution, credential.issuer_institution_id)
-    allowed_types = ({"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"} if authority == "IBCC"
+    allowed_types = ({"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE", "DAE_DIPLOMA", "D_COM_DIPLOMA"} if authority == "IBCC"
                      else {"TRANSCRIPT", "DEGREE", "DIPLOMA"})
-    allowed_issuers = {"BISE"} if authority == "IBCC" else {"UNIVERSITY"}
+    allowed_issuers = {"BISE", "BBTE"} if authority == "IBCC" else {"UNIVERSITY"}
     if not issuer or issuer.institution_type not in allowed_issuers or credential.credential_type not in allowed_types:
         raise HTTPException(status_code=422, detail=f"{authority} attestation requires a credential within that authority's remit")
     if credential.verification_status != "VERIFIED":
@@ -1113,6 +1125,32 @@ def _decide_authority_case(case_id: str, payload: AuthorityCaseDecisionIn, actor
     return {"case_id": row.case_id, "authority": authority, "status": row.status, "decision_at": row.decision_at}
 
 
+@app.get("/api/v1/education/ibcc/technical-credentials")
+def list_ibcc_technical_credentials(actor: Actor = Depends(require("IBCC_OFFICER")), db: Session = Depends(db_session)):
+    """List BBTE-issued DAE/D.Com credentials for IBCC review, without student identifiers."""
+    rows = db.execute(
+        select(Credential, Institution)
+        .join(Institution, Credential.issuer_institution_id == Institution.institution_id)
+        .where(
+            Institution.institution_type == "BBTE",
+            Credential.credential_type.in_({"DAE_DIPLOMA", "D_COM_DIPLOMA"}),
+        )
+        .order_by(Credential.award_date.desc())
+        .limit(500)
+    ).all()
+    return [{
+        "credential_id": credential.credential_id,
+        "credential_type": credential.credential_type,
+        "title": credential.title,
+        "credential_number": credential.credential_number,
+        "issuer": institution.name,
+        "issuer_institution_id": institution.institution_id,
+        "award_date": credential.award_date,
+        "verification_status": credential.verification_status,
+        "verification_reason": credential.verification_reason,
+    } for credential, institution in rows]
+
+
 @app.post("/api/v1/education/ibcc/attestations", status_code=201)
 def submit_ibcc_attestation(payload: AuthorityCaseIn, actor: Actor = Depends(require("STUDENT")), db: Session = Depends(db_session)):
     return _submit_authority_case(payload, actor, db, "IBCC")
@@ -1152,7 +1190,7 @@ def submit_ibcc_application(payload: IBCCApplicationIn, actor: Actor = Depends(r
         raise HTTPException(status_code=404, detail="Credential not found for this student")
     issuer = db.get(Institution, credential.issuer_institution_id)
     if not issuer or issuer.institution_type != "BISE" or credential.credential_type not in {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"}:
-        raise HTTPException(status_code=422, detail="IBCC equivalence applications require a Matric or Intermediate board credential")
+        raise HTTPException(status_code=422, detail="IBCC equivalence applications in this pilot are limited to BISE Matric/Intermediate credentials")
     if credential.verification_status != "VERIFIED":
         raise HTTPException(status_code=409, detail="Board credential must be verified before equivalence application")
     existing = db.scalar(select(IBCCApplication).where(IBCCApplication.credential_id == payload.credential_id, IBCCApplication.status == "PENDING"))
@@ -1385,11 +1423,12 @@ def list_school_enrollments(actor: Actor = Depends(require("SCHOOL_REGISTRAR")),
 
 @app.get("/api/v1/education/board/enrollments")
 def list_board_enrollments(actor: Actor = Depends(require("BOARD_OFFICER")), db: Session = Depends(db_session)):
-    """List only examination enrollments owned by the authenticated BISE."""
-    institution = owned_institution(db, actor, {"BISE"})
+    """List only examination enrollments owned by the authenticated BISE or BBTE."""
+    institution = owned_institution(db, actor, {"BISE", "BBTE"})
+    levels = {"MATRIC", "INTERMEDIATE"} if institution.institution_type == "BISE" else {"DAE", "D_COM"}
     rows = db.scalars(select(Enrollment).where(
         Enrollment.institution_id == institution.institution_id,
-        Enrollment.level.in_({"MATRIC", "INTERMEDIATE"})
+        Enrollment.level.in_(levels)
     ).order_by(Enrollment.start_date.desc()).limit(500)).all()
     return [{
         "enrollment_id": row.enrollment_id,
@@ -1405,11 +1444,12 @@ def list_board_enrollments(actor: Actor = Depends(require("BOARD_OFFICER")), db:
 
 @app.get("/api/v1/education/board/credentials")
 def list_board_credentials(actor: Actor = Depends(require("BOARD_OFFICER")), db: Session = Depends(db_session)):
-    """List credentials issued by this BISE only; never expose student identity details."""
-    institution = owned_institution(db, actor, {"BISE"})
+    """List credentials issued by this BISE or BBTE only; never expose student identity details."""
+    institution = owned_institution(db, actor, {"BISE", "BBTE"})
+    credential_types = {"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"} if institution.institution_type == "BISE" else {"DAE_DIPLOMA", "D_COM_DIPLOMA"}
     rows = db.scalars(select(Credential).where(
         Credential.issuer_institution_id == institution.institution_id,
-        Credential.credential_type.in_({"MATRIC_CERTIFICATE", "INTERMEDIATE_CERTIFICATE"})
+        Credential.credential_type.in_(credential_types)
     ).order_by(Credential.award_date.desc()).limit(500)).all()
     return [{
         "credential_id": row.credential_id,
