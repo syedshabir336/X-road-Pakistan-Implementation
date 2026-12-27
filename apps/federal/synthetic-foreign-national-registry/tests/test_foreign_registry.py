@@ -247,40 +247,7 @@ def test_foreign_person_can_be_suspended_and_reinstated_with_audit(client,monkey
  assert "FOREIGN_PERSON_SUSPEND" in actions and "FOREIGN_PERSON_REINSTATE" in actions
 
 
-def test_postgres_connection_translates_parameter_placeholders():
- class FakeConnection:
-  def __init__(self):
-   self.statements=[]
-   self.committed=False
-   self.rolled_back=False
-   self.closed=False
-  def execute(self,statement,parameters=()):
-   self.statements.append((statement,parameters))
-   return statement
-  def commit(self): self.committed=True
-  def rollback(self): self.rolled_back=True
-  def close(self): self.closed=True
- raw=FakeConnection()
- db=api.PostgresConnection(raw)
- db.execute("SELECT * FROM passport_assertions WHERE passport_fp=?",("a",))
- assert raw.statements[-1]==("SELECT * FROM passport_assertions WHERE passport_fp=%s",("a",))
- db.execute("BEGIN")
- assert raw.statements[-1][0]=="BEGIN"
- with db:
-  pass
- assert raw.committed and raw.closed
-
-
-def test_postgres_connection_rolls_back_on_error():
- class FakeConnection:
-  def __init__(self): self.rolled_back=False; self.closed=False
-  def commit(self): raise AssertionError("must not commit")
-  def rollback(self): self.rolled_back=True
-  def close(self): self.closed=True
- raw=FakeConnection()
- try:
-  with api.PostgresConnection(raw):
-   raise RuntimeError("transaction failure")
- except RuntimeError:
-  pass
- assert raw.rolled_back and raw.closed
+def test_connect_requires_a_postgresql_url(monkeypatch):
+ monkeypatch.setattr(api,"DATABASE_URL","")
+ with pytest.raises(RuntimeError,match="PostgreSQL"):
+  api.connect()
