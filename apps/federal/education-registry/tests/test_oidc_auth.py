@@ -6,6 +6,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import HTTPException
 from app import main as api
 
+real_oidc_session_is_active = api.oidc_session_is_active
+
 class StubJwks:
     def __init__(self,key): self.key=key
     def get_signing_key_from_jwt(self,token): return SimpleNamespace(key=self.key)
@@ -61,4 +63,4 @@ def test_introspection_rejects_oversized_or_invalid_responses(oidc, monkeypatch,
     monkeypatch.setattr(api, "OIDC_INTROSPECTION_CLIENT_ID", "client")
     monkeypatch.setattr(api, "OIDC_INTROSPECTION_CLIENT_SECRET", "secret")
     monkeypatch.setattr(api.urllib.request, "urlopen", lambda request, timeout: Response())
-    assert api.oidc_session_is_active("opaque-token") is expected
+    assert real_oidc_session_is_active("opaque-token") is expected
