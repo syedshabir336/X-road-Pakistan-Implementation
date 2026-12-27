@@ -25,7 +25,12 @@ def oidc_session_is_active(raw):
         credentials=base64.b64encode((OIDC_INTROSPECTION_CLIENT_ID+":"+OIDC_INTROSPECTION_CLIENT_SECRET).encode()).decode()
         body=urllib.parse.urlencode({"token":raw}).encode()
         request=urllib.request.Request(OIDC_INTROSPECTION_URL,data=body,headers={"Authorization":"Basic "+credentials,"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"})
-        with urllib.request.urlopen(request,timeout=2) as response: result=json.loads(response.read().decode())
+        with urllib.request.urlopen(request,timeout=2) as response: content_type=response.headers.get("Content-Type","").split(";",1)[0].strip().lower()
+            if content_type!="application/json": return False
+            payload=response.read(65537)
+            if len(payload)>65536: return False
+            result=json.loads(payload.decode("utf-8"))
+        if not isinstance(result,dict): return False
         return result.get("active") is True
     except Exception: return False
 DOC_TYPES={"CNIC","NICOP","CRC","POC","PASSPORT","ALIEN_REGISTRATION"}
