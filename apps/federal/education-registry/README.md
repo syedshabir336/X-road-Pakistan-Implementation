@@ -22,7 +22,17 @@ export EDUCATION_API_KEYS='{"demo-admin":{"actor_id":"demo-admin","role":"NATION
 uvicorn app.main:app --reload
 ```
 
-The API starts with an isolated SQLite database by default. Configure `EDUCATION_DATABASE_URL` for another database. API keys are configured as JSON mapping opaque bearer tokens to `actor_id`, `role`, and (for institution-bound users) `institution_id`. Never use sample keys or SQLite defaults with real data.\n\n### Docker Compose\n\nThe root `compose.yaml` includes `education-registry-api` on the X-Road network with a dedicated persistent volume and loopback-only port `8800`. Set `EDUCATION_API_KEYS` in the root `.env` file before starting Compose; Compose intentionally refuses to start the service without it. Example synthetic-only local configuration:\n\n```dotenv\nEDUCATION_API_KEYS={"demo-admin":{"actor_id":"demo-admin","role":"NATIONAL_ADMIN"}}\n```\n\nStart with `docker compose up --build education-registry-api`. OpenAPI documentation is available at `http://127.0.0.1:8800/docs`. This is network placement only: X-Road member registration, service ACLs, client authentication, and service-description configuration are not yet implemented. The CI workflow at `.github/workflows/national-education-registry.yml` installs dependencies, compiles the app, and runs the API tests.
+The API starts with an isolated SQLite database by default. Configure `EDUCATION_DATABASE_URL` for another database. API keys are configured as JSON mapping opaque bearer tokens to `actor_id`, `role`, and (for institution-bound users) `institution_id`. Never use sample keys or SQLite defaults with real data.
+
+### Docker Compose
+
+The root `compose.yaml` includes `education-registry-api` on the X-Road network with a dedicated persistent volume and loopback-only port `8800`. Set `EDUCATION_API_KEYS` in the root `.env` file before starting Compose; Compose intentionally refuses to start the service without it. Example synthetic-only local configuration:
+
+```dotenv
+EDUCATION_API_KEYS={"demo-admin":{"actor_id":"demo-admin","role":"NATIONAL_ADMIN"}}
+```
+
+Start with `docker compose up --build education-registry-api`. OpenAPI documentation is available at `http://127.0.0.1:8800/docs`. This is network placement only: X-Road member registration, service ACLs, client authentication, and service-description configuration are not yet implemented. The CI workflow at `.github/workflows/national-education-registry.yml` installs dependencies, compiles the app, and runs the API tests.
 
 ## Roles
 
@@ -33,9 +43,16 @@ The API starts with an isolated SQLite database by default. Configure `EDUCATION
 | Method | Endpoint | Access |
 |---|---|---|
 | POST | `/api/v1/education/institutions` | NATIONAL_ADMIN |
-| POST/GET | `/api/v1/education/campuses` | UNIVERSITY_REGISTRAR (submit/list own); HEC_OFFICER (list all) |\n| POST | `/api/v1/education/campuses/{id}/decision` | HEC_OFFICER |\n| POST | `/api/v1/education/program-recognitions` | UNIVERSITY_REGISTRAR (submit) |\n| GET | `/api/v1/education/program-recognitions` | Owning university; HEC (all) |\n| POST | `/api/v1/education/program-recognitions/{id}/decision` | HEC_OFFICER |\n| POST | `/api/v1/education/students` | SCHOOL_REGISTRAR, UNIVERSITY_REGISTRAR |
+| POST/GET | `/api/v1/education/campuses` | UNIVERSITY_REGISTRAR (submit/list own); HEC_OFFICER (list all) |
+| POST | `/api/v1/education/campuses/{id}/decision` | HEC_OFFICER |
+| POST | `/api/v1/education/program-recognitions` | UNIVERSITY_REGISTRAR (submit) |
+| GET | `/api/v1/education/program-recognitions` | Owning university; HEC (all) |
+| POST | `/api/v1/education/program-recognitions/{id}/decision` | HEC_OFFICER |
+| POST | `/api/v1/education/students` | SCHOOL_REGISTRAR, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/enrollments` | SCHOOL_REGISTRAR, BOARD_OFFICER, UNIVERSITY_REGISTRAR |
-| POST | `/api/v1/education/enrollments/{id}/events` | Owning school/university |\n| POST/GET | `/api/v1/education/enrollments/{id}/semesters` | Owning university; HEC; owning student (GET) |\n| POST | `/api/v1/education/enrollments/{id}/graduation-assessment` | Owning university |
+| POST | `/api/v1/education/enrollments/{id}/events` | Owning school/university |
+| POST/GET | `/api/v1/education/enrollments/{id}/semesters` | Owning university; HEC; owning student (GET) |
+| POST | `/api/v1/education/enrollments/{id}/graduation-assessment` | Owning university |
 | POST | `/api/v1/education/credentials` | BOARD_OFFICER, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/credentials/{id}/verify` | IBCC_OFFICER or HEC_OFFICER, according to issuer |
 | GET | `/api/v1/education/students/{ref}/history` | NATIONAL_ADMIN (all); institution registrars (their own institution only) |
