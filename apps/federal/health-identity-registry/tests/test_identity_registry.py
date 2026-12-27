@@ -10,6 +10,7 @@ def client(tmp_path,monkeypatch):
     monkeypatch.setattr(api,"PEPPER","test-only-pepper")
     monkeypatch.setenv("NHI_REGISTRAR_TOKENS",json.dumps({"registrar-secret":{"actor_id":"registrar-demo","roles":["REGISTRAR"]}}))
     monkeypatch.setenv("NHI_PATIENT_TOKENS",json.dumps({"patient-secret":"npi-demo-patient1"}))
+    monkeypatch.setattr(api,"xroad_post",lambda env,payload: ({"identity_status":"VERIFIED"} if "PASSPORT" in env else ({"visa_status":"VALID","visa_category":"BUSINESS","visa_expiry":future()} if "VISA" in env else {"registration_status":"VERIFIED"})))
     with TestClient(api.app) as c: yield c
 
 H={"Authorization":"Bearer registrar-secret"}
@@ -28,7 +29,7 @@ def test_foreigner_has_separate_identity_and_visa_status(client):
     result=client.post(f"/api/v1/identities/{npi}/verify",headers=H).json()
     assert result["identity_status"]=="VERIFIED"
     assert result["visa"]["visa_status"]=="VALID"
-    assert result["adapter_mode"]=="MOCK_ONLY"
+    assert result["verification_mode"]=="INTERNAL_XROAD_SYNTHETIC_AUTHORITIES"
 
 def test_expired_foreigner_visa_does_not_change_identity_status(client):
     past=(date.today()-timedelta(days=1)).isoformat()
@@ -68,8 +69,7 @@ def test_provincial_foreigner_registration_is_separate_and_audited(client):
     npi=r.json()["npi"]
     added=client.post(f"/api/v1/identities/{npi}/provincial-registrations",headers=H,json={"province_code":"SD","registration_reference":"DEMO-REGISTERED"})
     assert added.status_code==201
-    checked=client.post(f"/api/v1/identities/{npi}/provincial-registrations/SD/verify",headers=H)
-    assert checked.json()["registration_status"]=="VERIFIED"
+    assert added.json()["registration_status"]=="VERIFIED"
     profile=client.get("/api/v1/me",headers={"Authorization":"Bearer patient-secret"})
     assert profile.status_code==404
     audit=client.get(f"/api/v1/identities/{npi}/audit",headers=H).json()
