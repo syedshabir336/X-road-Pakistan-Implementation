@@ -194,3 +194,47 @@ def test_visa_approval_revalidates_linked_person_and_passport(client,monkeypatch
    (api.fp("VISA:"+case.json()["visa_reference"]),)).fetchone()
  assert stored_case["status"]=="PENDING"
  assert stored_assertion["status"]=="PENDING"
+
+
+
+def test_foreign_person_can_be_suspended_and_reinstated_with_audit(client,monkeypatch):
+ import time
+ import jwt
+ from types import SimpleNamespace
+ from cryptography.hazmat.primitives.asymmetric import rsa
+ private=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+ class StubJwks:
+  def get_signing_key_from_jwt(self,token): return SimpleNamespace(key=private.public_key())
+ monkeypatch.setattr(api,"OIDC_JWKS",StubJwks())
+ monkeypatch.setattr(api,"OIDC_ISSUER","https://identity.example.test")
+ monkeypatch.setattr(api,"OIDC_AUDIENCE","pakistan-xroad-apis")
+ monkeypatch.setattr(api,"oidc_session_is_active",lambda raw:True)
+ def auth(role):
+  claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"actor-"+role.lower(),
+   "iat":int(time.time()),"exp":int(time.time())+300,"roles":[role],"foreign_registry_role":role}
+  return {"Authorization":"Bearer "+jwt.encode(claims,private,algorithm="RS256")}
+ officer=auth("FOREIGN_REGISTRY_OFFICER")
+ person=client.post("/api/v1/registry/persons",headers=officer,json={
+  "display_name":"Synthetic Status Resident","date_of_birth":"1990-01-01","nationality":"US"})
+ assert person.status_code==201,person.text
+ person_ref=person.json()["person_ref"]
+ passport=client.post(f"/api/v1/registry/persons/{person_ref}/passports",headers=officer,json={
+  "passport_number":"SYN-PASSPORT-STATUS1","issuing_country":"US","issue_date":"2020-01-01","expiry":"2035-12-31"})
+ assert passport.status_code==201,passport.text
+ passport_query={"passport_number":"SYN-PASSPORT-STATUS1","issuing_country":"US"}
+ assert client.post("/api/v1/passports/verify",headers=H,json=passport_query).json()["verified"] is True
+ endpoint=f"/api/v1/registry/persons/{person_ref}/status"
+ payload={"action":"SUSPEND","reason":"Synthetic registry status review"}
+ denied=client.post(endpoint,headers=auth("IMMIGRATION_OFFICER"),json=payload)
+ assert denied.status_code==403
+ suspended=client.post(endpoint,headers=officer,json=payload)
+ assert suspended.status_code==200 and suspended.json()["status"]=="SUSPENDED"
+ assert client.post("/api/v1/passports/verify",headers=H,json=passport_query).json()["verified"] is False
+ repeated=client.post(endpoint,headers=officer,json=payload)
+ assert repeated.status_code==409
+ reinstated=client.post(endpoint,headers=officer,json={"action":"REINSTATE","reason":"Synthetic registry review completed"})
+ assert reinstated.status_code==200 and reinstated.json()["status"]=="ACTIVE"
+ assert client.post("/api/v1/passports/verify",headers=H,json=passport_query).json()["verified"] is True
+ audit=client.get("/api/v1/registry/audit",headers=auth("REGISTRY_AUDITOR")).json()
+ actions=[event["action"] for event in audit]
+ assert "FOREIGN_PERSON_SUSPEND" in actions and "FOREIGN_PERSON_REINSTATE" in actions

@@ -367,3 +367,23 @@ def change_passport_status(person_ref:str,payload:PassportStatusChange,actor:Reg
   d.execute("UPDATE passport_assertions SET status=? WHERE passport_fp=?",(target,key))
  registry_audit(actor,"PASSPORT_"+payload.action,"passport",key,{"person_ref":person_ref,"reason":payload.reason,"status":target})
  return {"person_ref":person_ref,"status":target,"updated_at":now}
+
+
+class PersonStatusChange(BaseModel):
+ action:str=Field(pattern=r"^(SUSPEND|REINSTATE)$")
+ reason:str=Field(min_length=8,max_length=500)
+
+@app.post("/api/v1/registry/persons/{person_ref}/status")
+def change_foreign_person_status(person_ref:str,payload:PersonStatusChange,actor:RegistryActor=Depends(require_registry_role("FOREIGN_REGISTRY_OFFICER"))):
+ transitions={"SUSPEND":("ACTIVE","SUSPENDED"),"REINSTATE":("SUSPENDED","ACTIVE")}
+ expected,target=transitions[payload.action]
+ now=datetime.now(timezone.utc).isoformat()
+ with connect() as d:
+  d.execute("BEGIN IMMEDIATE")
+  person=d.execute("SELECT status FROM foreign_persons WHERE person_ref=?",(person_ref,)).fetchone()
+  if not person: raise HTTPException(404,detail="Foreign-national record not found.")
+  if person["status"]!=expected: raise HTTPException(409,detail="Invalid foreign-national status transition.")
+  updated=d.execute("UPDATE foreign_persons SET status=?,updated_at=? WHERE person_ref=? AND status=?",(target,now,person_ref,expected))
+  if updated.rowcount!=1: raise HTTPException(409,detail="Foreign-national status changed concurrently; retry the request.")
+ registry_audit(actor,"FOREIGN_PERSON_"+payload.action,"foreign_person",person_ref,{"reason":payload.reason,"from_status":expected,"to_status":target})
+ return {"person_ref":person_ref,"status":target,"updated_at":now,"data_classification":"SYNTHETIC"}
