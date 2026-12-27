@@ -22,7 +22,7 @@ jobs:
   validate-contracts:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate project-owned X-Road catalogue, contract, and access policy
         run: python3 scripts/validate_xroad_contracts.py
       - name: Check education deployment preflight shell syntax
