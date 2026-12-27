@@ -1,11 +1,11 @@
 # Department-owned applications
 
-This directory is the boundary for independently maintained and deployed government-domain applications.
+This directory contains independently designed applications for a future Pakistan X-Road implementation. It is not an integration layer for existing government frameworks.
 
 - `federal/`: federal services and federal consumer integrations.
 - `provincial/`: independently operated provincial applications, one directory per province.
 
-Each application must own its runtime entry point, dependency lock/requirements, environment contract, database migrations, tests, container build, deployment workflow, and operational documentation. No application may import another department's internal modules or share its database. Cross-department exchange is through versioned API contracts and X-Road service interfaces.
+Each application owns its runtime entry point, dependencies, environment contract, database, migrations, tests, container build, deployment workflow, and operational documentation. No application may import another domain's internal modules or share its database. No existing national framework or external government platform may be treated as a runtime dependency. Future cross-domain exchange is through independently specified, versioned API contracts carried over X-Road.
 
 Shared protocol code belongs in a separately versioned `packages/` library; it must not contain department-specific business rules or data models.
 
