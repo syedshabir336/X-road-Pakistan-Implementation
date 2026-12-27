@@ -1,0 +1,50 @@
+from fastapi.testclient import TestClient
+from app import main
+
+def test_engineer_registration_and_pe_eligibility(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "pec-test.sqlite3"))
+    monkeypatch.setattr(main, "STAFF_TOKEN", "test-council-secret")
+    main.init_db()
+    client = TestClient(main.app)
+    payload = {
+        "full_name": "Test Engineer",
+        "email": "engineer@example.test",
+        "qualification": "BEng Civil",
+        "institution": "PEC Accredited University",
+        "graduation_year": 2024,
+        "category": "REGISTERED_ENGINEER",
+        "engineering_discipline": "Civil",
+        "experience_years": 0,
+        "epe_passed": False,
+        "cpd_points": 0,
+        "evidence_refs": ["DEGREE-REF-001"],
+    }
+    response = client.post("/api/v1/applications", json=payload)
+    assert response.status_code == 201
+    app_id = response.json()["application_id"]
+    decision = client.post(f"/api/v1/staff/applications/{app_id}/decision",
+        headers={"X-Council-Token":"test-council-secret"},
+        json={"decision":"APPROVE","note":"Synthetic test approval"})
+    assert decision.status_code == 200
+    reg_no = decision.json()["registration_no"]
+    assert client.get(f"/api/v1/register/verify/{reg_no}").json()["record"]["category"] == "REGISTERED_ENGINEER"
+
+def test_professional_engineer_requires_experience_epe_and_cpd(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "pec-pe-test.sqlite3"))
+    main.init_db()
+    client = TestClient(main.app)
+    payload = {
+        "full_name": "Test PE Applicant",
+        "email": "pe@example.test",
+        "qualification": "BEng Electrical",
+        "institution": "PEC Accredited University",
+        "graduation_year": 2018,
+        "category": "PROFESSIONAL_ENGINEER",
+        "engineering_discipline": "Electrical",
+        "experience_years": 5,
+        "epe_passed": True,
+        "cpd_points": 16,
+    }
+    assert client.post("/api/v1/applications", json=payload).status_code == 422
+    payload["cpd_points"] = 17
+    assert client.post("/api/v1/applications", json=payload).status_code == 201
