@@ -38,6 +38,7 @@ def test_create_and_submit_application_without_fee_schedule(client):
     created = create_application(client)
     assert created.status_code == 201
     ref = created.json()["reference"]
+    assert ref.startswith("BST-") and len(ref) == 36
     submitted = client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/submit")
     assert submitted.status_code == 200
     assert submitted.json()["status"] == "SUBMITTED"
@@ -176,3 +177,20 @@ def test_future_fee_schedule_is_not_quoted_before_effective_date(client, monkeyp
     assert response.status_code == 201
     catalogue = client.get("/api/v1/balochistan/stamp-services/catalogue").json()
     assert not any(item["instrument_code"] == "FUTURE_FEE_TEST" for item in catalogue["services"])
+
+
+def test_public_status_lookup_exposes_only_minimal_status_fields(client):
+    created = create_application(client)
+    ref = created.json()["reference"]
+    response = client.get(f"/api/v1/balochistan/stamp-services/applications/{ref}")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["reference"] == ref
+    assert body["status"] == "DRAFT"
+    assert "applicant_name" not in body
+    assert "contact" not in body
+    assert "payment_reference" not in body
+    assert "treasury_receipt" not in body
+    assert "appointment_location" not in body
+    assert "issued_document_ref" not in body
+    assert "document_text" not in body
