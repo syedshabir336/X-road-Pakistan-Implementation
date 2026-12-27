@@ -210,7 +210,8 @@ def authenticated_user(
         claims = verify_access_token(authorization.removeprefix("Bearer ").strip())
         if not claims:
             raise HTTPException(status_code=401, detail="Invalid or expired bearer token.")
-        user = db.get(CivilUser, claims["user_id"])
+        user = (db.scalar(select(CivilUser).where(CivilUser.subject == claims["subject"]))
+                if OIDC_REQUIRED else db.get(CivilUser, claims["user_id"]))
         if user is None or not user.is_active:
             raise HTTPException(status_code=401, detail="User account is inactive or no longer exists.")
         roles = list(db.scalars(select(CivilUserRole.role).where(CivilUserRole.user_id == user.user_id)))
