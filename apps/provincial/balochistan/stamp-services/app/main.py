@@ -16,7 +16,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, create_engine, select, or_
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, create_engine, select, or_, inspect as sqlalchemy_inspect, text as sql_text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
 from sqlalchemy.exc import IntegrityError
 
@@ -168,13 +168,84 @@ app = FastAPI(
 )
 
 
+AUDIT_GENESIS_HASH = "0" * 64
+
+
+def _audit_timestamp(value: datetime) -> str:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat()
+
+
+def _audit_hash_payload(
+    application_ref: str, event: str, actor_ref: str, detail: str,
+    created_at: datetime, previous_hash: str,
+) -> str:
+    canonical = json.dumps({
+        "application_ref": application_ref,
+        "event": event,
+        "actor_ref": actor_ref,
+        "detail": json.loads(detail),
+        "created_at": _audit_timestamp(created_at),
+        "previous_hash": previous_hash,
+    }, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 @app.on_event("startup")
 def startup():
     Base.metadata.create_all(bind=engine)
+    # Additive compatibility migration for sandbox databases created before hash chaining.
+    columns = {item["name"] for item in sqlalchemy_inspect(engine).get_columns("stamp_audit_events")}
+    with engine.begin() as connection:
+        if "previous_hash" not in columns:
+            connection.execute(sql_text("ALTER TABLE stamp_audit_events ADD COLUMN previous_hash VARCHAR(64)"))
+        if "event_hash" not in columns:
+            connection.execute(sql_text("ALTER TABLE stamp_audit_events ADD COLUMN event_hash VARCHAR(64)"))
 
 
 def audit(db: Session, ref: str, event: str, actor: str, detail: dict[str, Any] | None = None):
-    db.add(AuditEvent(application_ref=ref, event=event, actor_ref=actor, detail=json.dumps(detail or {})))
+    previous = db.scalar(
+        select(AuditEvent).where(AuditEvent.application_ref == ref)
+        .order_by(AuditEvent.id.desc()).limit(1)
+    )
+    previous_hash = previous.event_hash if previous and previous.event_hash else AUDIT_GENESIS_HASH
+    created_at = datetime.now(timezone.utc)
+    detail_json = json.dumps(detail or {}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    event_hash = _audit_hash_payload(ref, event, actor, detail_json, created_at, previous_hash)
+    db.add(AuditEvent(
+        application_ref=ref, event=event, actor_ref=actor, detail=detail_json,
+        created_at=created_at, previous_hash=previous_hash, event_hash=event_hash,
+    ))
+
+
+def verify_audit_chain(events: list[AuditEvent]) -> dict[str, Any]:
+    expected_previous = AUDIT_GENESIS_HASH
+    verified = 0
+    legacy_unhashed = 0
+    for item in events:
+        if not item.event_hash or not item.previous_hash:
+            legacy_unhashed += 1
+            continue
+        if item.previous_hash != expected_previous:
+            return {"valid": False, "verified_events": verified, "legacy_unhashed_events": legacy_unhashed,
+                    "failed_event_id": item.id}
+        expected_hash = _audit_hash_payload(
+            item.application_ref, item.event, item.actor_ref, item.detail,
+            item.created_at, item.previous_hash,
+        )
+        if not hmac.compare_digest(expected_hash, item.event_hash):
+            return {"valid": False, "verified_events": verified, "legacy_unhashed_events": legacy_unhashed,
+                    "failed_event_id": item.id}
+        expected_previous = item.event_hash
+        verified += 1
+    return {
+        "valid": legacy_unhashed == 0,
+        "status": "VALID" if legacy_unhashed == 0 else "LEGACY_EVENTS_UNSEALED",
+        "verified_events": verified,
+        "legacy_unhashed_events": legacy_unhashed,
+        "failed_event_id": None,
+    }
 
 
 def require_officer(key: str | None):
@@ -283,16 +354,21 @@ def get_application_audit(
         .order_by(AuditEvent.id.desc())
         .limit(limit)
     ).all()
+    ordered_events = list(reversed(events))
+    integrity = verify_audit_chain(ordered_events)
     return {
         "reference": reference,
+        "integrity": integrity,
         "events": [
             {
                 "event": item.event,
                 "actor_ref": item.actor_ref,
                 "detail": json.loads(item.detail),
                 "created_at": item.created_at,
+                "previous_hash": item.previous_hash,
+                "event_hash": item.event_hash,
             }
-            for item in reversed(events)
+            for item in ordered_events
         ],
     }
 
