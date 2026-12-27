@@ -35,11 +35,19 @@ def institution(c,iid,name,kind):
  r=c.post("/api/v1/education/institutions",headers=h("admin"),json={"institution_id":iid,"name":name,"institution_type":kind,"recognition_status":"RECOGNIZED"})
  assert r.status_code==201,r.text
 
+def approve_university_campus(c, code="MAIN"):
+ submitted=c.post("/api/v1/education/campuses",headers=h("uni"),json={"campus_code":code,"campus_name":"Synthetic Main Campus","city":"Karachi"})
+ assert submitted.status_code==201,submitted.text
+ decision=c.post(f"/api/v1/education/campuses/{submitted.json()['campus_id']}/decision",headers=h("hec"),json={"decision":"APPROVED","reason":"Synthetic campus approval"})
+ assert decision.status_code==200,decision.text
+
 def approve_university_program(c, program="BS Computer Science", level="UNDERGRADUATE"):
+ approve_university_campus(c)
  submitted=c.post("/api/v1/education/program-recognitions",headers=h("uni"),json={"campus_code":"MAIN","program_code":"BSCS","program_title":program,"level":level,"valid_from":"2026-01-01","valid_until":"2035-12-31"})
  assert submitted.status_code==201,submitted.text
  decision=c.post(f"/api/v1/education/program-recognitions/{submitted.json()['recognition_id']}/decision",headers=h("hec"),json={"decision":"APPROVED","reason":"Synthetic program and campus approval"})
  assert decision.status_code==200,decision.text
+
 
 def test_auth_required(client):
  assert client.get("/api/v1/education/audit").status_code==401
@@ -59,7 +67,7 @@ def test_full_school_bise_ibcc_university_hec_flow(client):
  assert cert.status_code==201,cert.text
  verify=client.post(f"/api/v1/education/credentials/{cert.json()['credential_id']}/verify",headers=h("ibcc"),json={"decision":"VERIFIED","reason":"Synthetic board record matched"})
  assert verify.status_code==200
- uni=client.post("/api/v1/education/enrollments",headers=h("uni"),json={"student_ref":student["student_ref"],"program":"BS Computer Science","level":"UNDERGRADUATE","start_date":"2026-09-01"})
+ uni=client.post("/api/v1/education/enrollments",headers=h("uni"),json={"student_ref":student["student_ref"],"program":"BS Computer Science","level":"UNDERGRADUATE","start_date":"2026-09-01","campus_code":"MAIN"})
  assert uni.status_code==201,uni.text
  for i in range(8):
   semester=client.post(f"/api/v1/education/enrollments/{uni.json()['enrollment_id']}/semesters",headers=h("uni"),json={"academic_period":f"{2026+i//2}-{'FALL' if i%2==0 else 'SPRING'}","credits_attempted":15,"credits_earned":15,"gpa":3.7})
@@ -83,8 +91,9 @@ def test_full_school_bise_ibcc_university_hec_flow(client):
 
 def test_university_enrollment_requires_hec_program_approval(client):
  institution(client,"SYN-UNI-1","Synthetic University","UNIVERSITY")
+ approve_university_campus(client)
  assert client.post("/api/v1/education/students",headers=h("uni"),json={"student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student"}).status_code==201
- payload={"student_ref":"SYN-STU-0001","program":"BS Computer Science","level":"UNDERGRADUATE","start_date":"2027-01-01"}
+ payload={"student_ref":"SYN-STU-0001","program":"BS Computer Science","level":"UNDERGRADUATE","start_date":"2027-01-01","campus_code":"MAIN"}
  assert client.post("/api/v1/education/enrollments",headers=h("uni"),json=payload).status_code==409
  submitted=client.post("/api/v1/education/program-recognitions",headers=h("uni"),json={"campus_code":"MAIN","program_code":"BSCS","program_title":"BS Computer Science","level":"UNDERGRADUATE","valid_from":"2028-01-01","valid_until":"2030-12-31"})
  assert submitted.status_code==201
@@ -160,7 +169,7 @@ def test_degree_requires_current_graduation_clearance(client):
  institution(client,"SYN-UNI-1","Synthetic University","UNIVERSITY")
  approve_university_program(client)
  assert client.post("/api/v1/education/students",headers=h("uni"),json={"student_ref":"SYN-STU-0001","identity_subject_ref":"SYN-SUBJECT-0001","display_name":"Synthetic Student"}).status_code==201
- enrollment=client.post("/api/v1/education/enrollments",headers=h("uni"),json={"student_ref":"SYN-STU-0001","program":"BS Computer Science","level":"UNDERGRADUATE","start_date":"2026-09-01"})
+ enrollment=client.post("/api/v1/education/enrollments",headers=h("uni"),json={"student_ref":"SYN-STU-0001","program":"BS Computer Science","level":"UNDERGRADUATE","start_date":"2026-09-01","campus_code":"MAIN"})
  eid=enrollment.json()["enrollment_id"]
  degree_payload={"enrollment_id":eid,"credential_type":"DEGREE","credential_number":"SYN-DEGREE-NOCLEARANCE","title":"BS Computer Science","award_date":"2030-06-01","source_hash":"e"*64}
  assert client.post("/api/v1/education/credentials",headers=h("uni"),json=degree_payload).status_code==409
