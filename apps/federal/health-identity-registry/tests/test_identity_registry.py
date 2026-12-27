@@ -80,3 +80,9 @@ def test_provincial_foreigner_registration_is_separate_and_audited(client):
     assert profile.status_code==404
     audit=client.get(f"/api/v1/identities/{npi}/audit",headers=H).json()
     assert any("PROVINCIAL_REGISTRATION_VERIFIED"==event["action"] for event in audit["events"])
+
+def test_registrar_auth_uses_authorization_bearer_header(client):
+    payload={"full_name":"Header Demo","date_of_birth":"1990-01-01","document_type":"CNIC","document_number":"DEMO-HEADER-001","issuing_country":"PK"}
+    assert client.post("/api/v1/identities/citizens",json=payload).status_code==401
+    response=client.post("/api/v1/identities/citizens",headers=H,json=payload)
+    assert response.status_code==201
