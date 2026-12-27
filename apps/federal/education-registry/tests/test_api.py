@@ -247,10 +247,15 @@ def test_issuing_board_can_revoke_credential_and_public_status_updates(client):
  credential=client.post("/api/v1/education/credentials",headers=h("board"),json={"enrollment_id":enrollment.json()["enrollment_id"],"credential_type":"MATRIC_CERTIFICATE","credential_number":"SYN-REVOKE-0001","title":"Matriculation Certificate","award_date":"2025-06-01","source_hash":"f"*64})
  cid=credential.json()["credential_id"]
  assert client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("ibcc"),json={"decision":"VERIFIED","reason":"Synthetic credential matched"}).status_code==200
+ application=client.post("/api/v1/education/ibcc/applications",headers=h("student"),json={"credential_id":cid,"requested_equivalence":"SSC"})
+ assert application.status_code==201
+ aid=application.json()["application_id"]
  assert client.post(f"/api/v1/education/credentials/{cid}/revoke",headers=h("uni"),json={"reason":"Not issuer"}).status_code==403
  revoked=client.post(f"/api/v1/education/credentials/{cid}/revoke",headers=h("board"),json={"reason":"Synthetic source record correction required"})
  assert revoked.status_code==200 and revoked.json()["verification_status"]=="REVOKED"
  assert client.get(f"/api/v1/education/credentials/{cid}/public-verification").json()["verification_status"]=="REVOKED"
+ applications=client.get("/api/v1/education/ibcc/applications",headers=h("student")).json()
+ assert next(item for item in applications if item["application_id"]==aid)["status"]=="CREDENTIAL_REVOKED"
  assert client.post(f"/api/v1/education/credentials/{cid}/verify",headers=h("ibcc"),json={"decision":"VERIFIED","reason":"Attempt to restore revoked credential"}).status_code==409
  assert client.post(f"/api/v1/education/credentials/{cid}/revoke",headers=h("board"),json={"reason":"Repeated revocation"}).status_code==409
  assert client.post("/api/v1/education/ibcc/applications",headers=h("student"),json={"credential_id":cid,"requested_equivalence":"SSC"}).status_code==409
