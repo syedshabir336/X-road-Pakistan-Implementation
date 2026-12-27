@@ -371,6 +371,9 @@ def test_audit_hash_chain_links_events_and_detects_tampering(client, monkeypatch
     assert body["integrity"]["valid"] is True
     assert len(body["events"]) == 2
     assert body["events"][1]["previous_hash"] == body["events"][0]["event_hash"]
+    paged = client.get(url + "?limit=1", headers=headers).json()
+    assert len(paged["events"]) == 1
+    assert paged["integrity"]["valid"] is True
 
     with service.SessionLocal() as db:
         first_event = db.query(service.AuditEvent).filter_by(application_ref=ref).order_by(
