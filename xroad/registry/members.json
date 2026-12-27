@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0.0",
+  "status": "PROPOSED_NOT_REGISTERED",
+  "x_road_instance": "PAKISTAN-FUTURE",
+  "member_classes": [
+    {
+      "code": "GOV",
+      "description": "Proposed federal public-sector member class; requires configuration in the future trust domain."
+    },
+    {
+      "code": "PROV",
+      "description": "Proposed provincial public-sector member class; requires configuration in the future trust domain."
+    },
+    {
+      "code": "EDU",
+      "description": "Proposed education-sector member class for independently governed education institutions."
+    }
+  ],
+  "members": [
+    {
+      "member_class": "GOV",
+      "member_code": "EDUCATION-FEDERAL",
+      "subsystems": [
+        "EDUCATION"
+      ],
+      "domain": "federal.education",
+      "status": "PROPOSED"
+    },
+    {
+      "member_class": "PROV",
+      "member_code": "EDUCATION-SINDH",
+      "subsystems": [
+        "EDUCATION"
+      ],
+      "domain": "provincial.sindh.education",
+      "status": "PROPOSED"
+    },
+    {
+      "member_class": "PROV",
+      "member_code": "EDUCATION-PUNJAB",
+      "subsystems": [
+        "EDUCATION"
+      ],
+      "domain": "provincial.punjab.education",
+      "status": "PROPOSED"
+    },
+    {
+      "member_class": "PROV",
+      "member_code": "EDUCATION-KHYBER-PAKHTUNKHWA",
+      "subsystems": [
+        "EDUCATION"
+      ],
+      "domain": "provincial.khyber-pakhtunkhwa.education",
+      "status": "PROPOSED"
+    },
+    {
+      "member_class": "PROV",
+      "member_code": "EDUCATION-BALOCHISTAN",
+      "subsystems": [
+        "EDUCATION"
+      ],
+      "domain": "provincial.balochistan.education",
+      "status": "PROPOSED"
+    },
+    {
+      "member_class": "EDU",
+      "member_code": "EDUCATION-BOARD-DEMO",
+      "subsystems": [
+        "EXAMINATIONS"
+      ],
+      "domain": "education.examinations",
+      "status": "PROPOSED"
+    }
+  ],
+  "note": "All identifiers are project design placeholders. They are not registered X-Road members and confer no institutional authority."
+}
