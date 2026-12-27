@@ -33,7 +33,7 @@ The API starts with an isolated SQLite database by default. Configure `EDUCATION
 | Method | Endpoint | Access |
 |---|---|---|
 | POST | `/api/v1/education/institutions` | NATIONAL_ADMIN |
-| POST | `/api/v1/education/students` | SCHOOL_REGISTRAR, UNIVERSITY_REGISTRAR |
+| POST | `/api/v1/education/program-recognitions` | UNIVERSITY_REGISTRAR (submit) |\n| GET | `/api/v1/education/program-recognitions` | Owning university; HEC (all) |\n| POST | `/api/v1/education/program-recognitions/{id}/decision` | HEC_OFFICER |\n| POST | `/api/v1/education/students` | SCHOOL_REGISTRAR, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/enrollments` | SCHOOL_REGISTRAR, BOARD_OFFICER, UNIVERSITY_REGISTRAR |
 | POST | `/api/v1/education/enrollments/{id}/events` | Owning school/university |\n| POST/GET | `/api/v1/education/enrollments/{id}/semesters` | Owning university; HEC; owning student (GET) |\n| POST | `/api/v1/education/enrollments/{id}/graduation-assessment` | Owning university |
 | POST | `/api/v1/education/credentials` | BOARD_OFFICER, UNIVERSITY_REGISTRAR |
@@ -41,6 +41,16 @@ The API starts with an isolated SQLite database by default. Configure `EDUCATION
 | GET | `/api/v1/education/students/{ref}/history` | NATIONAL_ADMIN (all); institution registrars (their own institution only) |
 | GET | `/api/v1/education/credentials/{id}/public-verification` | Public, minimal response |
 | GET | `/api/v1/education/audit` | NATIONAL_ADMIN |
+
+## HEC program and campus recognition workflow
+
+A university registrar submits a synthetic recognition record for a campus and program code/title, level, and validity period. An HEC officer records one APPROVED or REJECTED decision with a reason. University enrollment creation is blocked unless an approved record for the same institution, program title, and level covers the enrollment start date. Campus and program codes are retained for the recognition record and audit trail; the current enrollment payload does not yet select a campus code, so enforcement is institution/program-level rather than campus-specific. A future iteration should bind each enrollment to a registered campus identifier before claiming campus-level enforcement.
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | /api/v1/education/program-recognitions | Owning UNIVERSITY_REGISTRAR |
+| GET | /api/v1/education/program-recognitions | Owning UNIVERSITY_REGISTRAR; HEC_OFFICER (all) |
+| POST | /api/v1/education/program-recognitions/{id}/decision | HEC_OFFICER |
 
 ## University semester and graduation workflow
 
