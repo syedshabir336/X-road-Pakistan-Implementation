@@ -17,6 +17,7 @@ def oidc(monkeypatch):
     monkeypatch.setattr(api,"OIDC_ISSUER","https://identity.example.test")
     monkeypatch.setattr(api,"OIDC_AUDIENCE","pakistan-xroad-apis")
     monkeypatch.setattr(api,"OIDC_JWKS",StubJwks(private.public_key()))
+    monkeypatch.setattr(api,"oidc_session_is_active",lambda raw:True)
     monkeypatch.setattr(api,"canonical_patient_key",lambda npi:"demo-patient-001")
     def issue(**overrides):
         claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"subject-123","iat":int(time.time()),"exp":int(time.time())+300,"roles":["PATIENT"],"npi":"npi-demo-123"}
