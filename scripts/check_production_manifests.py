@@ -37,10 +37,10 @@ def check_manifest(path: Path) -> list[str]:
             errors.append(f"{display_path}: forbidden {label}")
 
     for number, line in enumerate(text.splitlines(), start=1):
-        match = re.match(r"^\s*image\s*:\s*['\"]?([^\s'"]+)", line)
+        match = re.match(r"""^\s*image\s*:\s*['"]?([^\s'"]+)""", line)
         if match and not re.search(r"@sha256:[0-9a-fA-F]{64}$", match.group(1)):
             errors.append(
-                f"{path.relative_to(ROOT)}:{number}: image must be pinned by sha256 digest"
+                f"{display_path}:{number}: image must be pinned by sha256 digest"
             )
 
     # If this file declares a Pod/Deployment/StatefulSet/DaemonSet/Job/CronJob
@@ -58,7 +58,7 @@ def check_manifest(path: Path) -> list[str]:
         }
         for label, pattern in required.items():
             if not pattern.search(text):
-                errors.append(f"{path.relative_to(ROOT)}: missing workload hardening: {label}")
+                errors.append(f"{display_path}: missing workload hardening: {label}")
     return errors
 
 
