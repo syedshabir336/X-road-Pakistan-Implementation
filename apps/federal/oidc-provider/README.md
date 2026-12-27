@@ -34,7 +34,7 @@ Open http://localhost:8088. The provider is reverse-proxied under /oidc; do not 
 
 The patient portal now uses this provider with Authorization Code + PKCE. When the OIDC Compose overlay is enabled, the National Health Identity patient/registrar routes and Health Information Exchange patient/clinician/pharmacy routes independently validate the access-token signature through the provider JWKS, issuer, audience and time claims, then enforce their own role and domain checks. The exchange preserves patient ownership and active-consent enforcement.
 
-The rest of the prototype is not yet migrated: provincial services, education, business registry, civil registration, other departmental APIs, and machine-to-machine provider credentials still use their existing service-specific authentication. The overlay intentionally does not silently claim those systems are OIDC-protected. A successful login does not itself authorize access to any service or dataset.
+The OIDC overlay also enables the federal Business Registry registrar/provisioning dependencies and Balochistan Civil Registry human-user authentication. Business-registry tokens must carry the appropriate authority, province and role claims; civil-registry tokens must map to an active local civil-user account and still pass the X-Road consumer-identity check. The remaining education registry and other departmental services, plus machine-to-machine provider credentials, still use their existing service-specific authentication. A successful login does not itself authorize access to any service or dataset.
 
 ## Security boundary
 
