@@ -8,6 +8,7 @@ from app.main import Base, app, db_session
 
 TOKENS = {
  "admin":{"actor_id":"admin-1","role":"NATIONAL_ADMIN"},
+ "deo":{"actor_id":"deo-1","role":"BALOCHISTAN_DEO","institution_id":"SYN-DEO-QUETTA"},
  "school":{"actor_id":"school-1","role":"SCHOOL_REGISTRAR","institution_id":"SYN-SCHOOL-1"},
  "board":{"actor_id":"board-1","role":"BOARD_OFFICER","institution_id":"SYN-BISE-1"},
  "ibcc":{"actor_id":"ibcc-1","role":"IBCC_OFFICER"},
@@ -331,3 +332,28 @@ def test_hec_attestation_is_separate_from_university_source_verification(client)
  assert case.status_code==201,case.text
  decision=client.post(f"/api/v1/education/hec/attestations/{case.json()['case_id']}/decision",headers=h("hec"),json={"decision":"APPROVED","reason":"Synthetic HEC attestation review completed"})
  assert decision.status_code==200 and decision.json()["status"]=="APPROVED"
+
+
+def test_balochistan_deo_is_limited_to_assigned_district(client):
+ for iid,name,kind in [
+  ("SYN-DEO-QUETTA","Synthetic Quetta DEO","DISTRICT_EDUCATION_OFFICE"),
+  ("SYN-SCHOOL-QTA","Synthetic Quetta Government School","SCHOOL"),
+  ("SYN-SCHOOL-KHZ","Synthetic Khuzdar Government School","SCHOOL"),
+ ]:
+  r=client.post("/api/v1/education/institutions",headers=h("admin"),json={"institution_id":iid,"name":name,"institution_type":kind,"province":"Balochistan","recognition_status":"RECOGNIZED"})
+  assert r.status_code==201,r.text
+ for iid,district,division in [
+  ("SYN-DEO-QUETTA","Quetta","Quetta"),
+  ("SYN-SCHOOL-QTA","Quetta","Quetta"),
+  ("SYN-SCHOOL-KHZ","Khuzdar","Kalat"),
+ ]:
+  r=client.post("/api/v1/education/institution-scopes",headers=h("admin"),json={"institution_id":iid,"division":division,"district":district})
+  assert r.status_code==200,r.text
+ schools=client.get("/api/v1/education/deo/balochistan/schools",headers=h("deo"))
+ assert schools.status_code==200
+ assert [row["institution_id"] for row in schools.json()]==["SYN-SCHOOL-QTA"]
+ allowed=client.post("/api/v1/education/staff-accounts/school",headers=h("deo"),json={"actor_id":"quettaschool-registrar","institution_id":"SYN-SCHOOL-QTA"})
+ assert allowed.status_code==201,allowed.text
+ denied=client.post("/api/v1/education/staff-accounts/school",headers=h("deo"),json={"actor_id":"khuzdarschool-registrar","institution_id":"SYN-SCHOOL-KHZ"})
+ assert denied.status_code==403
+ assert client.get("/api/v1/education/deo/balochistan/schools",headers=h("school")).status_code==403
