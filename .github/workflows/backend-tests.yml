@@ -50,7 +50,7 @@ jobs:
         run: |
           docker compose --env-file .env.example -f compose.yaml -f compose.dev.yaml config --format json | python -c 'import json,sys; s=json.load(sys.stdin)["services"]["balochistan-civil-api"]; assert s["environment"]["BALOCHISTAN_CIVIL_REQUIRE_XROAD_CLIENT"] == "false"; assert any(p.get("published") == "8600" and p.get("host_ip") == "127.0.0.1" for p in s["ports"])'
 
-  foreign-registry-postgres:
+  foreign-registry-postgres-only:
     runs-on: ubuntu-latest
     services:
       postgres:
