@@ -33,3 +33,10 @@ The service provides separate **LOCAL** and **DOMICILE** request categories for 
 The workflow does not automate legal eligibility decisions. The competent Deputy Commissioner / district authority must apply the current notified rules and record reasons. Government materials describe certificates as issued by the respective Deputy Commissioner and some administrative procedures require verification by the concerned district. Confirm current forms, evidence, appeals, fees, validity and authority before production.
 
 Routes are under /api/v1/balochistan/domicile. Full CNIC values and document contents are not stored in this service. Only the last four CNIC digits and opaque secure-vault document references are accepted. Identity verification references must be issued by an approved NADRA integration before production; this demo does not validate them. The application remains synthetic and does not issue legally valid certificates.
+
+
+## HEC scholarship verification consumer
+
+The protected operation `POST /api/v1/balochistan/domicile/xroad/verify` is intended for the HEC scholarship eligibility service over X-Road. Add the HEC consumer subsystem identifier to `BALOCHISTAN_CIVIL_XROAD_ALLOWED_CLIENTS` on this provider. The operation requires an allowed `X-Road-Client` identity and matches the certificate number, certificate type and CNIC last four digits against an issued record. It returns only `verified`, status, certificate type, province and district code; it does not return applicant name, full CNIC or document references. The `consent_reference` is supplied by the HEC application workflow and should be retained in HEC audit records.
+
+The X-Road client header is only trustworthy when the service is reachable through the authenticated Security Server ingress and cannot be called directly from an untrusted network. The header allow-list alone is not a substitute for Security Server mTLS, service ACLs or network isolation.
