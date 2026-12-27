@@ -40,9 +40,9 @@ The OIDC Compose overlay connects the provider API to the first-party OIDC provi
 Configure a confidential introspection client for this API and set `FOREIGN_REGISTRY_API_INTROSPECTION_CLIENT_ID` and `FOREIGN_REGISTRY_API_INTROSPECTION_CLIENT_SECRET`. Create the client once inside the OIDC provider; it prints the generated secret only once:
 
 ```bash
-docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider \\
-  python -m app.admin create-client \\
-  --client-id foreign-registry-api-introspector \\
+docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider \
+  python -m app.admin create-client \
+  --client-id foreign-registry-api-introspector \
   --roles API_INTROSPECTOR
 ```
 
