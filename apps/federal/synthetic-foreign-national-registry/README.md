@@ -18,7 +18,7 @@ The provider now owns a synthetic foreign-national record lifecycle in addition 
 
 | Operation | Endpoint | Required OIDC role |
 |---|---|---|
-| Register a foreign-national record | `POST /api/v1/registry/persons` | `FOREIGN_REGISTRY_OFFICER` |
+| Register a foreign-national record | `POST /api/v1/registry/persons` | `FOREIGN_REGISTRY_OFFICER` |\n| Suspend or reinstate a foreign-national record | `POST /api/v1/registry/persons/{person_ref}/status` | `FOREIGN_REGISTRY_OFFICER` |
 | View an authorized record and its passport, visa and provincial history | `GET /api/v1/registry/persons/{person_ref}` | Registry officer, immigration officer, provincial registration officer or auditor |
 | Record a passport against a person | `POST /api/v1/registry/persons/{person_ref}/passports` | `FOREIGN_REGISTRY_OFFICER` |
 | Suspend, reinstate or revoke a passport | `POST /api/v1/registry/persons/{person_ref}/passports/status` | `FOREIGN_REGISTRY_OFFICER` |
@@ -31,7 +31,7 @@ The provider now owns a synthetic foreign-national record lifecycle in addition 
 
 New native passport identifiers must use the reserved synthetic `SYN-PASSPORT-` format. The verification API also accepts the existing fictional `DEMO-` fixtures. No real passport number is stored: passport identifiers are matched through keyed HMAC fingerprints. Person names and dates of birth in this demonstrator are synthetic test data only.
 
-Visa cases begin in `PENDING`; only an immigration officer can record a reasoned `APPROVED` or `REJECTED` decision. A visa cannot be approved beyond the linked passport expiry. Provincial registration status is independently managed and its validity dates are checked by the X-Road verification operation. Passport suspension/revocation and provincial suspension/closure are reflected in subsequent verification responses. All registry changes and authorized record views are audited.
+Visa cases begin in `PENDING`; only an immigration officer can record a reasoned `APPROVED` or `REJECTED` decision. A visa cannot be approved beyond the linked passport expiry. Provincial registration status is independently managed and its validity dates are checked by the X-Road verification operation. Person suspension, passport suspension/revocation and provincial suspension/closure are reflected in subsequent verification responses. Reinstating a person does not change the independent status of any passport, visa case or provincial registration; each linked record retains its own lifecycle state. All registry changes and authorized record views are audited.
 
 ## First-party officer authentication
 
