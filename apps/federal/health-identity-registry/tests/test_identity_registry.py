@@ -1,0 +1,64 @@
+import json
+from datetime import date, timedelta
+import pytest
+from fastapi.testclient import TestClient
+from app import identity_registry_main as api
+
+@pytest.fixture()
+def client(tmp_path,monkeypatch):
+    monkeypatch.setattr(api,"DB",str(tmp_path/"nhi.db"))
+    monkeypatch.setattr(api,"PEPPER","test-only-pepper")
+    monkeypatch.setenv("NHI_REGISTRAR_TOKENS",json.dumps({"registrar-secret":{"actor_id":"registrar-demo","roles":["REGISTRAR"]}}))
+    monkeypatch.setenv("NHI_PATIENT_TOKENS",json.dumps({"patient-secret":"npi-demo-patient1"}))
+    with TestClient(api.app) as c: yield c
+
+H={"Authorization":"Bearer registrar-secret"}
+def future(): return (date.today()+timedelta(days=365)).isoformat()
+
+def test_citizen_registration_and_mock_verification(client):
+    r=client.post("/api/v1/identities/citizens",headers=H,json={"full_name":"Demo Citizen","date_of_birth":"1990-01-01","document_type":"CNIC","document_number":"DEMO-VERIFIED","issuing_country":"PK"})
+    assert r.status_code==201
+    npi=r.json()["npi"]
+    assert client.post(f"/api/v1/identities/{npi}/verify",headers=H).json()["identity_status"]=="VERIFIED"
+
+def test_foreigner_has_separate_identity_and_visa_status(client):
+    r=client.post("/api/v1/identities/foreigners",headers=H,json={"full_name":"Demo Visitor","date_of_birth":"1985-02-03","passport_number":"DEMO-VERIFIED","passport_country":"US","passport_expiry":future(),"visa_reference":"DEMO-VISA-001","visa_category":"BUSINESS","visa_expiry":future()})
+    assert r.status_code==201
+    npi=r.json()["npi"]
+    result=client.post(f"/api/v1/identities/{npi}/verify",headers=H).json()
+    assert result["identity_status"]=="VERIFIED"
+    assert result["visa"]["visa_status"]=="VALID"
+    assert result["adapter_mode"]=="MOCK_ONLY"
+
+def test_expired_foreigner_visa_does_not_change_identity_status(client):
+    past=(date.today()-timedelta(days=1)).isoformat()
+    r=client.post("/api/v1/identities/foreigners",headers=H,json={"full_name":"Expired Demo","passport_number":"DEMO-VERIFIED","passport_country":"GB","passport_expiry":future(),"visa_reference":"DEMO-VISA-002","visa_category":"VISIT","visa_expiry":past})
+    npi=r.json()["npi"]
+    result=client.post(f"/api/v1/identities/{npi}/verify",headers=H).json()
+    assert result["identity_status"]=="VERIFIED"
+    assert result["visa"]["visa_status"]=="EXPIRED"
+
+def test_temporary_emergency_identity_can_be_created_without_documents(client):
+    r=client.post("/api/v1/identities/temporary",headers=H,json={"full_name":"Unknown Emergency Patient","reason":"Unconscious on arrival"})
+    assert r.status_code==201
+    assert r.json()["identity_status"]=="TEMPORARY"
+    assert r.json()["care_access_unaffected"] is True
+
+def test_duplicate_document_rejected_and_raw_document_not_returned(client):
+    payload={"full_name":"Citizen One","date_of_birth":"1990-01-01","document_type":"CNIC","document_number":"DEMO-UNIQUE-001","issuing_country":"PK"}
+    first=client.post("/api/v1/identities/citizens",headers=H,json=payload)
+    assert first.status_code==201
+    assert client.post("/api/v1/identities/citizens",headers=H,json={**payload,"full_name":"Citizen Two"}).status_code==409
+    assert "DEMO-UNIQUE-001" not in first.text
+
+def test_non_synthetic_documents_and_unauthorized_registration_rejected(client):
+    payload={"full_name":"Not Real","date_of_birth":"1990-01-01","document_type":"CNIC","document_number":"12345-1234567-1","issuing_country":"PK"}
+    assert client.post("/api/v1/identities/citizens",headers=H,json=payload).status_code==422
+    assert client.post("/api/v1/identities/citizens",json=payload).status_code==401
+
+def test_crosswalk_is_unique_and_audited(client):
+    npi=client.post("/api/v1/identities/temporary",headers=H,json={"full_name":"Demo","reason":"Emergency registration"}).json()["npi"]
+    payload={"system":"HEALTH_EXCHANGE","external_subject":"demo-patient-1234"}
+    assert client.post(f"/api/v1/identities/{npi}/crosswalks",headers=H,json=payload).status_code==201
+    assert client.post(f"/api/v1/identities/{npi}/crosswalks",headers=H,json=payload).status_code==409
+    assert client.get(f"/api/v1/identities/{npi}/audit",headers=H).json()["events"]
