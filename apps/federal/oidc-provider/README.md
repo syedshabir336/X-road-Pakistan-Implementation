@@ -11,7 +11,7 @@ First-party OpenID Connect provider for the synthetic Pakistan X-Road prototype.
 - Rotating one-use refresh tokens, one-time login tickets and single-use authorization codes.
 - Scrypt password hashing, disabled-account checks and basic login audit events.
 - Administrator-provisioned accounts only. Bootstrap is insert-only.
-- Signing key persists in a private data volume.
+- Signing key persists in a private data volume; the offline admin CLI can rotate it while publishing overlapping public verification keys.
 
 ## Local deployment
 
@@ -38,7 +38,7 @@ The OIDC overlay also enables NADRA citizen/centre-staff routes, the federal ide
 
 ## Security boundary
 
-Synthetic-only prototype. Not independently OIDC-conformance-tested or penetration-tested. No MFA, self-service registration, password reset, account recovery, federation, consent screen, client registration, asymmetric key rotation, or high-availability deployment is implemented. Use HTTPS in shared environments and establish backups and a tested key-rotation procedure before broader use. Never use real citizen/patient data or credentials.
+Synthetic-only prototype. Not independently OIDC-conformance-tested or penetration-tested. No MFA, self-service registration, password reset, account recovery, federation, consent screen, dynamic client registration, automated scheduled key rotation, or high-availability deployment is implemented. Manual signing-key rotation is supported; it requires an operator-controlled restart and overlap window. Use HTTPS in shared environments and establish backups and a tested key-rotation procedure before broader use. Never use real citizen/patient data or credentials.
 
 ## Machine-to-machine clients
 
@@ -85,3 +85,22 @@ Provision only the claims required by the account's role. The APIs make authoriz
 | NADRA citizen | CITIZEN role, citizen_id matching an active synthetic citizen identity |
 
 Do not put CNICs, real patient identifiers, passwords, or unnecessary personal data in claims. Use synthetic identifiers only. Keep identity crosswalks in their authoritative registries rather than copying them into tokens.
+
+## Signing-key rotation runbook
+
+The provider supports overlapping RS256 public keys so access tokens issued immediately before a rotation remain verifiable while verifiers refresh their JWKS cache. Rotation is an operator action, not an automatic schedule.
+
+1. Back up the OIDC database and /data/signing-key.pem securely. Restrict access to the backup.
+2. Stop the provider so no tokens are minted during the key-file transition:
+
+       docker compose -f compose.yaml -f compose.oidc.yaml stop oidc-provider
+
+3. Run the offline rotation command against the persistent OIDC volume:
+
+       docker compose -f compose.yaml -f compose.oidc.yaml run --rm --no-deps oidc-provider python -m app.admin rotate-signing-key
+
+4. Copy the printed archived public key path into .env as OIDC_PREVIOUS_SIGNING_KEYS=/data/keys/<old-kid>.pub.pem. If older overlap keys are still within their retirement window, retain their comma-separated paths too. The archive contains public material only; the active private key remains at /data/signing-key.pem.
+5. Start the provider and its API consumers. Check /.well-known/jwks.json publishes both the new and previous kid values. Confirm consumers can validate a test token signed before rotation and a token signed after rotation.
+6. Keep the previous public key published for at least the maximum access/ID-token lifetime plus the longest verifier JWKS cache lifetime and deployment propagation margin. Only then remove that path from OIDC_PREVIOUS_SIGNING_KEYS, restart, and securely retain or dispose of the public archive according to the audit/retention policy.
+
+Never delete or replace the active private key manually. Never put private-key backups in Git or ordinary logs. If the active private key is lost or suspected compromised, treat this as an incident: rotate immediately, assess token/session exposure, and revoke affected sessions/credentials rather than relying on the normal overlap window.
