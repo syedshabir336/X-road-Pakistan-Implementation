@@ -87,6 +87,55 @@ def verify(registration_no:str):
  with db() as c: row=c.execute("SELECT registration_no,full_name,qualification,institution,category,status,issued_at,valid_until FROM register WHERE registration_no=?",(registration_no.upper(),)).fetchone()
  if not row: raise HTTPException(404,"No matching entry in this development register.")
  return {"record":dict(row),"verification_source":"Pakistan Medical & Dental Council National Register development register","legal_notice":"Verify against the council's official register. This demonstrator is not the statutory register."}
+class RegisterActionIn(BaseModel):
+ reason:str=Field(min_length=5,max_length=2000)
+ valid_until:str|None=None
+
+@app.post("/api/v1/staff/register/{registration_no}/status")
+def change_register_status(registration_no:str,payload:RegisterActionIn,status:str,x_council_token:str|None=Header(default=None)):
+ staff_auth(x_council_token)
+ if status not in ("SUSPENDED","ACTIVE","CANCELLED"):
+  raise HTTPException(422,"Allowed status values are SUSPENDED, ACTIVE and CANCELLED.")
+ with db() as c:
+  row=c.execute("SELECT registration_no,status,application_id FROM register WHERE registration_no=?",(registration_no.upper(),)).fetchone()
+  if not row: raise HTTPException(404,"Registration not found.")
+  current=row["status"]
+  allowed={"ACTIVE":{"SUSPENDED","CANCELLED"},"SUSPENDED":{"ACTIVE","CANCELLED"},"CANCELLED":set()}
+  if status not in allowed.get(current,set()):
+   raise HTTPException(409,f"Transition from {current} to {status} is not permitted.")
+  c.execute("UPDATE register SET status=? WHERE registration_no=?",(status,registration_no.upper()))
+  c.execute("INSERT INTO audit(actor,action,application_id,detail,created_at) VALUES(?,?,?,?,?)",("COUNCIL_STAFF","REGISTER_"+status,row["application_id"],payload.reason,now()))
+ return {"registration_no":registration_no.upper(),"status":status,"message":"Register status updated by council staff."}
+
+@app.post("/api/v1/staff/register/{registration_no}/renew")
+def renew_registration(registration_no:str,payload:RegisterActionIn,x_council_token:str|None=Header(default=None)):
+ staff_auth(x_council_token)
+ if not payload.valid_until:
+  raise HTTPException(422,"valid_until is required for renewal.")
+ try:
+  expiry=datetime.fromisoformat(payload.valid_until.replace("Z","+00:00"))
+ except ValueError:
+  raise HTTPException(422,"valid_until must be an ISO-8601 date or datetime.")
+ if expiry.date()<=datetime.now(timezone.utc).date():
+  raise HTTPException(422,"Renewal validity must end in the future.")
+ with db() as c:
+  row=c.execute("SELECT application_id,status FROM register WHERE registration_no=?",(registration_no.upper(),)).fetchone()
+  if not row: raise HTTPException(404,"Registration not found.")
+  if row["status"]!="ACTIVE":
+   raise HTTPException(409,"Only active registrations can be renewed. Resolve the register status through council process first.")
+  c.execute("UPDATE register SET valid_until=? WHERE registration_no=?",(payload.valid_until,registration_no.upper()))
+  c.execute("INSERT INTO audit(actor,action,application_id,detail,created_at) VALUES(?,?,?,?,?)",("COUNCIL_STAFF","REGISTER_RENEWED",row["application_id"],payload.reason+" | valid_until="+payload.valid_until,now()))
+ return {"registration_no":registration_no.upper(),"status":"ACTIVE","valid_until":payload.valid_until}
+
+@app.get("/api/v1/staff/register/{registration_no}/audit")
+def register_audit(registration_no:str,x_council_token:str|None=Header(default=None)):
+ staff_auth(x_council_token)
+ with db() as c:
+  row=c.execute("SELECT application_id FROM register WHERE registration_no=?",(registration_no.upper(),)).fetchone()
+  if not row: raise HTTPException(404,"Registration not found.")
+  events=c.execute("SELECT actor,action,detail,created_at FROM audit WHERE application_id=? ORDER BY id",(row["application_id"],)).fetchall()
+ return {"registration_no":registration_no.upper(),"events":[dict(e) for e in events]}
+
 @app.get("/api/v1/register")
 def public_register(q:str="",category:str=""):
  with db() as c:
