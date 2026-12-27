@@ -38,7 +38,7 @@ The OIDC overlay also enables NADRA citizen/centre-staff routes, the federal ide
 
 ## Security boundary
 
-Synthetic-only prototype. Not independently OIDC-conformance-tested or penetration-tested. Privileged-account TOTP MFA is now enforced by the OIDC login flow when enabled/configured; password reset, self-service registration, federation, consent screen, dynamic client registration, automated scheduled key rotation, and high-availability deployment are not implemented. Manual signing-key rotation is supported; it requires an operator-controlled restart and overlap window. Use HTTPS in shared environments and establish backups and a tested key-rotation procedure before broader use. Never use real citizen/patient data or credentials.
+Synthetic-only prototype. Not independently OIDC-conformance-tested or penetration-tested. Privileged-account TOTP MFA is now enforced by the OIDC login flow when enabled/configured; self-service password reset and self-service registration, federation, consent screen, dynamic client registration, automated scheduled key rotation, and high-availability deployment are not implemented. Manual signing-key rotation is supported; it requires an operator-controlled restart and overlap window. Use HTTPS in shared environments and establish backups and a tested key-rotation procedure before broader use. Never use real citizen/patient data or credentials.
 
 ## Machine-to-machine clients
 
