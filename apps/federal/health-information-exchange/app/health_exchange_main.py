@@ -28,7 +28,7 @@ def initialize():
         d.executescript("""CREATE TABLE IF NOT EXISTS clinical_resources(provider_id TEXT NOT NULL,resource_id TEXT NOT NULL,patient_key TEXT NOT NULL,resource_type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(provider_id,resource_id)); CREATE INDEX IF NOT EXISTS ix_provider_patient ON clinical_resources(provider_id,patient_key);""")
 def mapping(name):
     try:
-        value=json.loads(os.getenv(name,"{}"))
+        value=json.loads(os.getenv(name) or "{}")
         if not isinstance(value,dict): raise ValueError
         return value
     except ValueError: raise HTTPException(503,detail=f"{name} must be a JSON object.")
