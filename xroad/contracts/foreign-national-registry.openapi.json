@@ -3,7 +3,7 @@
   "info": {
     "title": "Synthetic Foreign National Registry X-Road Services",
     "version": "1.0.0",
-    "description": "Synthetic-only provider contract for passport, visa, border-movement and provincial foreigner-registration assertions. Not an official government interface."
+    "description": "Synthetic-only provider contract for passport identity, visa status and provincial foreigner-registration assertions. Not an official government interface."
   },
   "servers": [
     {
