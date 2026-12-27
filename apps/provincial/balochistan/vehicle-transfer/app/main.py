@@ -223,7 +223,7 @@ def create(body: VehicleTransfer):
             raise HTTPException(409, "Vehicle record is not active")
         if vehicle["tax_status"] != "CLEAR" or vehicle["hold_status"] != "CLEAR":
             raise HTTPException(409, "Vehicle has outstanding tax or a legal/administrative hold")
-        ref = "VEH-" + uuid.uuid4().hex[:12].upper()
+        ref = "VEH-" + uuid.uuid4().hex[:24].upper()
         stamp = now()
         con.execute(
             "INSERT INTO applications VALUES(?,?,?,?,?,?,?,?,?)",
@@ -243,7 +243,7 @@ def accept_biometric_event(ref: str, body: BiometricAssertion, x_biometric_provi
         raise HTTPException(401, "Biometric assertion signature is invalid")
     with db() as con:
         row = get_record(con, ref)
-        if row["status"] not in {"BIOMETRIC_VERIFICATION_PENDING", "MORE_INFORMATION"}:
+        if row["status"] not in {"BIOMETRIC_VERIFICATION_PENDING", "BIOMETRIC_VERIFICATION_FAILED", "MORE_INFORMATION"}:
             raise HTTPException(409, "Transfer is not accepting biometric evidence")
         if body.party_reference not in {row["seller_reference"], row["buyer_reference"]}:
             raise HTTPException(422, "Biometric event party is not a transfer party")
@@ -255,9 +255,12 @@ def accept_biometric_event(ref: str, body: BiometricAssertion, x_biometric_provi
         except sqlite3.IntegrityError:
             raise HTTPException(409, "Biometric event has already been recorded")
         record_event(con, ref, "biometric_provider", "BIOMETRIC_" + body.outcome, {"party_reference": body.party_reference, "provider_reference": body.provider_reference, "event_id": body.event_id})
-        events = con.execute("SELECT party_reference,outcome FROM biometric_events WHERE application_id=?", (ref,)).fetchall()
-        verified = {e["party_reference"] for e in events if e["outcome"] == "VERIFIED"}
-        failed = {e["party_reference"] for e in events if e["outcome"] == "FAILED"}
+        events = con.execute("SELECT party_reference,outcome FROM biometric_events WHERE application_id=? ORDER BY received_at,id", (ref,)).fetchall()
+        latest = {}
+        for event in events:
+            latest[event["party_reference"]] = event["outcome"]
+        verified = {party for party, outcome in latest.items() if outcome == "VERIFIED"}
+        failed = {party for party, outcome in latest.items() if outcome == "FAILED"}
         status = "BIOMETRIC_VERIFICATION_FAILED" if failed else ("READY_FOR_EXCISE_REVIEW" if {row["seller_reference"], row["buyer_reference"]}.issubset(verified) else "BIOMETRIC_VERIFICATION_PENDING")
         con.execute("UPDATE applications SET status=?,updated_at=? WHERE id=?", (status, now(), ref))
     return {"reference": ref, "status": status, "verified_parties": len(verified), "required_parties": 2}
