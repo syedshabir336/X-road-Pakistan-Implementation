@@ -280,7 +280,7 @@ def require_permission(permission: str):
 
 
 def enforce_district_scope(officer: OfficerAccount, record: Application):
-    if officer.role != "provincial_admin" and officer.district != record.district:
+    if officer.role not in ("provincial_admin", "reviewer") and officer.district != record.district:
         raise HTTPException(403, "Officer is not authorized for this district")
 
 
