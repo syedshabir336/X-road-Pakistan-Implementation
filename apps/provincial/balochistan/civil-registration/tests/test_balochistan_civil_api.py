@@ -36,13 +36,15 @@ def api(monkeypatch):
         "reg": {"subject": "Demo Registrar", "roles": ["REGISTRAR"], "office_code": "LG-DEMO-QTA", **hash_password("registrar-test-password")},
         "audit": {"subject": "Demo Auditor", "roles": ["AUDITOR"], "office_code": "LG-DEMO-QTA", **hash_password("auditor-test-password")},
         "district": {"subject": "District Admin", "roles": ["DISTRICT_ADMIN"], "district_code": "BA-SYN-GWD", **hash_password("district-test-password")},
+        "district2": {"subject": "District Verifier", "roles": ["DISTRICT_ADMIN"], "district_code": "BA-SYN-GWD", **hash_password("district2-test-password")},
+        "district3": {"subject": "District Approver", "roles": ["DISTRICT_ADMIN"], "district_code": "BA-SYN-GWD", **hash_password("district3-test-password")},
     }
     monkeypatch.setenv("BALOCHISTAN_CIVIL_BOOTSTRAP_USERS", json.dumps(users))
     BalochistanCivilBase.metadata.create_all(bind=engine)
     try:
         with TestClient(civil.app) as client:
             headers = {}
-            for name, password in [("prov", "provincial-test-password"), ("reg", "registrar-test-password"), ("audit", "auditor-test-password"), ("district", "district-test-password")]:
+            for name, password in [("prov", "provincial-test-password"), ("reg", "registrar-test-password"), ("audit", "auditor-test-password"), ("district", "district-test-password"), ("district2", "district2-test-password"), ("district3", "district3-test-password")]:
                 token_response = client.post("/auth/token", json={"username": name, "password": password})
                 assert token_response.status_code == 200
                 headers[name] = {"Authorization": "Bearer " + token_response.json()["access_token"], "X-Road-Client": "TEST/GOV/PK-DEMO-FEDERAL/IDENTITY-PORTAL"}
@@ -163,3 +165,68 @@ def test_auditor_cannot_change_workflow(api):
     url = "/api/v1/balochistan/civil-registrations/" + created.json()["registration_id"] + "/workflow"
     denied = client.post(url, json={"action": "START_REVIEW"}, headers=headers["audit"])
     assert denied.status_code == 403
+
+
+def domicile_payload(**overrides):
+    data = {
+        "certificate_type": "DOMICILE",
+        "applicant_name": "Amina Demo",
+        "cnic_last4": "1234",
+        "identity_verification_ref": "NADRA-DEMO-REF-0001",
+        "district_code": "BA-SYN-GWD",
+        "tehsil_or_town": "Gwadar (Demo)",
+        "permanent_address": "Demo permanent address, Gwadar",
+        "current_address": "Demo current address, Gwadar",
+        "document_references": ["vault-demo-doc-0001", "vault-demo-doc-0002"],
+        "policy_version": "BALOCHISTAN-DOMICILE-DEMO-1",
+    }
+    data.update(overrides)
+    return data
+
+
+def test_domicile_application_review_issue_and_public_verification(api):
+    client, headers = api
+    submitted = client.post("/api/v1/balochistan/domicile/applications", json=domicile_payload(), headers=headers["prov"])
+    assert submitted.status_code == 201
+    application = submitted.json()
+    assert application["certificate_type"] == "DOMICILE"
+    assert application["status"] == "SUBMITTED"
+    app_id = application["application_id"]
+    workflow = f"/api/v1/balochistan/domicile/applications/{app_id}/workflow"
+
+    started = client.post(workflow, json={"action": "START_REVIEW"}, headers=headers["district"])
+    assert started.status_code == 200 and started.json()["status"] == "UNDER_REVIEW"
+    verified = client.post(workflow, json={"action": "FIELD_VERIFY", "note": "Demo residence evidence checked."}, headers=headers["district2"])
+    assert verified.status_code == 200 and verified.json()["status"] == "FIELD_VERIFIED"
+    approved = client.post(workflow, json={"action": "APPROVE"}, headers=headers["district3"])
+    assert approved.status_code == 200 and approved.json()["status"] == "APPROVED"
+    issuer_blocked = client.post(workflow, json={"action": "ISSUE"}, headers=headers["district3"])
+    assert issuer_blocked.status_code == 403
+    issued = client.post(workflow, json={"action": "ISSUE"}, headers=headers["district"])
+    assert issued.status_code == 200 and issued.json()["status"] == "CERTIFICATE_ISSUED"
+    assert issued.json()["certificate_number"].startswith("BA-DOMICILE-")
+    token = issued.json()["verification_token"]
+    public = client.get(f"/api/v1/balochistan/domicile/verify/{token}")
+    assert public.status_code == 200 and public.json()["status"] == "VALID"
+    assert "applicant_name" not in public.json() and "cnic_last4" not in public.json()
+
+
+def test_local_certificate_is_a_distinct_type_and_rejects_url_documents(api):
+    client, headers = api
+    invalid = client.post("/api/v1/balochistan/domicile/applications",
+        json=domicile_payload(certificate_type="LOCAL", document_references=["https://example.test/file"]),
+        headers=headers["prov"])
+    assert invalid.status_code == 422
+    valid = client.post("/api/v1/balochistan/domicile/applications",
+        json=domicile_payload(certificate_type="LOCAL"), headers=headers["prov"])
+    assert valid.status_code == 201 and valid.json()["certificate_type"] == "LOCAL"
+
+
+def test_domicile_district_scope_and_audit_history(api):
+    client, headers = api
+    created = client.post("/api/v1/balochistan/domicile/applications", json=domicile_payload(), headers=headers["prov"])
+    app_id = created.json()["application_id"]
+    denied = client.get(f"/api/v1/balochistan/domicile/applications/{app_id}", headers=headers["reg"])
+    assert denied.status_code == 403
+    history = client.get(f"/api/v1/balochistan/domicile/applications/{app_id}/history", headers=headers["prov"])
+    assert history.status_code == 200 and history.json()[0]["action"] == "SUBMITTED"
