@@ -34,3 +34,16 @@ def test_identity_verification_rejects_revoked_provider_session(monkeypatch):
     token=jwt.encode(claims,private,algorithm="RS256")
     with pytest.raises(HTTPException):
         api.require_identity_verifier("Bearer "+token)
+
+@pytest.mark.parametrize("payload,content_type,expected",[(b'{"active":true}',"application/json",True),(b'{"active":true}',"text/plain",False),(b"x"*65537,"application/json",False),(b"[]","application/json",False)])
+def test_introspection_rejects_oversized_or_invalid_responses(monkeypatch,payload,content_type,expected):
+    class Response:
+        headers={"Content-Type":content_type}
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def read(self,size): assert size==65537; return payload
+    monkeypatch.setattr(api,"OIDC_INTROSPECTION_REQUIRED",True)
+    monkeypatch.setattr(api,"OIDC_INTROSPECTION_CLIENT_ID","client")
+    monkeypatch.setattr(api,"OIDC_INTROSPECTION_CLIENT_SECRET","secret")
+    monkeypatch.setattr(api.urllib.request,"urlopen",lambda request,timeout:Response())
+    assert api.oidc_session_is_active("opaque-token") is expected
