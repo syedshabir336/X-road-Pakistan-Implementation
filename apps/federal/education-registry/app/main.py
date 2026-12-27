@@ -1026,6 +1026,7 @@ def list_board_credentials(actor: Actor = Depends(require("BOARD_OFFICER")), db:
         "data_classification": "SYNTHETIC",
     } for row in rows]
 
+app.mount("/board", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "board-portal"), html=True), name="board-portal")
 
 app.mount("/national-education", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "national-portal"), html=True), name="national-education-portal")
 app.mount("/hec", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "portal"), html=True), name="hec-portal")
