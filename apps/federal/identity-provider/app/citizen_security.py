@@ -1,6 +1,8 @@
 import hashlib
 import hmac
 import secrets
+import os
+import jwt
 from datetime import datetime, timezone
 
 from fastapi import Depends, Header, HTTPException
@@ -8,7 +10,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import CitizenAccount
+from .models import CitizenAccount, Citizen
+
+OIDC_REQUIRED = os.getenv("OIDC_REQUIRED", "false").lower() == "true"
+OIDC_ISSUER = os.getenv("OIDC_ISSUER", "http://localhost:8088/oidc")
+OIDC_AUDIENCE = os.getenv("OIDC_API_AUDIENCE", "pakistan-xroad-apis")
+OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "http://oidc-provider:8000/.well-known/jwks.json")
+OIDC_JWKS = jwt.PyJWKClient(OIDC_JWKS_URL, cache_keys=True, lifespan=300)
 
 
 def new_token() -> str:
@@ -40,6 +48,22 @@ def verify_password(password: str, encoded: str) -> bool:
 
 def require_citizen(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> str:
     scheme, _, supplied = (authorization or "").partition(" ")
+    if OIDC_REQUIRED:
+        if scheme.lower() != "bearer" or not supplied:
+            raise HTTPException(status_code=401, detail="Citizen authentication required")
+        try:
+            key = OIDC_JWKS.get_signing_key_from_jwt(supplied).key
+            claims = jwt.decode(supplied, key, algorithms=["RS256"], issuer=OIDC_ISSUER, audience=OIDC_AUDIENCE, options={"require": ["exp", "iat", "sub", "iss", "aud"]})
+        except Exception as exc:
+            raise HTTPException(status_code=401, detail="OIDC access token validation failed") from exc
+        citizen_id = claims.get("citizen_id")
+        if "CITIZEN" not in claims.get("roles", []) or not isinstance(citizen_id, str) or not citizen_id:
+            raise HTTPException(status_code=403, detail="Citizen role and citizen_id claim required")
+        account = db.get(CitizenAccount, citizen_id)
+        citizen = db.get(Citizen, citizen_id)
+        if account is None or citizen is None or citizen.identity_status != "ACTIVE":
+            raise HTTPException(status_code=403, detail="Citizen account is inactive or not activated")
+        return citizen_id
     if scheme.lower() != "bearer" or not supplied:
         raise HTTPException(status_code=401, detail="Citizen authentication required")
     account = db.scalar(select(CitizenAccount).where(CitizenAccount.session_token_hash == token_hash(supplied)))
