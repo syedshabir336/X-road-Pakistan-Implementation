@@ -64,3 +64,23 @@ def test_officer_issuance_disabled_without_credentials():
     ref = created.json()["reference"]
     response = client.post(f"/api/v1/balochistan/stamp-services/applications/{ref}/officer-review?decision=APPROVE")
     assert response.status_code == 503
+
+def test_authorized_officer_can_publish_a_notified_fee_schedule(monkeypatch):
+    import app.main as service
+    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    response = client.post("/api/v1/balochistan/stamp-services/fee-schedules", headers={
+        "X-Officer-Key": "test-officer-secret"
+    }, json={
+        "service_type": "STAMP_PAPER",
+        "instrument_code": "TEST_INSTRUMENT",
+        "description": "Synthetic approved fee schedule for test",
+        "amount_paisa": 50000,
+        "effective_from": "2026-01-01",
+        "authority_reference": "TEST-NOTIFICATION-001",
+        "approved_by": "Test competent authority"
+    })
+    assert response.status_code == 201
+    assert response.json()["amount_paisa"] == 50000
+    catalogue = client.get("/api/v1/balochistan/stamp-services/catalogue").json()
+    assert catalogue["fee_status"] == "CONFIGURED"
+    assert any(item["instrument_code"] == "TEST_INSTRUMENT" for item in catalogue["services"])
