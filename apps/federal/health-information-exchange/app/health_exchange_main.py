@@ -83,8 +83,14 @@ def pharmacy(authorization:str|None=Header(default=None)):
         value=mapping("HEALTH_PHARMACY_TOKENS").get(token(authorization))
     if not isinstance(value,str) or not value: raise HTTPException(401,detail="Pharmacy authentication failed.")
     return value
-def provider(x_provider_key:str|None=Header(default=None)):
-    value=mapping("HEALTH_PROVIDER_API_KEYS").get(x_provider_key or "")
+def provider(x_provider_key:str|None=Header(default=None),authorization:str|None=Header(default=None)):
+    if OIDC_REQUIRED:
+        claims=verified_claims(authorization)
+        if "PROVIDER" not in claims.get("roles",[]) or "xroad.service" not in claims.get("scope","").split():
+            raise HTTPException(status_code=403,detail="Provider service identity and scope required.")
+        value=claims.get("provider_id")
+    else:
+        value=mapping("HEALTH_PROVIDER_API_KEYS").get(x_provider_key or "")
     if not isinstance(value,str) or not value: raise HTTPException(401,detail="Provider authentication failed.")
     return value
 def audit(key,actor,org,action,outcome,purpose):
