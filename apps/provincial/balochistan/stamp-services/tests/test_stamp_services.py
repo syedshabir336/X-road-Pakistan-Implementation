@@ -317,3 +317,34 @@ def test_fee_validity_uses_pakistan_civil_date(client, monkeypatch):
     assert response.status_code == 201
     catalogue = client.get("/api/v1/balochistan/stamp-services/catalogue").json()
     assert not any(item["instrument_code"] == "PAKISTAN_DATE_TEST" for item in catalogue["services"])
+
+
+
+def test_application_audit_history_requires_officer_and_returns_events(client, monkeypatch):
+    import app.main as service
+    created = create_application(client)
+    ref = created.json()["reference"]
+    denied = client.get(f"/api/v1/balochistan/stamp-services/applications/{ref}/audit")
+    assert denied.status_code == 503
+    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    response = client.get(
+        f"/api/v1/balochistan/stamp-services/applications/{ref}/audit?limit=10",
+        headers={"X-Officer-Key": "test-officer-secret"},
+    )
+    assert response.status_code == 200
+    events = response.json()["events"]
+    assert len(events) == 1
+    assert events[0]["event"] == "APPLICATION_CREATED"
+    assert events[0]["actor_ref"] == "synthetic-subject-001"
+
+
+def test_application_audit_history_rejects_invalid_limit(client, monkeypatch):
+    import app.main as service
+    monkeypatch.setattr(service, "OFFICER_API_KEY", "test-officer-secret")
+    created = create_application(client)
+    ref = created.json()["reference"]
+    response = client.get(
+        f"/api/v1/balochistan/stamp-services/applications/{ref}/audit?limit=500",
+        headers={"X-Officer-Key": "test-officer-secret"},
+    )
+    assert response.status_code == 422
