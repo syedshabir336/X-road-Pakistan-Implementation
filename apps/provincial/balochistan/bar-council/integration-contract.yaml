@@ -1,0 +1,35 @@
+contract_version: "1.0"
+service: "bar-council"
+provider_authority: "Balochistan Bar Council"
+consumer: "Applicant portal and approved Bar Council directory clients"
+integration_state: "PROPOSED_ONLY"
+legal_effect: "Only the Bar Council can grant, renew, suspend or revoke enrolment. Sandbox directory entries are non-authoritative."
+transport:
+  approved_gateway: "Bar Council designated API gateway; X-Road only if separately approved"
+  authentication: "Mutual TLS plus Council-issued OAuth2 client credentials"
+  message_integrity: "JWS signature over canonical request body"
+  idempotency: "Required Idempotency-Key for create/update commands"
+  correlation: "Required X-Correlation-ID"
+  data_minimisation: "Do not copy source documents or identity data into directory consumers"
+resources:
+  enrolment_application:
+    direction: "portal-to-council"
+    required_fields: [client_reference, applicant_identity_token, district_code, bar_association_code, qualification_evidence_reference, training_evidence_reference]
+    excluded_fields: [raw_cnic, passwords, biometric_templates, public_document_scans]
+  council_decisions:
+    direction: "council-to-portal"
+    event_types: [APPLICATION_RECEIVED, MORE_INFORMATION_REQUIRED, ENROLLED, REJECTED, SUSPENDED, REVOKED]
+    required_fields: [event_id, client_reference, decision, decision_time, council_reference, schema_version]
+  public_roll:
+    direction: "council-to-approved-directory"
+    fields: [advocate_name, official_enrolment_number, enrolment_class, district, standing, effective_date]
+    scope: "Only fields approved for public disclosure by Council policy and law"
+  renewal:
+    direction: "portal-to-council"
+    guard: "Renewal and fee status must be confirmed by Council's authoritative record"
+approval_gates:
+  - "Written Council authorisation and approved public-roll disclosure policy"
+  - "Mapping to statutory enrolment classes, renewals, discipline, suspension and appeal processes"
+  - "Authoritative roll API, duplicate resolution and record reconciliation"
+  - "Council security/privacy assessment and incident response"
+  - "Council-controlled production credentials and key rotation"
