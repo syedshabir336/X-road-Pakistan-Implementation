@@ -1150,10 +1150,30 @@ def revoke_credential(credential_id: str, payload: CredentialRevocationIn,
         application.decision_reason = f"Underlying credential revoked: {payload.reason}"
         audit(db, actor, "IBCC_EQUIVALENCE_INVALIDATED", "ibcc_application", application.application_id,
               {"previous_status": previous_application_status, "credential_id": credential_id})
+    invalidated_prerequisite_ids = {row.application_id for row in linked_applications} | {row.case_id for row in linked_cases}
+    linked_deeni = db.scalars(select(HECDeeniEquivalenceApplication).where(
+        HECDeeniEquivalenceApplication.student_ref == credential.student_ref,
+        HECDeeniEquivalenceApplication.status.in_({"PENDING", "APPROVED"}))).all()
+    invalidated_deeni_count = 0
+    for deeni_case in linked_deeni:
+        evidence = json.loads(deeni_case.evidence_json)
+        referenced_prerequisites = {
+            evidence.get("ibcc_aama_application_id"), evidence.get("ibcc_khasa_application_id"),
+            evidence.get("ibcc_aama_attestation_case_id"), evidence.get("ibcc_khasa_attestation_case_id")
+        }
+        if deeni_case.credential_id == credential_id or referenced_prerequisites.intersection(invalidated_prerequisite_ids):
+            deeni_case.status = "CREDENTIAL_REVOKED" if deeni_case.credential_id == credential_id else "PREREQUISITE_REVOKED"
+            deeni_case.decision_by = actor.actor_id
+            deeni_case.decision_at = credential.verified_at
+            deeni_case.decision_reason = f"Underlying sanad or IBCC prerequisite revoked: {payload.reason}"
+            invalidated_deeni_count += 1
+            audit(db, actor, "HEC_DEENI_EQUIVALENCE_INVALIDATED", "hec_deeni_equivalence", deeni_case.application_id,
+                  {"credential_id": credential_id, "status": deeni_case.status})
     audit(db, actor, "CREDENTIAL_REVOKED", "credential", credential_id,
           {"previous_status": previous_status, "reason": payload.reason,
            "invalidated_ibcc_applications": len(linked_applications),
-           "invalidated_attestation_cases": len(linked_cases)})
+           "invalidated_attestation_cases": len(linked_cases),
+           "invalidated_hec_deeni_applications": invalidated_deeni_count})
     db.commit()
     return {"credential_id": credential_id, "verification_status": credential.verification_status,
             "revoked_at": credential.verified_at}
@@ -1464,7 +1484,8 @@ def submit_hec_deeni_equivalence(payload: HECDeeniEquivalenceIn,
                                  (payload.ibcc_khasa_application_id, "SANVIA_KHASA_CERTIFICATE")):
             app_row = db.get(IBCCApplication, app_id)
             app_credential = db.get(Credential, app_row.credential_id) if app_row else None
-            if not app_row or app_row.student_ref != actor.student_ref or app_row.status != "APPROVED" or not app_credential or app_credential.credential_type != expected:
+            expected_equivalence = "SSC" if expected == "SANVIA_AAMA_CERTIFICATE" else "HSSC"
+            if not app_row or app_row.student_ref != actor.student_ref or app_row.status != "APPROVED" or app_row.requested_equivalence.upper() != expected_equivalence or not app_credential or app_credential.credential_type != expected or app_credential.verification_status != "VERIFIED":
                 raise HTTPException(status_code=422, detail="Both Aama and Khasa IBCC equivalence decisions must be approved for this student")
         if not (payload.bachelor_english_passed and payload.bachelor_pakistan_studies_passed):
             raise HTTPException(status_code=422, detail="Shahadatul Alia requires Bachelor-level English and Pakistan Studies passes from an HEC-recognized university/DAI")
@@ -1547,6 +1568,22 @@ def decide_hec_deeni_equivalence(application_id: str, payload: AuthorityCaseDeci
     credential = db.get(Credential, row.credential_id)
     if not credential or credential.verification_status != "VERIFIED":
         raise HTTPException(status_code=409, detail="Underlying Wafaq sanad must remain issuer-verified")
+    evidence = json.loads(row.evidence_json)
+    if row.sanad_type == "SHAHADAT_UL_ALIA":
+        prerequisites = ((evidence.get("ibcc_aama_application_id"), "SANVIA_AAMA_CERTIFICATE", "SSC"),
+                         (evidence.get("ibcc_khasa_application_id"), "SANVIA_KHASA_CERTIFICATE", "HSSC"))
+        for app_id, credential_type, equivalence in prerequisites:
+            prerequisite = db.get(IBCCApplication, app_id) if app_id else None
+            prerequisite_credential = db.get(Credential, prerequisite.credential_id) if prerequisite else None
+            if not prerequisite or prerequisite.status != "APPROVED" or prerequisite.student_ref != row.student_ref or prerequisite.requested_equivalence.upper() != equivalence or not prerequisite_credential or prerequisite_credential.credential_type != credential_type or prerequisite_credential.verification_status != "VERIFIED":
+                raise HTTPException(status_code=409, detail="An IBCC Aama/Khasa equivalence prerequisite is no longer valid")
+    elif row.mode_of_study == "DARS_E_NIZAMI":
+        for case_id, credential_type in ((evidence.get("ibcc_aama_attestation_case_id"), "SANVIA_AAMA_CERTIFICATE"),
+                                         (evidence.get("ibcc_khasa_attestation_case_id"), "SANVIA_KHASA_CERTIFICATE")):
+            prerequisite = db.get(CredentialAuthorityCase, case_id) if case_id else None
+            prerequisite_credential = db.get(Credential, prerequisite.credential_id) if prerequisite else None
+            if not prerequisite or prerequisite.authority != "IBCC" or prerequisite.case_type != "ATTESTATION" or prerequisite.status != "APPROVED" or prerequisite.student_ref != row.student_ref or not prerequisite_credential or prerequisite_credential.credential_type != credential_type or prerequisite_credential.verification_status != "VERIFIED":
+                raise HTTPException(status_code=409, detail="An IBCC Aama/Khasa attestation prerequisite is no longer valid")
     row.status, row.decision_by = payload.decision, actor.actor_id
     row.decision_at, row.decision_reason = datetime.now(timezone.utc), payload.reason
     audit(db, actor, "HEC_DEENI_EQUIVALENCE_DECIDED", "hec_deeni_equivalence", row.application_id,
