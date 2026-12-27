@@ -42,3 +42,15 @@ def test_oidc_rejects_revoked_provider_session(oidc, monkeypatch):
     with pytest.raises(HTTPException) as error:
         api.verified_oidc("Bearer " + oidc())
     assert error.value.status_code == 401
+
+
+def test_oidc_rejects_malformed_role_claims_without_server_error(oidc):
+    malformed = oidc(roles=[["REGISTRAR"]])
+    with pytest.raises(HTTPException) as registrar_error:
+        api.require_registrar_key(authorization="Bearer " + malformed)
+    assert registrar_error.value.status_code == 403
+
+    malformed_admin = oidc(roles=[["CREDENTIAL_ADMIN"]])
+    with pytest.raises(HTTPException) as provisioning_error:
+        api.require_provisioning_key(authorization="Bearer " + malformed_admin)
+    assert provisioning_error.value.status_code == 403
