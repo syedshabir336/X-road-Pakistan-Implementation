@@ -102,7 +102,7 @@ def test_full_school_bise_ibcc_university_hec_flow(client):
   assert history.json()["history"][0]["institution_id"]==expected
  all_history=client.get(f"/api/v1/education/students/{student['student_ref']}/history",headers=h("admin"))
  assert len(all_history.json()["history"])==3
- public=client.get(f"/api/v1/education/credentials/{degree.json()['credential_id']}/public-verification,headers={"X-Road-Purpose":"Synthetic credential status check for a user-requested education workflow."})
+ public=client.get(f"/api/v1/education/credentials/{degree.json()['credential_id']}/public-verification",headers={"X-Road-Purpose":"Synthetic credential status check for a user-requested education workflow."})
  assert public.status_code==200 and "student_ref" not in public.json()
 
 def test_university_enrollment_requires_hec_program_approval(client):
