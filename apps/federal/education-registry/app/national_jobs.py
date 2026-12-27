@@ -312,6 +312,14 @@ def set_private_employers(payload: PrivateEmployerSetting, actor: Actor = Depend
     return {"private_employers_enabled": payload.enabled}
 
 
+@router.get("/employers/jobs")
+def employer_vacancies(actor: Actor = Depends(require("JOB_EMPLOYER")), db: Session = Depends(db_session)):
+    employer = _owned_employer(db, actor)
+    rows = db.scalars(select(JobVacancy).where(JobVacancy.employer_id == employer.employer_id)
+                      .order_by(JobVacancy.created_at.desc()).limit(500)).all()
+    return [_vacancy(row, employer) for row in rows]
+
+
 @router.post("/jobs", status_code=201)
 def create_vacancy(payload: VacancyCreate, actor: Actor = Depends(require("JOB_EMPLOYER")), db: Session = Depends(db_session)):
     employer = _owned_employer(db, actor)
