@@ -995,9 +995,6 @@ def list_balochistan_directorate_schools(actor: Actor = Depends(require("BALOCHI
     ).order_by(Institution.name).limit(1000)).all()
     result = []
     for school in schools:
-        count = db.scalar(select(Integer).select_from(Enrollment).where(
-            Enrollment.institution_id == school.institution_id
-        ).with_only_columns(Integer)) if False else None
         enrolments = db.scalars(select(Enrollment).where(
             Enrollment.institution_id == school.institution_id
         )).all()
