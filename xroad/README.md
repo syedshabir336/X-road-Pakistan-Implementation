@@ -30,7 +30,9 @@ A Security Server header must never be trusted merely because a caller supplied 
 
 The education provider now has application-side authorization primitives in `apps/federal/education-registry/app/xroad_access.py`, wired to the one-record public-verification endpoint. It fails closed unless a trusted ingress adapter injects an `XRoadCallerContext`; the HTTP `X-Road-Client` header is not an authentication source. The endpoint checks the local consumer allow-list, service ID, operation, exact declared purpose, and one-record resource shape, and persists allow/deny audit events.
 
-**Not yet deployed:** no authenticated Security Server ingress adapter, certificate validation, reverse-proxy identity binding, or provider network isolation is configured. Therefore the endpoint intentionally returns 503 in the current standalone demo. This code does not claim X-Road transport authentication or production trust-domain readiness.
+**Development ingress topology added:** the optional `xroad-education-ingress` Compose profile defines a dedicated education Security Server (SS4), a mutual-TLS Nginx ingress, and an internal-only application network. SS4 can reach the ingress on the X-Road network; the education API is reachable only from the ingress on a separate internal backend network and has no published host port. Nginx validates the SS4 client certificate against a dedicated operator-provisioned CA and overwrites a private proxy-to-app token. The application verifies that token before constructing its trusted X-Road caller context.
+
+**Not yet operational:** no certificates, trust anchor, SS4 registration, service ACL, service description, or end-to-end Security Server-to-provider test are committed or provisioned. The ingress profile refuses to start without the local certificate files and high-entropy token. The endpoint therefore remains fail-closed until an operator completes those steps. This design does not claim production trust-domain readiness.
 
 ## Activation gates
 
