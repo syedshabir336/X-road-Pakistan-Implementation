@@ -136,26 +136,36 @@ def test_applicant_cannot_read_another_applications_record(client, monkeypatch):
 
 
 def test_registrar_correction_can_be_edited_and_resubmitted(client, monkeypatch):
-    created = client.post("/api/v1/business-registry/balochistan/partnership-applications",
-                          json=application_payload()).json()
-    app_id = created["application_id"]
-    client.post(f"/api/v1/business-registry/balochistan/partnership-applications/{app_id}/submit")
     monkeypatch.setattr(registry, "OIDC_REQUIRED", True)
-    monkeypatch.setattr(registry, "verified_oidc", lambda authorization: {
-        "sub": "balochistan-registrar", "registrar_id": "BALOCHISTAN-REG-02",
-        "roles": ["REGISTRAR"], "authority": "PROVINCIAL_REGISTRAR", "province": "BALOCHISTAN"
-    })
-    headers = {"Authorization": "Bearer registrar"}
+    def verified(authorization):
+        if authorization == "Bearer applicant":
+            return {"sub": "applicant-correction-001", "roles": ["BUSINESS_APPLICANT"]}
+        if authorization == "Bearer registrar":
+            return {"sub": "balochistan-registrar", "registrar_id": "BALOCHISTAN-REG-02",
+                    "roles": ["REGISTRAR"], "authority": "PROVINCIAL_REGISTRAR", "province": "BALOCHISTAN"}
+        raise registry.HTTPException(status_code=401, detail="Invalid token.")
+    monkeypatch.setattr(registry, "verified_oidc", verified)
+    applicant_headers = {"Authorization": "Bearer applicant"}
+    registrar_headers = {"Authorization": "Bearer registrar"}
+    created = client.post("/api/v1/business-registry/balochistan/partnership-applications",
+                          headers=applicant_headers, json=application_payload())
+    assert created.status_code == 201
+    app_id = created.json()["application_id"]
+    submitted = client.post(
+        f"/api/v1/business-registry/balochistan/partnership-applications/{app_id}/submit",
+        headers=applicant_headers)
+    assert submitted.status_code == 200
     requested = client.post(
         f"/api/v1/business-registry/balochistan/partnership-applications/{app_id}/corrections",
-        headers=headers, json={"note": "Please correct the synthetic evidence reference."})
+        headers=registrar_headers, json={"note": "Please correct the synthetic evidence reference."})
     assert requested.status_code == 200
     edited = client.put(
         f"/api/v1/business-registry/balochistan/partnership-applications/mine/{app_id}",
-        json=application_payload())
+        headers=applicant_headers, json=application_payload())
     assert edited.status_code == 200
     assert edited.json()["status"] == "DRAFT"
     resubmitted = client.post(
-        f"/api/v1/business-registry/balochistan/partnership-applications/{app_id}/submit")
+        f"/api/v1/business-registry/balochistan/partnership-applications/{app_id}/submit",
+        headers=applicant_headers)
     assert resubmitted.status_code == 200
     assert resubmitted.json()["status"] == "SUBMITTED"
