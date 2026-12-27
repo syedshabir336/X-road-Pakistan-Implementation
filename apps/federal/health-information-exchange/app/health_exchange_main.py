@@ -111,8 +111,9 @@ def revoke(patient_key:str,consent_id:str,owner:str=Depends(patient)):
     audit(patient_key,"patient:"+patient_key,None,"CONSENT_REVOKED","SUCCESS","PATIENT_CONTROL")
     return {"consent_id":consent_id,"status":"REVOKED"}
 def get_records(key,types=None):
-    sql="SELECT * FROM locators WHERE patient_key=? ORDER BY created_at ASC, provider_id ASC, resource_id ASC"; args=[key]
+    sql="SELECT * FROM locators WHERE patient_key=?"; args=[key]
     if types: sql+=" AND resource_type IN ("+",".join("?" for _ in types)+")"; args.extend(types)
+    sql+=" ORDER BY created_at ASC, provider_id ASC, resource_id ASC"
     with dbopen(EXCHANGE_DB) as d: locs=d.execute(sql,args).fetchall()
     out=[]
     for loc in locs:
