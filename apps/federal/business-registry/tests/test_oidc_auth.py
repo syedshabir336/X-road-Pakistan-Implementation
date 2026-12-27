@@ -35,3 +35,10 @@ def test_oidc_business_registry_rejects_wrong_jurisdiction_and_role(oidc):
         api.require_registrar_key(authorization="Bearer "+oidc(authority="UNKNOWN"))
     with pytest.raises(HTTPException):
         api.require_provisioning_key(authorization="Bearer "+oidc(roles=["REGISTRAR"]))
+
+
+def test_oidc_rejects_revoked_provider_session(oidc, monkeypatch):
+    monkeypatch.setattr(api, "oidc_session_is_active", lambda raw: False)
+    with pytest.raises(HTTPException) as error:
+        api.verified_oidc("Bearer " + oidc())
+    assert error.value.status_code == 401
