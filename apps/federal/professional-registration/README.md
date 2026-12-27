@@ -9,17 +9,17 @@ This change introduces two independent, separately deployable national council s
 
 Each app has its own FastAPI process, SQLite development database, API, Dockerfile and public portal. They do not share a practitioner database or issue one another's credentials.
 
-## Run independently
+## Architecture and governance\n\nSee [the federal hosting and independent council register architecture decision](ARCHITECTURE-DECISION.md). It is a proposed target model requiring formal government and council approval; it does not grant the federal operator authority over either statutory register.\n\n## Run independently
 
 From each app directory:
 
 ```bash
 pip install -r requirements.txt
-export STAFF_TOKEN='use-a-long-random-council-controlled-secret'
+export STAFF_TOKEN='local-development-only-secret'
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-For simultaneous local development, use separate ports and secrets, for example PM&DC on 8101 and PEC on 8102. Dockerfiles are provided in each app directory.
+For simultaneous local development, use separate ports and distinct local-only secrets, for example PM&DC on 8101 and PEC on 8102. Dockerfiles are provided in each app directory. Never deploy the shared-secret mechanism to production; see the architecture decision for the required identity and authorisation target.
 
 ## Workflows included
 
