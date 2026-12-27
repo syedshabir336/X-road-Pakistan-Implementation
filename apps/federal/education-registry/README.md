@@ -140,6 +140,10 @@ After the X-Road administrator registers the member/subsystem, completes certifi
 
 This is transport/service-description wiring only. It does not auto-register X-Road members, create certificates, configure ACLs, or establish a production trust domain. X-Road access controls apply to the published public verification operation; private registry operations continue to require the local demo bearer-key authentication. All data remains synthetic.
 
+## National education authority directory
+
+The shared landing page is served at `http://localhost:8800/national-education/`. It links to the HEC, university registrar and IBCC role-specific workspaces, explains their separate mandates, and displays the live registry health endpoint status. It intentionally does not aggregate protected records or imply that one authority can see or decide another authority's records. Each workspace still requires its own role-authorized API key.
+
 ## University registrar and IBCC administration frontends
 
 The same API container serves two additional role-specific browser workspaces:
