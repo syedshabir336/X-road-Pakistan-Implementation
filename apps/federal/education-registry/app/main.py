@@ -1074,6 +1074,86 @@ def list_board_credentials(actor: Actor = Depends(require("BOARD_OFFICER")), db:
         "verification_reason": row.verification_reason,
         "data_classification": "SYNTHETIC",
     } for row in rows]
+
+@app.get("/api/v1/education/student/me")
+def student_self_service(actor: Actor = Depends(require("STUDENT")), db: Session = Depends(db_session)):
+    """Return only the authenticated student's own synthetic academic record."""
+    student_ref = actor.student_ref
+    if not student_ref or not student_ref.startswith("SYN-STU-"):
+        raise HTTPException(status_code=403, detail="Student API key must be bound to a synthetic student reference")
+    student = db.get(Student, student_ref)
+    if not student:
+        raise HTTPException(status_code=404, detail="Student record not found")
+    enrollments = db.scalars(
+        select(Enrollment).where(Enrollment.student_ref == student_ref)
+        .order_by(Enrollment.start_date.desc())
+    ).all()
+    history = []
+    for enrollment in enrollments:
+        institution = db.get(Institution, enrollment.institution_id)
+        events = db.scalars(
+            select(AcademicEvent).where(AcademicEvent.enrollment_id == enrollment.enrollment_id)
+            .order_by(AcademicEvent.recorded_at)
+        ).all()
+        credentials = db.scalars(
+            select(Credential).where(Credential.enrollment_id == enrollment.enrollment_id)
+            .order_by(Credential.award_date.desc())
+        ).all()
+        semesters = db.scalars(
+            select(UniversitySemester).where(UniversitySemester.enrollment_id == enrollment.enrollment_id)
+            .order_by(UniversitySemester.academic_period)
+        ).all()
+        clearance = db.scalar(
+            select(GraduationClearance).where(GraduationClearance.enrollment_id == enrollment.enrollment_id)
+            .order_by(GraduationClearance.assessed_at.desc())
+        )
+        history.append({
+            "enrollment_id": enrollment.enrollment_id,
+            "institution": institution.name if institution else "Institution",
+            "program": enrollment.program,
+            "level": enrollment.level,
+            "start_date": enrollment.start_date,
+            "end_date": enrollment.end_date,
+            "status": enrollment.status,
+            "events": [{
+                "event_id": event.event_id, "event_type": event.event_type,
+                "academic_period": event.academic_period, "payload": json.loads(event.payload_json),
+                "recorded_at": event.recorded_at,
+            } for event in events],
+            "semesters": [{
+                "semester_id": row.semester_id, "academic_period": row.academic_period,
+                "credits_attempted": row.credits_attempted, "credits_earned": row.credits_earned,
+                "gpa": row.gpa, "standing": row.standing,
+            } for row in semesters],
+            "graduation_assessment": ({
+                "status": clearance.status, "total_credits_earned": clearance.total_credits_earned,
+                "cumulative_gpa": clearance.cumulative_gpa, "assessed_at": clearance.assessed_at,
+                "assessment_reason": clearance.assessment_reason,
+            } if clearance else None),
+            "credentials": [{
+                "credential_id": row.credential_id, "credential_type": row.credential_type,
+                "title": row.title, "award_date": row.award_date,
+                "verification_status": row.verification_status,
+            } for row in credentials],
+        })
+    applications = db.scalars(
+        select(IBCCApplication).where(IBCCApplication.student_ref == student_ref)
+        .order_by(IBCCApplication.created_at.desc())
+    ).all()
+    return {
+        "student_ref": student.student_ref,
+        "display_name": student.display_name,
+        "enrolments": history,
+        "ibcc_applications": [{
+            "application_id": row.application_id, "credential_id": row.credential_id,
+            "requested_equivalence": row.requested_equivalence, "purpose": row.purpose,
+            "status": row.status, "decision_reason": row.decision_reason,
+            "created_at": row.created_at, "decision_at": row.decision_at,
+        } for row in applications],
+        "data_classification": "SYNTHETIC",
+    }
+
+
 app.mount("/school", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "school-portal"), html=True), name="school-portal")
 
 app.mount("/board", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "board-portal"), html=True), name="board-portal")
