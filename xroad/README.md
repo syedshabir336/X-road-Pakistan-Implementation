@@ -9,6 +9,7 @@ This directory is the source of truth for the proposed Pakistan X-Road member ca
 - `policies/education-provider-access.json`: deny-by-default consumer allow-list and purpose/record-scope controls.
 - `../scripts/validate_xroad_contracts.py`: offline consistency checks used by CI.
 - `deployment/education-provider-onboarding.md`: staged operator checklist for standalone trust-domain onboarding and synthetic acceptance testing.
+- `deployment/acceptance-evidence-template.md`: reusable record for certificate metadata, topology checks, the 14-case end-to-end matrix, defects, and sign-off.
 
 ## X-Road identifier structure
 
