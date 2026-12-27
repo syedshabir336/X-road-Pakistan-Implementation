@@ -1,0 +1,175 @@
+# OIDC relying-party inventory starter.
+# This is intentionally incomplete: populate each null/unknown field from the
+# actual service configuration and tests before selecting or migrating issuers.
+# Do not place credentials, tokens, private keys, or personal data in this file.
+version: 1
+status: incomplete
+source_provider: custom-prototype
+entries:
+  - id: nadra-identity-api
+    path: apps/federal/identity-provider
+    client_id: null
+    client_type: unknown
+    issuer: null
+    audiences: []
+    scopes: []
+    redirect_uris: []
+    grant_types: []
+    token_validation: unknown # local_jwks | introspection | both | unknown
+    introspection:
+      enabled: unknown
+      auth_method: unknown
+      timeout_seconds: null
+      cache_ttl_seconds: null
+      failure_mode: unknown
+    revocation: unknown
+    roles_and_claims: []
+    owner: null
+    migration_status: inventory-required
+
+  - id: health-identity-registry
+    path: apps/federal/health-identity-registry
+    client_id: null
+    client_type: unknown
+    issuer: null
+    audiences: []
+    scopes: []
+    redirect_uris: []
+    grant_types: []
+    token_validation: unknown
+    introspection:
+      enabled: unknown
+      auth_method: unknown
+      timeout_seconds: null
+      cache_ttl_seconds: null
+      failure_mode: unknown
+    revocation: unknown
+    roles_and_claims: []
+    owner: null
+    migration_status: inventory-required
+
+  - id: health-information-exchange
+    path: apps/federal/health-information-exchange
+    client_id: null
+    client_type: unknown
+    issuer: null
+    audiences: []
+    scopes: []
+    redirect_uris: []
+    grant_types: []
+    token_validation: unknown
+    introspection:
+      enabled: unknown
+      auth_method: unknown
+      timeout_seconds: null
+      cache_ttl_seconds: null
+      failure_mode: unknown
+    revocation: unknown
+    roles_and_claims: []
+    owner: null
+    migration_status: inventory-required
+
+  - id: business-registry
+    path: apps/federal/business-registry
+    client_id: null
+    client_type: unknown
+    issuer: null
+    audiences: []
+    scopes: []
+    redirect_uris: []
+    grant_types: []
+    token_validation: unknown
+    introspection:
+      enabled: unknown
+      auth_method: unknown
+      timeout_seconds: null
+      cache_ttl_seconds: null
+      failure_mode: unknown
+    revocation: unknown
+    roles_and_claims: []
+    owner: null
+    migration_status: inventory-required
+
+  - id: education-registry
+    path: apps/federal/education-registry
+    client_id: null
+    client_type: unknown
+    issuer: null
+    audiences: []
+    scopes: []
+    redirect_uris: []
+    grant_types: []
+    token_validation: unknown
+    introspection:
+      enabled: unknown
+      auth_method: unknown
+      timeout_seconds: null
+      cache_ttl_seconds: null
+      failure_mode: unknown
+    revocation: unknown
+    roles_and_claims: []
+    owner: null
+    migration_status: inventory-required
+
+  - id: balochistan-civil-registration
+    path: apps/provincial/balochistan/civil-registration
+    client_id: null
+    client_type: unknown
+    issuer: null
+    audiences: []
+    scopes: []
+    redirect_uris: []
+    grant_types: []
+    token_validation: unknown
+    introspection:
+      enabled: unknown
+      auth_method: unknown
+      timeout_seconds: null
+      cache_ttl_seconds: null
+      failure_mode: unknown
+    revocation: unknown
+    roles_and_claims: []
+    owner: null
+    migration_status: inventory-required
+
+  - id: federal-interoperability-consumer
+    path: apps/federal/interoperability-consumer
+    client_id: null
+    client_type: unknown
+    issuer: null
+    audiences: []
+    scopes: []
+    redirect_uris: []
+    grant_types: []
+    token_validation: unknown
+    introspection:
+      enabled: unknown
+      auth_method: unknown
+      timeout_seconds: null
+      cache_ttl_seconds: null
+      failure_mode: unknown
+    revocation: unknown
+    roles_and_claims: []
+    owner: null
+    migration_status: inventory-required
+
+  - id: national-patient-portal
+    path: apps/federal/national-patient-portal
+    client_id: null
+    client_type: unknown
+    issuer: null
+    audiences: []
+    scopes: []
+    redirect_uris: []
+    grant_types: []
+    token_validation: unknown
+    introspection:
+      enabled: unknown
+      auth_method: unknown
+      timeout_seconds: null
+      cache_ttl_seconds: null
+      failure_mode: unknown
+    revocation: unknown
+    roles_and_claims: []
+    owner: null
+    migration_status: inventory-required
