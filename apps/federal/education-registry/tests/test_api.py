@@ -179,3 +179,44 @@ def test_degree_requires_current_graduation_clearance(client):
  assert low.status_code==200 and low.json()["status"]=="NOT_ELIGIBLE"
  assert client.post("/api/v1/education/credentials",headers=h("uni"),json=degree_payload).status_code==409
  assert client.post(f"/api/v1/education/enrollments/{eid}/semesters",headers=h("uni"),json={"academic_period":"2026-FALL","credits_attempted":15,"credits_earned":15,"gpa":3.0}).status_code==409
+
+
+def test_hec_can_suspend_and_reinstate_campus_and_program(client):
+ institution(client,"SYN-UNI-1","Synthetic University","UNIVERSITY")
+ approve_university_campus(client)
+ campus=client.get("/api/v1/education/campuses",headers=h("hec")).json()[0]
+ campus_id=campus["campus_id"]
+ suspended=client.post(f"/api/v1/education/campuses/{campus_id}/status",headers=h("hec"),json={"action":"SUSPEND","reason":"Synthetic compliance review"})
+ assert suspended.status_code==200 and suspended.json()["status"]=="SUSPENDED"
+ assert client.post("/api/v1/education/program-recognitions",headers=h("uni"),json={"campus_code":"MAIN","program_code":"BSCS","program_title":"BS Computer Science","level":"UNDERGRADUATE","valid_from":"2026-01-01","valid_until":"2035-12-31"}).status_code==409
+ assert client.post(f"/api/v1/education/campuses/{campus_id}/status",headers=h("hec"),json={"action":"SUSPEND","reason":"Duplicate suspension attempt"}).status_code==409
+ reinstated=client.post(f"/api/v1/education/campuses/{campus_id}/status",headers=h("hec"),json={"action":"REINSTATE","reason":"Synthetic review completed"})
+ assert reinstated.status_code==200 and reinstated.json()["status"]=="APPROVED"
+ submitted=client.post("/api/v1/education/program-recognitions",headers=h("uni"),json={"campus_code":"MAIN","program_code":"BSCS","program_title":"BS Computer Science","level":"UNDERGRADUATE","valid_from":"2026-01-01","valid_until":"2035-12-31"})
+ assert submitted.status_code==201
+ rid=submitted.json()["recognition_id"]
+ decision=client.post(f"/api/v1/education/program-recognitions/{rid}/decision",headers=h("hec"),json={"decision":"APPROVED","reason":"Synthetic approval"})
+ assert decision.status_code==200
+ suspended_program=client.post(f"/api/v1/education/program-recognitions/{rid}/status",headers=h("hec"),json={"action":"SUSPEND","reason":"Synthetic program audit"})
+ assert suspended_program.status_code==200 and suspended_program.json()["status"]=="SUSPENDED"
+ assert client.post(f"/api/v1/education/program-recognitions/{rid}/status",headers=h("hec"),json={"action":"REINSTATE","reason":"Synthetic audit closed"}).json()["status"]=="APPROVED"
+ assert client.post(f"/api/v1/education/program-recognitions/{rid}/status",headers=h("hec"),json={"action":"REINSTATE","reason":"Repeated reinstatement"}).status_code==409
+ audit=client.get("/api/v1/education/audit",headers=h("admin")).json()
+ actions=[entry["action"] for entry in audit]
+ assert "UNIVERSITY_CAMPUS_SUSPENDD" in actions
+ assert "PROGRAM_RECOGNITION_SUSPENDD" in actions
+
+
+def test_expired_recognition_can_be_renewed_with_new_record(client):
+ institution(client,"SYN-UNI-1","Synthetic University","UNIVERSITY")
+ approve_university_campus(client)
+ old=client.post("/api/v1/education/program-recognitions",headers=h("uni"),json={"campus_code":"MAIN","program_code":"BSCS","program_title":"BS Computer Science","level":"UNDERGRADUATE","valid_from":"2020-01-01","valid_until":"2021-12-31"})
+ assert old.status_code==201
+ old_id=old.json()["recognition_id"]
+ assert client.post(f"/api/v1/education/program-recognitions/{old_id}/decision",headers=h("hec"),json={"decision":"APPROVED","reason":"Historical synthetic approval"}).status_code==200
+ listed=client.get("/api/v1/education/program-recognitions",headers=h("hec")).json()
+ assert next(item for item in listed if item["recognition_id"]==old_id)["status"]=="EXPIRED"
+ renewal=client.post("/api/v1/education/program-recognitions",headers=h("uni"),json={"campus_code":"MAIN","program_code":"BSCS","program_title":"BS Computer Science","level":"UNDERGRADUATE","valid_from":"2026-01-01","valid_until":"2030-12-31"})
+ assert renewal.status_code==201,renewal.text
+ pending=client.post("/api/v1/education/program-recognitions",headers=h("uni"),json={"campus_code":"MAIN","program_code":"BSCS","program_title":"BS Computer Science","level":"UNDERGRADUATE","valid_from":"2031-01-01","valid_until":"2035-12-31"})
+ assert pending.status_code==409
