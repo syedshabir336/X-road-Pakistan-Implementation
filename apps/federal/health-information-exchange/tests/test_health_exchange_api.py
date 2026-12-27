@@ -1,0 +1,91 @@
+import json
+from datetime import datetime, timedelta, timezone
+import pytest
+from fastapi.testclient import TestClient
+from app import health_exchange_main as api
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "EXCHANGE_DB", str(tmp_path / "exchange.db"))
+    monkeypatch.setattr(api, "PROVIDER_DB", str(tmp_path / "provider.db"))
+    monkeypatch.setenv("HEALTH_PROVIDER_API_KEYS", json.dumps({"hospital-secret":"hospital-demo-001"}))
+    monkeypatch.setenv("HEALTH_PATIENT_TOKENS", json.dumps({"patient-secret":"demo-patient-0001","other-secret":"demo-patient-0002"}))
+    monkeypatch.setenv("HEALTH_CLINICIAN_TOKENS", json.dumps({"doctor-secret":{"actor_id":"doctor-demo-1","organization_id":"hospital-demo-001","roles":["CLINICIAN"]}}))
+    monkeypatch.setenv("HEALTH_PHARMACY_TOKENS", json.dumps({"pharmacy-secret":"pharmacy-demo-001"}))
+    with TestClient(api.app) as c:
+        yield c
+
+def add_record(c, rid="condition-1"):
+    return c.post("/api/v1/providers/hospital-demo-001/patients/demo-patient-0001/records",
+        headers={"X-Provider-Key":"hospital-secret"},
+        json={"resource":{"resourceType":"Condition","id":rid,"code":{"text":"Synthetic test condition"}}})
+
+def test_provider_upload_and_patient_retrieval_are_federated(client):
+    response=add_record(client)
+    assert response.status_code==201
+    body=client.get("/api/v1/patients/demo-patient-0001/records",headers={"Authorization":"Bearer patient-secret"})
+    assert body.status_code==200
+    assert body.json()["record_count"]==1
+    assert body.json()["records"][0]["resource"]["resourceType"]=="Condition"
+    assert body.json()["coverage_note"].startswith("Only records from connected")
+
+def test_provider_authentication_and_synthetic_identifier_are_required(client):
+    url="/api/v1/providers/hospital-demo-001/patients/demo-patient-0001/records"
+    resource={"resource":{"resourceType":"Condition","id":"c1"}}
+    assert client.post(url,json=resource).status_code==401
+    assert client.post(url,headers={"X-Provider-Key":"hospital-secret"},json=resource).status_code==201
+    bad=client.post("/api/v1/providers/hospital-demo-001/patients/real-cnic-123/records",
+        headers={"X-Provider-Key":"hospital-secret"},json={"resource":{"resourceType":"Condition","id":"c2"}})
+    assert bad.status_code==422
+
+def test_patient_cannot_read_another_patient_record(client):
+    assert client.get("/api/v1/patients/demo-patient-0001/records",headers={"Authorization":"Bearer other-secret"}).status_code==403
+
+def test_clinician_requires_scoped_consent_and_revocation_blocks_access(client):
+    add_record(client)
+    doctor={"Authorization":"Bearer doctor-secret"}
+    url="/api/v1/clinicians/patients/demo-patient-0001/records"
+    assert client.get(url,headers=doctor).status_code==403
+    consent=client.post("/api/v1/patients/demo-patient-0001/consents",
+        headers={"Authorization":"Bearer patient-secret"},
+        json={"organization_id":"hospital-demo-001","resource_types":["Condition"],
+              "expires_at":(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()})
+    assert consent.status_code==201
+    assert client.get(url,headers=doctor).json()["record_count"]==1
+    cid=consent.json()["consent_id"]
+    revoked=client.post(f"/api/v1/patients/demo-patient-0001/consents/{cid}/revoke",
+        headers={"Authorization":"Bearer patient-secret"})
+    assert revoked.status_code==200
+    assert client.get(url,headers=doctor).status_code==403
+
+def test_consent_cannot_be_granted_for_another_patient(client):
+    response=client.post("/api/v1/patients/demo-patient-0001/consents",
+        headers={"Authorization":"Bearer other-secret"},
+        json={"organization_id":"hospital-demo-001","resource_types":["Condition"],
+              "expires_at":(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()})
+    assert response.status_code==403
+
+def test_prescription_verify_and_single_dispense_lifecycle(client):
+    doctor={"Authorization":"Bearer doctor-secret"}
+    created=client.post("/api/v1/providers/hospital-demo-001/prescriptions",headers=doctor,json={
+        "patient_key":"demo-patient-0001","medication_label":"Synthetic demo medication",
+        "dosage_text":"Demonstration only; no treatment instructions.",
+        "valid_until":(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()})
+    assert created.status_code==201
+    rx=created.json()["prescription_id"]
+    assert created.json()["signature_status"]=="UNSIGNED_DEMO"
+    pharmacy={"Authorization":"Bearer pharmacy-secret"}
+    assert client.get(f"/api/v1/pharmacies/prescriptions/{rx}/verify",headers=pharmacy).json()["valid"] is True
+    dispensed=client.post(f"/api/v1/pharmacies/prescriptions/{rx}/dispense",headers=pharmacy,
+        json={"idempotency_key":"demo-dispense-key-0001"})
+    assert dispensed.status_code==200
+    assert client.get(f"/api/v1/pharmacies/prescriptions/{rx}/verify",headers=pharmacy).json()["valid"] is False
+    assert client.post(f"/api/v1/pharmacies/prescriptions/{rx}/dispense",headers=pharmacy,
+        json={"idempotency_key":"demo-dispense-key-0002"}).status_code==409
+
+def test_access_history_is_visible_only_to_patient(client):
+    add_record(client)
+    h={"Authorization":"Bearer patient-secret"}
+    assert client.get("/api/v1/patients/demo-patient-0001/access-history",headers=h).status_code==200
+    assert client.get("/api/v1/patients/demo-patient-0001/access-history",
+        headers={"Authorization":"Bearer other-secret"}).status_code==403
