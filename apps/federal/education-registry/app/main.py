@@ -509,6 +509,50 @@ def register_institution(payload: InstitutionIn, actor: Actor = Depends(require(
     return {"institution_id": row.institution_id, "recognition_status": row.recognition_status, "data_classification": "SYNTHETIC"}
 
 
+@app.post("/api/v1/education/institution-affiliations", status_code=201)
+def create_institution_board_affiliation(payload: InstitutionBoardAffiliationIn,
+        actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = Depends(db_session)):
+    """National registry records a synthetic school-to-FBISE or madrasa-to-Wifaq affiliation."""
+    source = db.get(Institution, payload.institution_id)
+    board = db.get(Institution, payload.board_institution_id)
+    if not source or not board:
+        raise HTTPException(status_code=404, detail="Source institution or examination board not found")
+    valid_pair = ((source.institution_type == "SCHOOL" and board.institution_type == "FBISE") or
+                  (source.institution_type == "MADRASA" and board.institution_type == "WIFAQ_UL_MADARIS"))
+    if not valid_pair:
+        raise HTTPException(status_code=422, detail="Only school-to-FBISE and madrasa-to-Wifaq affiliations are supported")
+    if source.recognition_status != "RECOGNIZED" or board.recognition_status != "RECOGNIZED":
+        raise HTTPException(status_code=409, detail="Both source institution and board must be recognized")
+    row = db.get(InstitutionBoardAffiliation, (source.institution_id, board.institution_id))
+    if row and row.status == "ACTIVE":
+        raise HTTPException(status_code=409, detail="Institution is already actively affiliated with this board")
+    if row is None:
+        row = InstitutionBoardAffiliation(institution_id=source.institution_id,
+            board_institution_id=board.institution_id, status="ACTIVE")
+        db.add(row)
+    else:
+        row.status = "ACTIVE"
+    audit(db, actor, "INSTITUTION_BOARD_AFFILIATED", "institution_board_affiliation",
+          f"{source.institution_id}:{board.institution_id}")
+    db.commit()
+    return {"institution_id": source.institution_id, "board_institution_id": board.institution_id,
+            "status": row.status, "data_classification": "SYNTHETIC"}
+
+
+@app.get("/api/v1/education/institution-affiliations")
+def list_own_board_affiliations(actor: Actor = Depends(require("SCHOOL_REGISTRAR", "MADRASA_REGISTRAR")),
+        db: Session = Depends(db_session)):
+    source_type = "SCHOOL" if actor.role == "SCHOOL_REGISTRAR" else "MADRASA"
+    source = owned_institution(db, actor, {source_type})
+    rows = db.execute(select(InstitutionBoardAffiliation, Institution).join(
+        Institution, Institution.institution_id == InstitutionBoardAffiliation.board_institution_id
+    ).where(InstitutionBoardAffiliation.institution_id == source.institution_id,
+            InstitutionBoardAffiliation.status == "ACTIVE")).all()
+    return [{"board_institution_id": board.institution_id, "board_name": board.name,
+             "board_type": board.institution_type, "status": affiliation.status}
+            for affiliation, board in rows]
+
+
 @app.post("/api/v1/education/institution-scopes", status_code=200)
 def assign_institution_scope(payload: InstitutionScopeIn, actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = Depends(db_session)):
     """Assign synthetic province/division/district metadata; only national registry administration can provision scopes."""
