@@ -241,6 +241,15 @@ def accept_biometric_event(ref: str, body: BiometricAssertion, x_biometric_provi
     expected = biometric_signature(body.event_id, body.transfer_reference, body.party_reference, body.provider_reference, body.outcome, body.verified_at)
     if not hmac.compare_digest(expected, body.signature):
         raise HTTPException(401, "Biometric assertion signature is invalid")
+    try:
+        verified_at = datetime.fromisoformat(body.verified_at.replace("Z", "+00:00"))
+        if verified_at.tzinfo is None:
+            raise ValueError("timezone required")
+        age_seconds = (datetime.now(timezone.utc) - verified_at.astimezone(timezone.utc)).total_seconds()
+    except ValueError:
+        raise HTTPException(422, "Biometric verification timestamp must be timezone-aware ISO-8601")
+    if age_seconds > 900 or age_seconds < -60:
+        raise HTTPException(422, "Biometric assertion is outside the 15-minute freshness window")
     with db() as con:
         row = get_record(con, ref)
         if row["status"] not in {"BIOMETRIC_VERIFICATION_PENDING", "BIOMETRIC_VERIFICATION_FAILED", "MORE_INFORMATION"}:
