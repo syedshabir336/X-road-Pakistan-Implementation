@@ -7,8 +7,9 @@ Independent, synthetic-data proof of concept for a federated Pakistani education
 - Schools and universities create their own student enrollment records and append academic events. Each learner has one globally unique national `student_ref` (synthetic `SYN-STU-` in this demonstrator); school, board and university enrolments all reference that same key so the education history can continue from Grade 1 through university.
 - BISE-authorized board operators issue Matric and Intermediate examination credentials.
 - University registrars issue transcripts, degrees, and diplomas for their own enrollments.
-- IBCC officers decide verification of board-issued credentials in this demonstrator.
-- HEC officers decide verification of university-issued credentials in this demonstrator.
+- A BISE verifies its own issued SSC/HSSC source credentials against its examination records; IBCC does not replace the issuing board's verification.
+- A university verifies its own transcripts/degrees against its academic records; HEC does not replace the issuing university's verification.
+- IBCC separately decides eligible SSC/HSSC attestation and equivalence cases; HEC separately decides eligible higher-education degree-attestation cases.
 - The original institution remains the source of truth. A submitted credential is **PENDING** until the relevant authority makes a recorded decision.
 - The API deliberately accepts only reserved `SYN-STU-` and `SYN-SUBJECT-` identifiers. It does not accept or store CNICs.
 
@@ -57,8 +58,14 @@ Start with `docker compose up --build education-registry-api`. OpenAPI documenta
 | POST/GET | `/api/v1/education/enrollments/{id}/semesters` | Owning university; HEC; owning student (GET) |
 | POST | `/api/v1/education/enrollments/{id}/graduation-assessment` | Owning university |
 | POST | `/api/v1/education/credentials` | BOARD_OFFICER, UNIVERSITY_REGISTRAR |
-| POST | `/api/v1/education/credentials/{id}/verify` | IBCC_OFFICER or HEC_OFFICER, according to issuer |
+| POST | `/api/v1/education/credentials/{id}/verify` | Issuing BOARD_OFFICER or UNIVERSITY_REGISTRAR only; issuer must match the credential |
 | POST | `/api/v1/education/credentials/{id}/revoke` | Issuing BOARD_OFFICER or UNIVERSITY_REGISTRAR |
+| POST | `/api/v1/education/ibcc/attestations` | STUDENT (own issuer-verified Matric/Intermediate credential) |
+| GET | `/api/v1/education/ibcc/attestations` | STUDENT (own); IBCC_OFFICER (all) |
+| POST | `/api/v1/education/ibcc/attestations/{id}/decision` | IBCC_OFFICER |
+| POST | `/api/v1/education/hec/attestations` | STUDENT (own issuer-verified university credential) |
+| GET | `/api/v1/education/hec/attestations` | STUDENT (own); HEC_OFFICER (all) |
+| POST | `/api/v1/education/hec/attestations/{id}/decision` | HEC_OFFICER |
 | GET | `/api/v1/education/students/{ref}/history` | NATIONAL_ADMIN (all); institution registrars (their own institution only) |
 | GET | `/api/v1/education/credentials/{id}/public-verification` | Public, minimal response |
 | GET | `/api/v1/education/audit` | NATIONAL_ADMIN |
@@ -94,7 +101,7 @@ University registrars can record one result per academic period with attempted/e
 
 ## IBCC equivalence workflow
 
-A synthetic student API key is bound to a student_ref. The student can submit an equivalence application only for their own Matric/Intermediate BISE credential after that credential has an IBCC verification status of VERIFIED. IBCC officers can list applications and record one APPROVED or REJECTED decision with a reason. Duplicate pending applications and repeat decisions are rejected.
+A synthetic student API key is bound to a student_ref. The student can submit an equivalence application only for their own Matric/Intermediate BISE credential after the issuing BISE has verified the source record. IBCC officers record equivalence decisions independently. IBCC attestation is a separate application and decision workflow; neither IBCC attestation nor equivalence is used as a substitute for the issuing board's source verification. Duplicate pending applications and repeat decisions are rejected.
 
 | Method | Endpoint | Access |
 |---|---|---|
@@ -129,7 +136,7 @@ The responsive HEC officer portal is served by the education-registry API at `ht
 - University recognition register with reasoned suspension and reinstatement.
 - Campus application queue with approval/rejection and ongoing status controls.
 - Campus-specific programme recognition decisions, expiry display, suspension and reinstatement.
-- University-issued degree credential oversight and HEC verification of pending credentials.
+- University-issued credential oversight and a separate HEC degree-attestation queue. Universities verify their own source records; HEC decides attestation applications separately.
 - HEC governance audit trail.
 
 Portal assets are packaged in the same container as the API. The browser stores the demo key in tab-scoped `sessionStorage`; sign out clears it. HEC-only list endpoints return institution, credential and audit data with student references excluded. The HEC portal is an administrative browser application and is not published as an X-Road consumer service. X-Road continues to expose only the separate public credential-verification operation described below.
@@ -155,7 +162,7 @@ The school registrar portal is served at `http://localhost:8800/school/`. A reco
 
 ## BISE examination board workspace
 
-The board officer portal is served at `http://localhost:8800/board/`. A recognized, institution-bound `BOARD_OFFICER` key can register synthetic Matric/Intermediate examination enrolments for pre-registered synthetic students, issue matching board credentials, and list only enrolments and credentials belonging to that BISE. Board credential listings omit student identifiers. Issued credentials remain `PENDING` until IBCC records its independent verification decision. The portal does not let boards verify their own credentials or view another board's records. Assets are packaged in the API container and use tab-scoped session storage for the demo key.
+The board officer portal is served at `http://localhost:8800/board/`. A recognized, institution-bound `BOARD_OFFICER` key can register synthetic Matric/Intermediate examination enrolments for pre-registered synthetic students, issue matching board credentials, and list only enrolments and credentials belonging to that BISE. Board credential listings omit student identifiers. Issued credentials remain `PENDING` until an authorized officer of the issuing BISE verifies the source record against its own examination register. The board portal provides this issuer-verification action. IBCC later handles its own attestation/equivalence remit and cannot alter the board's source-verification decision. The portal does not let boards view another board's records. Assets are packaged in the API container and use tab-scoped session storage for the demo key.
 
 | Method | Endpoint | Access |
 |---|---|---|
@@ -171,11 +178,40 @@ The shared landing page is served at `http://localhost:8800/national-education/`
 The same API container serves two additional role-specific browser workspaces:
 
 - University registrar: `http://localhost:8800/university-registrar/` — synthetic student registration, university enrolment (subject to HEC campus/program approval), semester results, graduation assessment, transcript/degree/diploma issuance, and semester history. Operations are bound to the university in the registrar API key.
-- IBCC officer: `http://localhost:8800/ibcc/` — review pending equivalence applications, record reasoned approvals/rejections, and verify/reject BISE-issued Matric and Intermediate credentials.
+- IBCC officer: `http://localhost:8800/ibcc/` — review pending equivalence applications and separate attestation applications, recording reasoned decisions. BISE remains responsible for verifying its own original source records.
 - School registrar: `http://localhost:8800/school/` — register synthetic students, create school enrolments and record progression events for the authenticated school only.
 - BISE board officer: `http://localhost:8800/board/` — register examination enrolments and issue Matric/Intermediate credentials for the authenticated board only. The API enforces IBCC's issuer remit.
 
 Both portals use tab-scoped session storage for the demo API key and clear it on sign-out. Registrar operations call existing university-owned API routes; IBCC decisions call existing IBCC application and credential verification routes. The browser interfaces do not expand either authority's backend permissions. The registrar workspace requires a recognized university-bound `UNIVERSITY_REGISTRAR` key; the IBCC workspace requires an `IBCC_OFFICER` key. These remain synthetic demonstrations, not official institutional services.
+
+## Balochistan governance boundaries — first provincial implementation
+
+The Balochistan pilot models the provincial school-administration chain without treating the national registry as a provincial owner:
+
+- **School Education Department, Government of Balochistan:** provincial policy, planning, administration and regulation for school education. The Directorate portal is an operational oversight interface, not a replacement for the Department's secretariat or statutory powers.
+- **Directorate of Schools Balochistan:** province-wide oversight of government/public schools in this pilot, aggregate monitoring and delegated school-staff account administration. Its dashboard must not expose individual student profiles or mutate school-owned academic records.
+- **District Education Offices (DEOs):** `BALOCHISTAN_DEO` accounts are bound to a registered `DISTRICT_EDUCATION_OFFICE` institution. Their read and school-staff provisioning scope is limited to the district assigned in `education_institution_scopes`.
+- **Government schools:** `SCHOOL` institutions are the public-school scope for this pilot. School registrars own admissions, enrollment, attendance/progression and transfer events for their own institution.
+- **Private schools:** intentionally not represented as government `SCHOOL` institutions. A private-school registration/regulatory authority and its applicable legal instruments must be confirmed before adding a separate private-school regulator role or portal.
+- **BBISE Quetta:** a distinct autonomous examination authority. It owns SSC/HSSC examination registration, assessment, results, certificates, affiliation and verification of its own source records. It is not a Directorate department or subordinate data custodian. Its institution-bound `BOARD_OFFICER` account cannot write school source records.
+- **IBCC:** national coordination, secondary/higher-secondary attestation and equivalence. It does not verify a BISE's source register on the board's behalf.
+- **Universities and HEC:** universities own and verify their transcripts/degrees. HEC's recognition/quality oversight and degree-attestation decisions are separate from issuer verification.
+
+### Balochistan district scope provisioning
+
+`NATIONAL_ADMIN` provisions synthetic division/district/tehsil metadata through `POST /api/v1/education/institution-scopes` for Balochistan `SCHOOL` and `DISTRICT_EDUCATION_OFFICE` institutions. A DEO institution must have a district scope before a `BALOCHISTAN_DEO` account can use district routes. `GET /api/v1/education/deo/balochistan/schools` returns only schools assigned to the authenticated DEO's district. Directorate province-wide school lists include available division/district/tehsil metadata but continue to expose aggregate counts only.
+
+This is a demonstrator authorization model, not a legal delegation instrument. Production onboarding must validate the current official district/DEO organogram and written delegation for every role. The registry must not infer a school's district or DEO assignment from its name or user-supplied claim.
+
+### Credential responsibility model
+
+1. The issuing BISE verifies an SSC/HSSC credential against its own register using `BOARD_OFFICER`.
+2. The issuing university verifies its transcript/degree against its own academic record using `UNIVERSITY_REGISTRAR`.
+3. A student may then submit a distinct IBCC attestation or equivalence application for an eligible board credential. IBCC decides those applications under its mandate.
+4. A student may submit a distinct HEC degree-attestation application for an eligible university credential. HEC makes the attestation decision after issuer verification.
+5. Issuer verification, IBCC attestation, IBCC equivalence and HEC degree attestation are separately recorded. Revoking the underlying credential invalidates linked pending/approved authority cases without deleting their audit history.
+
+This implementation remains synthetic-only. It does not assert that every BISE document requires IBCC attestation, that every HSSC qualification needs an equivalence case, or that every university programme requires an individual HEC programme approval. Professional accreditation councils and their distinct statutory scopes are not yet modeled.
 
 ## Production gates — not implemented
 
