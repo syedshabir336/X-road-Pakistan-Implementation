@@ -6,6 +6,16 @@ This document defines the first implementation boundary for a proposed nationwid
 
 The repository may contain synthetic fixtures and test-only services. Never put real patient records, CNICs, prescriptions, credentials, certificates, or production endpoints in source control.
 
+## Current repository implementation snapshot
+
+A local synthetic-only FastAPI sandbox now exists at `apps/federal/health-information-exchange/` and is exposed by root Compose on loopback port 8800. It demonstrates provider record submission, patient retrieval, organization/resource-scoped consent grant and revocation, clinician retrieval, patient access history, and a demo prescription verification/one-time dispense workflow.
+
+The sandbox stores provider-side FHIR-shaped payloads in a separate provider adapter database and stores locators, consent state, prescription status, and audit metadata in the exchange database. This is a logical separation inside one local deployment, not a live multi-hospital federation.
+
+The API rejects non-demo patient keys and checks that each submitted FHIR resource's subject matches the patient key in the request. Automated tests cover patient isolation, consent denial/revocation, provider authentication, subject mismatch, and one-time dispensing. GitHub Actions has passed the initial health-exchange test run; later changes are subject to their own workflow runs.
+
+Known prototype gaps: no national patient identity proofing, no real OAuth/OIDC or professional credential issuer, no production policy engine, no signed prescriptions, no FHIR package/profile validation, no external provider adapters, no live X-Road service registration, and no real patient data. The local demo must not be used for clinical care.
+
 ## Product outcome
 
 A citizen can obtain a longitudinal view of health information contributed by participating hospitals, clinics, laboratories, and pharmacies, and can present a verifiable electronic prescription at an authorized pharmacy anywhere in the country.
