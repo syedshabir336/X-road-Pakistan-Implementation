@@ -72,7 +72,13 @@ def xroad_openapi():
 def verify_passport(p:PassportQuery,ctx=Depends(caller_context)):
  key=fp("PASSPORT:"+p.issuing_country+":"+p.passport_number)
  with connect() as d: row=d.execute("SELECT country,expiry,status,subject_ref FROM passport_assertions WHERE passport_fp=?",(key,)).fetchone()
- result={"verified":bool(row and row["country"]==p.issuing_country and row["status"]=="ACTIVE" and date.fromisoformat(row["expiry"])>=date.today()),"identity_status":"VERIFIED" if row and row["status"]=="ACTIVE" and date.fromisoformat(row["expiry"])>=date.today() else "NOT_VERIFIED","assertion_source":"SYNTHETIC_FOREIGN_NATIONAL_REGISTRY","data_classification":"SYNTHETIC"}
+ person_active=True
+ if row:
+  with connect() as d:
+   person=d.execute("SELECT status FROM foreign_persons WHERE person_ref=?",(row["subject_ref"],)).fetchone()
+  if person and person["status"]!="ACTIVE": person_active=False
+ valid=bool(row and row["country"]==p.issuing_country and row["status"]=="ACTIVE" and date.fromisoformat(row["expiry"])>=date.today() and person_active)
+ result={"verified":valid,"identity_status":"VERIFIED" if valid else "NOT_VERIFIED","assertion_source":"SYNTHETIC_FOREIGN_NATIONAL_REGISTRY","data_classification":"SYNTHETIC"}
  audit(ctx,"PassportVerification","ALLOW" if result["verified"] else "NOT_FOUND")
  return result
 @app.post("/api/v1/visas/verify")
@@ -87,6 +93,12 @@ def verify_visa(p:VisaQuery,ctx=Depends(caller_context)):
 def verify_province(p:ProvinceQuery,ctx=Depends(caller_context)):
  with connect() as d: row=d.execute("SELECT status FROM provincial_assertions WHERE reference_fp=? AND province_code=?",(fp("PROV:"+p.province_code+":"+p.registration_reference),p.province_code)).fetchone()
  status=row["status"] if row else "NOT_FOUND"
+ if row:
+  with connect() as d:
+   record=d.execute("SELECT valid_from,valid_until,person_ref FROM foreign_provincial_records WHERE registration_fp=?",(fp("PROV:"+p.province_code+":"+p.registration_reference),)).fetchone()
+   person=d.execute("SELECT status FROM foreign_persons WHERE person_ref=?",(record["person_ref"],)).fetchone() if record else None
+  if record and (date.fromisoformat(record["valid_from"])>date.today() or date.fromisoformat(record["valid_until"])<date.today()): status="EXPIRED"
+  if person and person["status"]!="ACTIVE": status="SUSPENDED"
  audit(ctx,"ProvincialForeignerRegistration",status)
  return {"province_code":p.province_code,"registration_status":status,"assertion_source":"SYNTHETIC_PROVINCIAL_REGISTRATION_REGISTRY","data_classification":"SYNTHETIC"}
 
@@ -205,7 +217,7 @@ def create_foreign_person(payload:PersonCreate,actor:RegistryActor=Depends(requi
 
 @app.post("/api/v1/registry/persons/{person_ref}/passports",status_code=201)
 def issue_foreign_passport(person_ref:str,payload:PassportIssue,actor:RegistryActor=Depends(require_registry_role("FOREIGN_REGISTRY_OFFICER"))):
- if payload.issue_date>date.today() or payload.expiry<=payload.issue_date: raise HTTPException(422,detail="Passport dates are invalid.")
+ if payload.issue_date>date.today() or payload.expiry<date.today() or payload.expiry<=payload.issue_date: raise HTTPException(422,detail="Passport dates are invalid.")
  key=passport_fingerprint(payload.passport_number,payload.issuing_country)
  now=datetime.now(timezone.utc).isoformat()
  with connect() as d:
