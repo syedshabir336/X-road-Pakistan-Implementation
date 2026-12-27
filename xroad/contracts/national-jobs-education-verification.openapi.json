@@ -21,9 +21,9 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["student_identity_ref", "credential_refs", "purpose", "consent_reference", "requesting_service"],
+                "required": ["citizen_identity_ref", "credential_refs", "purpose", "consent_reference", "requesting_service"],
                 "properties": {
-                  "student_identity_ref": {"type": "string", "minLength": 8, "maxLength": 128},
+                  "citizen_identity_ref": {"type": "string", "minLength": 8, "maxLength": 128},
                   "credential_refs": {"type": "array", "maxItems": 30, "items": {"type": "string", "minLength": 5, "maxLength": 128}},
                   "purpose": {"type": "string", "const": "NATIONAL_JOB_APPLICATION"},
                   "consent_reference": {"type": "string", "minLength": 12, "maxLength": 100},
