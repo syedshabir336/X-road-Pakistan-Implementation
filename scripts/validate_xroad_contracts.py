@@ -61,7 +61,7 @@ def main() -> int:
     schema = contract["components"]["schemas"]["CredentialVerification"]
     assert schema["additionalProperties"] is False
     assert set(schema["required"]) == {
-        "credential_id", "credential_type", "title", "issuer_ref",
+        "credential_id", "credential_type", "title", "issuer",
         "award_date", "verification_status", "data_classification"
     }
     assert schema["properties"]["data_classification"]["enum"] == ["SYNTHETIC"]
