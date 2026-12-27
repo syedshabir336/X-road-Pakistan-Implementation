@@ -516,11 +516,11 @@ def xroad_openapi():
                 "get": {
                     "operationId": "getPublicEducationCredentialVerification",
                     "summary": "Verify a synthetic education credential",
-                    "description": "Returns public credential status and issuer metadata only; X-Road ACLs must restrict consumers.",
-                    "parameters": [{"name": "credential_id", "in": "path", "required": True, "schema": {"type": "string", "maxLength": 36}}],
+                    "description": "Returns synthetic credential status only. Provider authorization requires a trusted authenticated ingress context; caller-supplied X-Road-Client headers are not trusted.",
+                    "parameters": [{"name": "credential_id", "in": "path", "required": True, "schema": {"type": "string", "maxLength": 36}}, {"name": "X-Road-Purpose", "in": "header", "required": True, "schema": {"type": "string", "minLength": 1, "maxLength": 200}}],
                     "responses": {
                         "200": {"description": "Public credential verification result", "content": {"application/json": {"schema": {"type": "object", "required": ["credential_id", "credential_type", "title", "issuer", "award_date", "verification_status", "data_classification"], "properties": {"credential_id": {"type": "string"}, "credential_type": {"type": "string"}, "title": {"type": "string"}, "issuer": {"type": "string"}, "award_date": {"type": "string", "format": "date"}, "verification_status": {"type": "string"}, "data_classification": {"type": "string", "enum": ["SYNTHETIC"]}}}}}},
-                        "404": {"description": "Credential not found"}
+                        "403": {"description": "Consumer, purpose, or record scope is not authorised"},\n                        "404": {"description": "Synthetic credential not found"},\n                        "503": {"description": "Trusted X-Road ingress context is not configured"}
                     }
                 }
             }
