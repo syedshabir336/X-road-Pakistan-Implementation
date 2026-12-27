@@ -6,7 +6,7 @@ This directory is the source of truth for the proposed Pakistan X-Road member ca
 
 - `registry/members.json`: proposed member classes, member identifiers, and subsystem names.
 - `contracts/education-credential-verification.openapi.json`: proposed REST provider contract for synthetic credential verification.\n- `contracts/foreign-national-registry.openapi.json`: proposed REST contract for the synthetic passport, visa, border movement and provincial registration provider.
-- `policies/education-provider-access.json`: deny-by-default consumer allow-list and purpose/record-scope controls.
+- `policies/education-provider-access.json`: deny-by-default education consumer policy.\n- `policies/foreign-national-registry-access.json`: least-privilege NHI consumer policy for passport, visa and provincial status only.
 - `../scripts/validate_xroad_contracts.py`: offline consistency checks used by CI.
 - `../scripts/preflight_xroad_education.sh`: local fail-closed preflight for the optional education SS4/mTLS profile; checks operator-provisioned inputs but does not perform X-Road registration or connectivity tests.
 - `deployment/education-provider-onboarding.md`: staged operator checklist for education provider onboarding.\n- `deployment/foreign-national-xroad-onboarding.md`: SS2/SS3 onboarding plan for the synthetic foreign-national registry.
