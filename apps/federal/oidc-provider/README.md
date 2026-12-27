@@ -38,7 +38,7 @@ The OIDC overlay also enables NADRA citizen/centre-staff routes, the federal ide
 
 ## Security boundary
 
-Synthetic-only prototype. Not independently OIDC-conformance-tested or penetration-tested. No MFA, self-service registration, password reset, account recovery, federation, consent screen, dynamic client registration, automated scheduled key rotation, or high-availability deployment is implemented. Manual signing-key rotation is supported; it requires an operator-controlled restart and overlap window. Use HTTPS in shared environments and establish backups and a tested key-rotation procedure before broader use. Never use real citizen/patient data or credentials.
+Synthetic-only prototype. Not independently OIDC-conformance-tested or penetration-tested. Privileged-account TOTP MFA is now enforced by the OIDC login flow when enabled/configured; password reset, self-service registration, federation, consent screen, dynamic client registration, automated scheduled key rotation, and high-availability deployment are not implemented. Manual signing-key rotation is supported; it requires an operator-controlled restart and overlap window. Use HTTPS in shared environments and establish backups and a tested key-rotation procedure before broader use. Never use real citizen/patient data or credentials.
 
 ## Machine-to-machine clients
 
@@ -66,6 +66,34 @@ Create a registrar or staff account by changing the roles and signed claims. Dis
 
 Provision a machine client with create-client; the CLI generates a random secret and displays it once. Store it in a secret manager and pass it only to the calling service. Never put generated secrets in Git, command history, logs, or issue trackers. CLI operations are local to the container and add audit events.
 
+
+## Privileged-account MFA
+
+TOTP MFA is enforced inside the OIDC authorization login flow, not by portal JavaScript. The default required-role set is configurable with OIDC_MFA_REQUIRED_ROLES and includes administrator, registrar, supervisor, auditor, identity-verifier and credential-administrator roles. Accounts in that set cannot sign in until an authorized offline operator enrolls and confirms MFA. Any other account with MFA enabled must also complete the second factor.
+
+Before enrollment, configure OIDC_MFA_ENCRYPTION_KEY in the untracked .env file. Generate a random 32-byte key with:
+
+    python -c 'import secrets,base64; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("="))'
+
+Store this value in a durable secret manager and keep it unchanged across restarts and backups. It encrypts TOTP seeds with AES-256-GCM. Losing it prevents decryption of enrolled seeds and requires controlled MFA reset/re-enrollment. Never commit this value.
+
+Start enrollment for an existing active account:
+
+    docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin mfa-enroll --username demo.admin
+
+Provision the displayed otpauth:// URI in the user's authenticator application (or enter the displayed secret manually). Confirm possession:
+
+    docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin mfa-confirm --username demo.admin
+
+The command prompts for the current six-digit TOTP. On success, it enables MFA and displays ten one-time 128-bit recovery codes. Deliver these through a secure out-of-band channel and have the operator store them securely; they are not retrievable later. Each recovery code is accepted once and consumed transactionally. TOTP time steps are also tracked to reject replay. MFA challenges expire after three minutes and allow at most five failed attempts.
+
+Emergency disable/re-enrollment is an offline administrator operation and must follow identity proofing and an audited help-desk procedure:
+
+    docker compose -f compose.yaml -f compose.oidc.yaml exec oidc-provider python -m app.admin mfa-disable --username demo.admin
+
+Disabling MFA removes the enrolled seed and recovery codes. A privileged account remains blocked from login until it is enrolled and confirmed again. This command does not replace identity verification or dual-control procedures for real systems.
+
+MFA does not by itself provide phishing resistance; TOTP can be phished. Production deployments should evaluate WebAuthn/FIDO2, hardware-backed credentials, rate limiting at the edge, secure recovery workflows, key backup/rotation, and independent security review. No production assurance is implied.
 
 ## Department claim contract
 
