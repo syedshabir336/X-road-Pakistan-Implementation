@@ -1,0 +1,42 @@
+name: Balochistan agency services
+on:
+  pull_request:
+    paths:
+      - "apps/provincial/balochistan/court-efiling/**"
+      - "apps/provincial/balochistan/bar-council/**"
+      - "apps/provincial/balochistan/land-transfer/**"
+      - "apps/provincial/balochistan/vehicle-transfer/**"
+      - "apps/provincial/balochistan/agency-services/**"
+      - ".github/workflows/balochistan-agency-services.yml"
+  push:
+    paths:
+      - "apps/provincial/balochistan/court-efiling/**"
+      - "apps/provincial/balochistan/bar-council/**"
+      - "apps/provincial/balochistan/land-transfer/**"
+      - "apps/provincial/balochistan/vehicle-transfer/**"
+      - "apps/provincial/balochistan/agency-services/**"
+      - ".github/workflows/balochistan-agency-services.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install service and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r apps/provincial/balochistan/court-efiling/requirements.txt
+          python -m pip install -r apps/provincial/balochistan/bar-council/requirements.txt
+          python -m pip install -r apps/provincial/balochistan/land-transfer/requirements.txt
+          python -m pip install -r apps/provincial/balochistan/vehicle-transfer/requirements.txt
+          python -m pip install pytest httpx
+      - name: Compile all independent services
+        run: |
+          python -m compileall -q apps/provincial/balochistan/court-efiling/app
+          python -m compileall -q apps/provincial/balochistan/bar-council/app
+          python -m compileall -q apps/provincial/balochistan/land-transfer/app
+          python -m compileall -q apps/provincial/balochistan/vehicle-transfer/app
+      - name: Test agency workflow boundaries
+        run: pytest -q apps/provincial/balochistan/agency-services/tests
