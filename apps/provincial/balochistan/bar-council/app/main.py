@@ -46,14 +46,15 @@ def get_record(con, app_id):
     return row
 
 def public_record(row):
-    return {"reference": row["id"], "status": row["status"], "created_at": row["created_at"],
-            "updated_at": row["updated_at"], "application": json.loads(row["payload"])}
+    return {"reference": row["id"], "status": row["status"], "created_at": row["created_at"], "updated_at": row["updated_at"]}
 
 @app.get("/", response_class=HTMLResponse)
 def portal():
-    return """<!doctype html><html><head><meta charset='utf-8'><title>Balochistan Bar Council Lawyer Registration Sandbox</title></head>
-    <body><h1>Balochistan Bar Council Lawyer Registration Sandbox</h1><p>Independent proof-of-concept portal. Synthetic data only; not an official agency service.</p>
-    <p>Use the API documentation at <a href='/docs'>/docs</a>. Public status lookup is available by reference.</p></body></html>"""
+    return """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bar Council enrolment pilot</title><style>body{font:16px system-ui;max-width:820px;margin:2rem auto;padding:0 1rem}label{display:block;margin:.7rem 0}input,button{font:inherit;padding:.5rem;max-width:100%;box-sizing:border-box}input{width:100%}fieldset{margin:1rem 0;padding:1rem}pre{white-space:pre-wrap;background:#eee;padding:1rem}.warning{background:#fff3d6;padding:1rem}</style></head><body>
+<h1>Balochistan Bar Council — enrolment pilot</h1><p class="warning"><b>Demonstration only; not an official Bar Council service or advocate roll.</b> Use synthetic data and document references only. Do not enter CNICs, personal contact details or real credentials. Only the Bar Council can grant or verify enrolment.</p>
+<form id="f"><fieldset><legend>Enrolment application</legend><label>Applicant name (demo)<input name="full_name" required></label><label>District<input name="district" required></label><label>Bar association<input name="bar_association" required></label><label>Law degree document reference<input name="law_degree_reference" required placeholder="SYNTH-DEGREE-001"></label><label>Training reference (optional)<input name="training_reference"></label><label>Synthetic applicant reference<input name="applicant_reference" required placeholder="SYNTH-APPLICANT-001"></label><button>Submit pilot application</button></fieldset></form>
+<fieldset><legend>Sandbox enrolment verification</legend><label>Enrolment reference<input id="num" placeholder="DEMO-001"></label><button id="verify" type="button">Verify sandbox record</button></fieldset><pre id="out" aria-live="polite">Results appear here.</pre><a href="/docs">API documentation</a> · <a href="/api/v1/directory">Sandbox directory</a>
+<script>const out=document.getElementById('out'),show=x=>out.textContent=JSON.stringify(x,null,2);document.getElementById('f').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=Object.fromEntries(['full_name','district','bar_association','law_degree_reference','training_reference','applicant_reference'].map(k=>[k,f.get(k)||null]));try{const r=await fetch('/api/v1/enrolments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});show(await r.json())}catch(_){show({error:'Request failed'})}};document.getElementById('verify').onclick=async()=>{const n=document.getElementById('num').value.trim();if(!n)return show({error:'Enter a demo enrolment reference'});const r=await fetch('/api/v1/verify/'+encodeURIComponent(n));show(await r.json())};</script></body></html>"""
 
 @app.get("/health")
 def health(): return {"service": "balochistan-bar-council", "status": "sandbox", "official_integration": False}
