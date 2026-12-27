@@ -489,6 +489,9 @@ def test_wifaq_madrasa_qualification_ibcc_attestation_and_equivalence(client):
  institution(client,"SYN-WIFAQ-1","Synthetic Wifaq ul Madaris","WIFAQ_UL_MADARIS")
  student={"student_ref":"SYN-STU-MADRASA-1","identity_subject_ref":"SYN-SUBJECT-MADRASA-1","display_name":"Synthetic Madrasa Student"}
  assert client.post("/api/v1/education/students",headers=h("madrasa"),json=student).status_code==201
+ study_enrollment=client.post("/api/v1/education/enrollments",headers=h("madrasa"),json={
+  "student_ref":student["student_ref"],"program":"Dars-e-Nizami study record","level":"SANVIA_AAMA","start_date":"2022-09-01"})
+ assert study_enrollment.status_code==201,study_enrollment.text
  affiliation=client.post("/api/v1/education/institution-affiliations",headers=h("admin"),
   json={"institution_id":"SYN-MADRASA-1","board_institution_id":"SYN-WIFAQ-1"})
  assert affiliation.status_code==201,affiliation.text
@@ -501,7 +504,7 @@ def test_wifaq_madrasa_qualification_ibcc_attestation_and_equivalence(client):
   "student_ref":student["student_ref"],"program":"Shahadat us Sanwia Aama","level":"SANVIA_AAMA","start_date":"2022-09-01"})
  assert enrollment.status_code==201,enrollment.text
  madrasa_enrollments=client.get("/api/v1/education/madrasa/enrollments",headers=h("madrasa"))
- assert madrasa_enrollments.status_code==200 and len(madrasa_enrollments.json())==0
+ assert madrasa_enrollments.status_code==200 and len(madrasa_enrollments.json())==1
  wrong_type=client.post("/api/v1/education/credentials",headers=h("wifaq"),json={
   "enrollment_id":enrollment.json()["enrollment_id"],"credential_type":"SANVIA_KHASA_CERTIFICATE",
   "credential_number":"SYN-WIFAQ-WRONG-0001","title":"Wrong Khasa sanad",
