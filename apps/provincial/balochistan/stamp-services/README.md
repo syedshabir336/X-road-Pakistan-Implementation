@@ -9,7 +9,7 @@ Standalone sandbox-first pilot for the Government of Balochistan workflow. This 
 - Province/district capture and configurable instrument codes.
 - Fee schedules are empty by default. No stamp duty rates are guessed or embedded. An authorized provincial treasury / Board of Revenue notification must be loaded with its effective dates, instrument mapping, authority reference and approval before quoting a fee. Effective-date checks use the Pakistan civil date (`Asia/Karachi`), and impossible calendar dates are rejected.
 - Treasury payment is deliberately unavailable until an approved payment provider and treasury reconciliation contract are implemented. An application cannot be marked paid by a browser action. The signed treasury webhook verifies an HMAC callback, currency and exact assessed amount, rejects receipt/payment-reference reuse across applications, and accepts only an exact repeat callback as idempotent.
-- Officers can retrieve a bounded application event history through a protected audit endpoint; this is an operational history view, not a tamper-proof ledger. Officer approval and document issuance are disabled until a secret is configured. Issuance requires approval and a treasury receipt. Notarization is never auto-issued: a licensed notary must verify identity, witness execution and make the legally required register/seal entry.
+- Officers can retrieve a bounded application event history through a protected audit endpoint. New events use a per-application SHA-256 hash chain; the endpoint verifies the full chain before returning a page and flags older unsealed events. This detects accidental or partial record alteration, but is not a tamper-proof ledger against a database administrator who can rewrite the whole chain. Production should anchor signed chain heads in independently controlled immutable storage. Officer approval and document issuance are disabled until a secret is configured. Issuance requires approval and a treasury receipt. Notarization is never auto-issued: a licensed notary must verify identity, witness execution and make the legally required register/seal entry.
 - The portal explicitly separates an appointment from legal notarization. Remote notarization and electronic signatures must not be enabled until the applicable Balochistan law, rules and government policy expressly permit them.
 
 ## Run locally
@@ -30,7 +30,7 @@ Open http://127.0.0.1:8000 for the portal and /docs for the API. The officer-onl
 - `BALOCHISTAN_TREASURY_WEBHOOK_SECRET`: secret shared only with the authenticated treasury callback integration; unset means callback disabled.
 - `BALOCHISTAN_STAMP_OFFICER_API_KEY`: provincial officer API credential; unset means review and issuance disabled.
 
-Never expose the officer key or webhook secret to a browser. Production requires managed secrets, TLS, role-based officer identity, MFA, secure document storage, retention controls, rate limits, CSRF/CORS policy, monitoring, backups, independent security testing and signed treasury integration.
+Never expose the officer key or webhook secret to a browser. Production requires managed secrets, TLS, role-based officer identity, MFA, secure document storage, retention controls, rate limits, CSRF/CORS policy, monitoring, backups, independent security testing, signed treasury integration and independently anchored audit-chain checkpoints.
 
 ## Workflow and legal boundary
 
