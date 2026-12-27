@@ -43,7 +43,7 @@ class ApplicationStatus(str, Enum):
     payment_pending = "PAYMENT_PENDING"
     paid = "PAID"
     under_review = "UNDER_REVIEW"
-    appointment_booked = "APPOINTMENT_BOOKED"
+    appointment_requested = "APPOINTMENT_REQUESTED"
     approved = "APPROVED"
     issued = "ISSUED"
     rejected = "REJECTED"
@@ -312,7 +312,7 @@ def request_appointment(reference: str, payload: AppointmentCreate, db: Session 
         raise HTTPException(409, "Application must be submitted before requesting an appointment")
     record.appointment_at = payload.appointment_at
     record.appointment_location = payload.appointment_location
-    record.status = ApplicationStatus.appointment_booked.value
+    record.status = ApplicationStatus.appointment_requested.value
     audit(db, reference, "NOTARY_APPOINTMENT_REQUESTED", record.applicant_ref, {"appointment_at": payload.appointment_at, "location": payload.appointment_location})
     db.commit()
     return {"reference": reference, "status": record.status, "notice": "Appointment request recorded. A licensed notary must verify identity, witness execution and apply the legally required seal/register entry. Booking is not notarization."}
