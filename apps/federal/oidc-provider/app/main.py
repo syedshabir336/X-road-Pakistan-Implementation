@@ -15,6 +15,7 @@ KEY=os.getenv("OIDC_SIGNING_KEY","/data/signing-key.pem")
 ISSUER=os.getenv("OIDC_ISSUER","http://localhost:8088/oidc").rstrip("/")
 CLIENT_ID=os.getenv("OIDC_CLIENT_ID","sehat-portal")
 AUDIENCE=os.getenv("OIDC_API_AUDIENCE","pakistan-xroad-apis")
+DEPLOYMENT_ENV=os.getenv("OIDC_ENVIRONMENT","development").strip().lower()
 TTL=600
 PRIVATE=PUBLIC=KID=None
 SIGNING_PUBLIC_KEYS={}
@@ -42,6 +43,8 @@ def check_password(p,v):
 
 def initialize():
     global PRIVATE,PUBLIC,KID
+    if DEPLOYMENT_ENV in {"production","prod"}:
+        raise RuntimeError("Production startup is disabled: this prototype uses SQLite and filesystem-managed signing keys and has no independently approved production deployment architecture.")
     Path(KEY).parent.mkdir(parents=True,exist_ok=True); p=Path(KEY)
     if p.exists():
         PRIVATE=serialization.load_pem_private_key(p.read_bytes(),password=None)
