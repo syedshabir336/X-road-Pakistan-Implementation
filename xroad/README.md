@@ -26,6 +26,12 @@ X-Road authenticates and protects member-to-member transport; it does not by its
 
 A Security Server header must never be trusted merely because a caller supplied it over a direct network connection. The provider must be reachable only through its intended Security Server path, and any trusted proxy identity must be cryptographically or network-bound to that path. Do not expose a direct bypass route.
 
+## Provider-side enforcement status
+
+The education provider now has application-side authorization primitives in `apps/federal/education-registry/app/xroad_access.py`, wired to the one-record public-verification endpoint. It fails closed unless a trusted ingress adapter injects an `XRoadCallerContext`; the HTTP `X-Road-Client` header is not an authentication source. The endpoint checks the local consumer allow-list, service ID, operation, exact declared purpose, and one-record resource shape, and persists allow/deny audit events.
+
+**Not yet deployed:** no authenticated Security Server ingress adapter, certificate validation, reverse-proxy identity binding, or provider network isolation is configured. Therefore the endpoint intentionally returns 503 in the current standalone demo. This code does not claim X-Road transport authentication or production trust-domain readiness.
+
 ## Activation gates
 
 Before any real X-Road member is onboarded: approve the national trust-domain governance, configure member classes and identifiers, establish CA/trust-anchor and certificate lifecycle, register members/subsystems, publish service descriptions, configure consumer ACLs, conduct threat/privacy/security reviews, and test audit/incident/recovery controls. All real data exchange requires a documented legal basis and data-sharing agreement.
