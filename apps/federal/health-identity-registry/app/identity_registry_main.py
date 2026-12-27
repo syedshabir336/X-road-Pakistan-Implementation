@@ -76,7 +76,7 @@ def create_identity(kind,name,dob,doc_type,doc_no,country,expiry,temporary=False
     return npi
 @asynccontextmanager
 async def lifespan(_): init(); yield
-app=FastAPI(title="Pakistan National Health Identity Registry (Synthetic)",version="0.1.0",description="Synthetic NPI registry with mock NADRA, FIA IBMS and provincial foreigner-registration adapters. No live government integration.",lifespan=lifespan)
+app=FastAPI(title="Pakistan National Health Identity Registry (Synthetic)",version="0.1.0",description="Synthetic NPI registry with a local citizen fixture and project-owned foreign-national services called through the X-Road consumer Security Server. No live government integration.",lifespan=lifespan)
 class CitizenIn(BaseModel):
     full_name:str=Field(min_length=2,max_length=160)
     date_of_birth:str=Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -155,7 +155,7 @@ def verify(npi:str,actor:str=Depends(registrar)):
         d.execute("UPDATE documents SET verification_status=?,verified_at=? WHERE document_id=?",(status,iso(),doc["document_id"]))
         d.execute("UPDATE identities SET identity_status=? WHERE npi=?",(status,npi))
     audit(npi,actor,"IDENTITY_VERIFICATION_"+status)
-    return {"npi":npi,"identity_status":status,"visa":visa,"verification_mode":"INTERNAL_XROAD_SYNTHETIC_AUTHORITIES" if person["person_type"]=="FOREIGN_NATIONAL" else "LOCAL_SYNTHETIC_CITIZEN_FIXTURE","notice":"Synthetic assertion returned by this project's X-Road-connected demonstration members; not an official government verification."}
+    return {"npi":npi,"identity_status":status,"visa":visa,"verification_mode":"INTERNAL_XROAD_SYNTHETIC_AUTHORITIES" if person["person_type"]=="FOREIGN_NATIONAL" else "LOCAL_SYNTHETIC_CITIZEN_FIXTURE","notice":"Synthetic result from the project's local citizen fixture or internal X-Road demonstration members; not an official government verification."}
 @app.post("/api/v1/identities/{npi}/provincial-registrations",status_code=201)
 def add_provincial_registration(npi:str,p:ProvincialRegistrationIn,actor:str=Depends(registrar)):
     if not p.registration_reference.startswith("DEMO-"): raise HTTPException(422,detail="Only synthetic provincial registration references are accepted.")
