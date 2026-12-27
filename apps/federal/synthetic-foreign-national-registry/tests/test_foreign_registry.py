@@ -125,6 +125,12 @@ def test_registry_rejects_passport_expired_before_visa_end_date(client,monkeypat
   "person_ref":person["person_ref"],"passport_number":"SYN-PASSPORT-EXP1234","issuing_country":"US",
   "category":"WORK","valid_from":date.today().isoformat(),"valid_until":"2028-01-01"})
  assert result.status_code==422
+ provincial_claims={"iss":"https://identity.example.test","aud":"pakistan-xroad-apis","sub":"provincial-officer","iat":int(time.time()),"exp":int(time.time())+300,"roles":["PROVINCIAL_REGISTRATION_OFFICER"],"foreign_registry_role":"PROVINCIAL_REGISTRATION_OFFICER"}
+ provincial={"Authorization":"Bearer "+jwt.encode(provincial_claims,private,algorithm="RS256")}
+ registration=client.post("/api/v1/registry/provincial-registrations",headers=provincial,json={
+  "person_ref":person["person_ref"],"passport_number":"SYN-PASSPORT-EXP1234","issuing_country":"US",
+  "province_code":"SD","valid_from":date.today().isoformat(),"valid_until":"2028-01-01"})
+ assert registration.status_code==422
 
 
 def test_xroad_openapi_exposes_only_the_three_consumer_verification_operations(client):
