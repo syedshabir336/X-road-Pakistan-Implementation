@@ -220,7 +220,7 @@ services:
     volumes:
       - ./deploy/xroad-education-ingress/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ./secrets/education-xroad-ingress:/etc/nginx/certs:ro
-    command: ["sh", "-c", "test -n \"$EDUCATION_XROAD_INGRESS_TOKEN\" && test -s /etc/nginx/certs/education-provider.crt && test -s /etc/nginx/certs/education-provider.key && test -s /etc/nginx/certs/security-server-client-ca.pem && exec nginx -g 'daemon off;'"]
+    command: ["sh", "-c", "test -n \"$$EDUCATION_XROAD_INGRESS_TOKEN\" && test -s /etc/nginx/certs/education-provider.crt && test -s /etc/nginx/certs/education-provider.key && test -s /etc/nginx/certs/security-server-client-ca.pem && exec nginx -g 'daemon off;'"]
     networks: [xroad-network, education-provider-backend]
     depends_on:
       education-registry-api:
