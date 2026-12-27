@@ -155,7 +155,7 @@ def verify(npi:str,actor:str=Depends(registrar)):
         d.execute("UPDATE documents SET verification_status=?,verified_at=? WHERE document_id=?",(status,iso(),doc["document_id"]))
         d.execute("UPDATE identities SET identity_status=? WHERE npi=?",(status,npi))
     audit(npi,actor,"IDENTITY_VERIFICATION_"+status)
-    return {"npi":npi,"identity_status":status,"visa":visa,"verification_mode":"INTERNAL_XROAD_SYNTHETIC_AUTHORITIES","notice":"Synthetic assertion returned by this project's X-Road-connected demonstration members; not an official government verification."}
+    return {"npi":npi,"identity_status":status,"visa":visa,"verification_mode":"INTERNAL_XROAD_SYNTHETIC_AUTHORITIES" if person["person_type"]=="FOREIGN_NATIONAL" else "LOCAL_SYNTHETIC_CITIZEN_FIXTURE","notice":"Synthetic assertion returned by this project's X-Road-connected demonstration members; not an official government verification."}
 @app.post("/api/v1/identities/{npi}/provincial-registrations",status_code=201)
 def add_provincial_registration(npi:str,p:ProvincialRegistrationIn,actor:str=Depends(registrar)):
     if not p.registration_reference.startswith("DEMO-"): raise HTTPException(422,detail="Only synthetic provincial registration references are accepted.")
