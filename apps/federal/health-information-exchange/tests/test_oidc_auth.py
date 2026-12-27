@@ -40,3 +40,8 @@ def test_provider_machine_identity_requires_service_scope(oidc):
     assert api.provider(authorization="Bearer "+oidc(roles=["PROVIDER"],provider_id="provider-9",scope="xroad.service"))=="provider-9"
     with pytest.raises(HTTPException):
         api.provider(authorization="Bearer "+oidc(roles=["PROVIDER"],provider_id="provider-9",scope="openid"))
+
+def test_health_exchange_rejects_revoked_oidc_session(oidc, monkeypatch):
+    monkeypatch.setattr(api, "oidc_session_is_active", lambda raw: False)
+    with pytest.raises(HTTPException):
+        api.patient("Bearer " + oidc())
