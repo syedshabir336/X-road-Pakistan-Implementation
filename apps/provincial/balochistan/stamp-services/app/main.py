@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, DateTime, Integer, String, Text, create_engine, select
@@ -110,6 +110,17 @@ class ApplicationCreate(BaseModel):
     document_text: str = Field(min_length=10, max_length=12000)
 
 
+class FeeScheduleCreate(BaseModel):
+    service_type: ServiceType
+    instrument_code: str = Field(min_length=2, max_length=80)
+    description: str = Field(min_length=5, max_length=240)
+    amount_paisa: int = Field(gt=0)
+    effective_from: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    effective_to: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    authority_reference: str = Field(min_length=3, max_length=160)
+    approved_by: str = Field(min_length=3, max_length=120)
+
+
 class AppointmentCreate(BaseModel):
     appointment_at: str = Field(min_length=10, max_length=40)
     appointment_location: str = Field(min_length=3, max_length=200)
@@ -171,6 +182,28 @@ def catalogue(db: Session = Depends(get_db)):
         "services": [{"service_type": x.service_type, "instrument_code": x.instrument_code, "description": x.description, "amount_paisa": x.amount_paisa, "currency": x.currency, "effective_from": x.effective_from, "effective_to": x.effective_to, "authority_reference": x.authority_reference} for x in schedules],
         "capabilities": {"online_application": True, "treasury_payment": False, "e_stamp_issuance": False, "notary_appointment_request": True, "legally_valid_remote_notarization": False},
     }
+
+
+@app.post("/api/v1/balochistan/stamp-services/fee-schedules", status_code=201)
+def create_fee_schedule(payload: FeeScheduleCreate, x_officer_key: str | None = Header(default=None), db: Session = Depends(get_db)):
+    require_officer(x_officer_key)
+    current = db.scalars(select(FeeSchedule).where(
+        FeeSchedule.service_type == payload.service_type.value,
+        FeeSchedule.instrument_code == payload.instrument_code,
+        FeeSchedule.active.is_(True),
+    )).all()
+    for item in current:
+        item.active = False
+    schedule = FeeSchedule(
+        service_type=payload.service_type.value, instrument_code=payload.instrument_code,
+        description=payload.description, amount_paisa=payload.amount_paisa, currency="PKR",
+        effective_from=payload.effective_from, effective_to=payload.effective_to,
+        authority_reference=payload.authority_reference, approved_by=payload.approved_by, active=True,
+    )
+    db.add(schedule)
+    db.commit()
+    return {"id": schedule.id, "service_type": schedule.service_type, "instrument_code": schedule.instrument_code,
+            "amount_paisa": schedule.amount_paisa, "currency": schedule.currency, "active": schedule.active}
 
 
 @app.post("/api/v1/balochistan/stamp-services/applications", status_code=201)
@@ -302,7 +335,7 @@ def officer_review(reference: str, decision: str, x_officer_key: str | None = He
 
 
 @app.post("/api/v1/balochistan/stamp-services/applications/{reference}/issue")
-def issue_document(reference: str, document_reference: str = Field(min_length=6, max_length=120), x_officer_key: str | None = Header(default=None), db: Session = Depends(get_db)):
+def issue_document(reference: str, document_reference: str = Query(min_length=6, max_length=120), x_officer_key: str | None = Header(default=None), db: Session = Depends(get_db)):
     require_officer(x_officer_key)
     record = db.scalar(select(Application).where(Application.reference == reference))
     if record is None:
