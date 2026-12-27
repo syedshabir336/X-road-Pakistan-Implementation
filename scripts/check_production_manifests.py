@@ -31,9 +31,10 @@ FORBIDDEN = {
 def check_manifest(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
     errors: list[str] = []
+    display_path = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else path.name
     for label, pattern in FORBIDDEN.items():
         if pattern.search(text):
-            errors.append(f"{path.relative_to(ROOT)}: forbidden {label}")
+            errors.append(f"{display_path}: forbidden {label}")
 
     for number, line in enumerate(text.splitlines(), start=1):
         match = re.match(r"^\s*image\s*:\s*['\"]?([^\s'"]+)", line)
