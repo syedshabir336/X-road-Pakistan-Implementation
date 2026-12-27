@@ -1,7 +1,8 @@
 """Synthetic-only federated education records demonstrator.
 
-Institutions remain authoritative for source records. HEC and IBCC verify only
-credentials in their respective remit. No CNIC or real student data is accepted.
+Institutions remain authoritative for source records. Issuers verify their own records;
+IBCC and HEC make separate attestation decisions within their respective remits.
+No CNIC or real student data is accepted.
 """
 from __future__ import annotations
 
@@ -50,6 +51,14 @@ class StaffAccount(Base):
     active: Mapped[bool] = mapped_column(default=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class InstitutionAdministrativeScope(Base):
+    __tablename__ = "education_institution_scopes"
+    institution_id: Mapped[str] = mapped_column(ForeignKey("education_institutions.institution_id"), primary_key=True)
+    division: Mapped[str] = mapped_column(String(80), default="")
+    district: Mapped[str] = mapped_column(String(80), index=True)
+    tehsil: Mapped[str] = mapped_column(String(80), default="")
 
 
 class Student(Base):
@@ -227,7 +236,7 @@ def actor_from_header(authorization: str | None = Header(default=None), db: Sess
     except json.JSONDecodeError:
         raise HTTPException(status_code=503, detail="EDUCATION_API_KEYS is invalid JSON")
     entry = configured.get(token)
-    roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "SCHOOL_REGISTRAR", "BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT"}
+    roles = {"NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO", "SCHOOL_REGISTRAR", "BOARD_OFFICER", "IBCC_OFFICER", "UNIVERSITY_REGISTRAR", "HEC_OFFICER", "STUDENT"}
     if isinstance(entry, dict) and entry.get("actor_id") and entry.get("role") in roles:
         return Actor(entry["actor_id"], entry["role"], entry.get("institution_id"), entry.get("student_ref"))
     digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
@@ -280,6 +289,13 @@ class InstitutionIn(BaseModel):
 class StaffAccountIn(BaseModel):
     actor_id: str = Field(min_length=3, max_length=80)
     institution_id: str = Field(min_length=3, max_length=64)
+
+
+class InstitutionScopeIn(BaseModel):
+    institution_id: str = Field(min_length=3, max_length=64)
+    division: str = Field(default="", max_length=80)
+    district: str = Field(min_length=2, max_length=80)
+    tehsil: str = Field(default="", max_length=80)
 
 
 class StudentIn(BaseModel):
@@ -457,7 +473,7 @@ def hec_audit_log(actor: Actor = Depends(require("HEC_OFFICER")), db: Session = 
 
 @app.post("/api/v1/education/institutions", status_code=201)
 def register_institution(payload: InstitutionIn, actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = Depends(db_session)):
-    if payload.institution_type not in {"SCHOOL", "BISE", "IBCC", "UNIVERSITY", "HEC"}:
+    if payload.institution_type not in {"SCHOOL", "DISTRICT_EDUCATION_OFFICE", "BISE", "IBCC", "UNIVERSITY", "HEC"}:
         raise HTTPException(status_code=422, detail="Unsupported institution type")
     if payload.recognition_status not in {"PENDING", "RECOGNIZED", "SUSPENDED"}:
         raise HTTPException(status_code=422, detail="Invalid recognition status")
@@ -468,6 +484,52 @@ def register_institution(payload: InstitutionIn, actor: Actor = Depends(require(
     audit(db, actor, "INSTITUTION_REGISTERED", "institution", row.institution_id)
     db.commit()
     return {"institution_id": row.institution_id, "recognition_status": row.recognition_status, "data_classification": "SYNTHETIC"}
+
+
+@app.post("/api/v1/education/institution-scopes", status_code=200)
+def assign_institution_scope(payload: InstitutionScopeIn, actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = Depends(db_session)):
+    """Assign synthetic province/division/district metadata; only national registry administration can provision scopes."""
+    institution = db.get(Institution, payload.institution_id)
+    if not institution or institution.institution_type not in {"SCHOOL", "DISTRICT_EDUCATION_OFFICE"}:
+        raise HTTPException(status_code=404, detail="School or district education office not found")
+    if institution.province.casefold() != "balochistan":
+        raise HTTPException(status_code=422, detail="This initial administrative-scope model is limited to Balochistan")
+    row = db.get(InstitutionAdministrativeScope, institution.institution_id)
+    if row is None:
+        row = InstitutionAdministrativeScope(institution_id=institution.institution_id,
+            division=payload.division, district=payload.district, tehsil=payload.tehsil)
+        db.add(row)
+    else:
+        row.division, row.district, row.tehsil = payload.division, payload.district, payload.tehsil
+    audit(db, actor, "INSTITUTION_ADMINISTRATIVE_SCOPE_ASSIGNED", "institution", institution.institution_id,
+          {"division": row.division, "district": row.district, "tehsil": row.tehsil})
+    db.commit()
+    return {"institution_id": row.institution_id, "division": row.division, "district": row.district, "tehsil": row.tehsil}
+
+
+def _balochistan_deo_district(db: Session, actor: Actor) -> str:
+    office = owned_institution(db, actor, {"DISTRICT_EDUCATION_OFFICE"})
+    if office.province.casefold() != "balochistan":
+        raise HTTPException(status_code=403, detail="DEO account is outside Balochistan")
+    scope = db.get(InstitutionAdministrativeScope, office.institution_id)
+    if not scope or not scope.district:
+        raise HTTPException(status_code=403, detail="DEO office has no assigned district scope")
+    return scope.district
+
+
+@app.get("/api/v1/education/deo/balochistan/schools")
+def list_deo_schools(actor: Actor = Depends(require("BALOCHISTAN_DEO")), db: Session = Depends(db_session)):
+    """District education office sees only government schools assigned to its district."""
+    district = _balochistan_deo_district(db, actor)
+    rows = db.execute(select(Institution, InstitutionAdministrativeScope).join(
+        InstitutionAdministrativeScope, InstitutionAdministrativeScope.institution_id == Institution.institution_id
+    ).where(Institution.institution_type == "SCHOOL",
+            Institution.province.ilike("balochistan"),
+            InstitutionAdministrativeScope.district == district)
+     .order_by(Institution.name).limit(1000)).all()
+    return [{"institution_id": school.institution_id, "name": school.name, "district": scope.district,
+             "division": scope.division, "tehsil": scope.tehsil, "recognition_status": school.recognition_status}
+            for school, scope in rows]
 
 
 @app.post("/api/v1/education/institutions/{institution_id}/status")
@@ -1144,13 +1206,18 @@ def audit_log(actor: Actor = Depends(require("NATIONAL_ADMIN")), db: Session = D
 
 
 @app.post("/api/v1/education/staff-accounts/school", status_code=201)
-def create_school_staff_account(payload: StaffAccountIn, actor: Actor = Depends(require("NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE")), db: Session = Depends(db_session)):
+def create_school_staff_account(payload: StaffAccountIn, actor: Actor = Depends(require("NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO")), db: Session = Depends(db_session)):
     """Provision one individually revocable school registrar key; reveal it only once."""
     institution = db.get(Institution, payload.institution_id)
     if not institution or institution.institution_type != "SCHOOL" or institution.recognition_status != "RECOGNIZED":
         raise HTTPException(status_code=404, detail="Recognized school not found")
-    if actor.role == "BALOCHISTAN_DIRECTORATE" and institution.province.casefold() != "balochistan":
-        raise HTTPException(status_code=403, detail="Directorate may provision staff only for Balochistan schools")
+    if actor.role in {"BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO"} and institution.province.casefold() != "balochistan":
+        raise HTTPException(status_code=403, detail="Balochistan education authority may provision staff only for provincial schools")
+    if actor.role == "BALOCHISTAN_DEO":
+        district = _balochistan_deo_district(db, actor)
+        school_scope = db.get(InstitutionAdministrativeScope, institution.institution_id)
+        if not school_scope or school_scope.district != district:
+            raise HTTPException(status_code=403, detail="DEO may provision staff only for schools in its assigned district")
     raw_token = secrets.token_urlsafe(32)
     row = StaffAccount(staff_id=str(uuid.uuid4()), actor_id=payload.actor_id, role="SCHOOL_REGISTRAR",
                        institution_id=institution.institution_id,
@@ -1165,12 +1232,17 @@ def create_school_staff_account(payload: StaffAccountIn, actor: Actor = Depends(
 
 
 @app.get("/api/v1/education/staff-accounts/school")
-def list_school_staff_accounts(institution_id: str, actor: Actor = Depends(require("NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE")), db: Session = Depends(db_session)):
+def list_school_staff_accounts(institution_id: str, actor: Actor = Depends(require("NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO")), db: Session = Depends(db_session)):
     institution = db.get(Institution, institution_id)
     if not institution or institution.institution_type != "SCHOOL":
         raise HTTPException(status_code=404, detail="School not found")
-    if actor.role == "BALOCHISTAN_DIRECTORATE" and institution.province.casefold() != "balochistan":
-        raise HTTPException(status_code=403, detail="Directorate may view accounts only for Balochistan schools")
+    if actor.role in {"BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO"} and institution.province.casefold() != "balochistan":
+        raise HTTPException(status_code=403, detail="Balochistan education authority may view accounts only for provincial schools")
+    if actor.role == "BALOCHISTAN_DEO":
+        district = _balochistan_deo_district(db, actor)
+        school_scope = db.get(InstitutionAdministrativeScope, institution.institution_id)
+        if not school_scope or school_scope.district != district:
+            raise HTTPException(status_code=403, detail="DEO may view accounts only for schools in its assigned district")
     rows = db.scalars(select(StaffAccount).where(StaffAccount.institution_id == institution_id).order_by(StaffAccount.created_at.desc())).all()
     return [{"staff_id": row.staff_id, "actor_id": row.actor_id, "role": row.role,
              "institution_id": row.institution_id, "active": row.active,
@@ -1178,13 +1250,18 @@ def list_school_staff_accounts(institution_id: str, actor: Actor = Depends(requi
 
 
 @app.post("/api/v1/education/staff-accounts/school/{staff_id}/revoke")
-def revoke_school_staff_account(staff_id: str, actor: Actor = Depends(require("NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE")), db: Session = Depends(db_session)):
+def revoke_school_staff_account(staff_id: str, actor: Actor = Depends(require("NATIONAL_ADMIN", "BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO")), db: Session = Depends(db_session)):
     row = db.get(StaffAccount, staff_id)
     if not row:
         raise HTTPException(status_code=404, detail="Staff account not found")
     institution = db.get(Institution, row.institution_id)
-    if actor.role == "BALOCHISTAN_DIRECTORATE" and (not institution or institution.province.casefold() != "balochistan"):
-        raise HTTPException(status_code=403, detail="Directorate may revoke accounts only for Balochistan schools")
+    if actor.role in {"BALOCHISTAN_DIRECTORATE", "BALOCHISTAN_DEO"} and (not institution or institution.province.casefold() != "balochistan"):
+        raise HTTPException(status_code=403, detail="Balochistan education authority may revoke accounts only for provincial schools")
+    if actor.role == "BALOCHISTAN_DEO":
+        district = _balochistan_deo_district(db, actor)
+        school_scope = db.get(InstitutionAdministrativeScope, row.institution_id)
+        if not school_scope or school_scope.district != district:
+            raise HTTPException(status_code=403, detail="DEO may revoke accounts only for schools in its assigned district")
     if row.active:
         row.active = False
         row.revoked_at = datetime.now(timezone.utc)
@@ -1203,6 +1280,7 @@ def list_balochistan_directorate_schools(actor: Actor = Depends(require("BALOCHI
     ).order_by(Institution.name).limit(1000)).all()
     result = []
     for school in schools:
+        scope = db.get(InstitutionAdministrativeScope, school.institution_id)
         enrolments = db.scalars(select(Enrollment).where(
             Enrollment.institution_id == school.institution_id
         )).all()
@@ -1210,6 +1288,9 @@ def list_balochistan_directorate_schools(actor: Actor = Depends(require("BALOCHI
             "institution_id": school.institution_id,
             "name": school.name,
             "province": school.province,
+            "division": scope.division if scope else "",
+            "district": scope.district if scope else "",
+            "tehsil": scope.tehsil if scope else "",
             "recognition_status": school.recognition_status,
             "student_count": len({row.student_ref for row in enrolments}),
             "enrolment_count": len(enrolments),
