@@ -168,3 +168,12 @@ def test_public_status_lookup_does_not_expose_submitted_payload(monkeypatch):
         assert status.status_code == 200
         assert "application" not in status.json()
         assert "party_reference" not in status.json()
+
+def test_each_agency_has_a_separate_proposed_integration_contract():
+    services = ["court-efiling", "bar-council", "land-transfer", "vehicle-transfer"]
+    for service in services:
+        contract = ROOT / "apps" / "provincial" / "balochistan" / service / "integration-contract.yaml"
+        text = contract.read_text(encoding="utf-8")
+        assert 'integration_state: "PROPOSED_ONLY"' in text
+        assert "Mutual TLS" in text
+        assert "approval_gates:" in text
