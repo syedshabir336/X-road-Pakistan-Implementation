@@ -27,3 +27,12 @@ Open `/`; API docs at `/docs`; health at `/health`.
 
 ## Production requirements
 This is an intake and workflow demonstrator, not an official council register. No registration number is issued until a council staff account approves the application. Production must use council-controlled identity and RBAC/MFA, encrypted managed database and document storage, malware scanning, audit retention, payment integration approved by the council, verified institution/qualification data, legally approved data-sharing and public-register fields, security assessment, disaster recovery and council-authorised migration/cutover. Do not import or publish synthetic people as real practitioners. Do not accept CNIC, passport numbers or document uploads through this demo.
+
+### Council review workflow (development)
+
+- `GET /api/v1/staff/applications?status=SUBMITTED&category=...` filters the staff queue.
+- `POST /api/v1/staff/applications/{application_id}/review-notes` records a structured evidence/identity/qualification review outcome and optional evidence reference.
+- `GET /api/v1/staff/applications/{application_id}/audit` returns the application audit trail, including review notes.
+- Review notes do not change application status or issue a registration; final decisions remain a separate council action.
+
+These endpoints currently share the local-development `STAFF_TOKEN` gate. The actor labels are audit metadata, **not authenticated role separation**. Production deployment requires council-approved identity, MFA, role/delegation enforcement and separation of duties.
