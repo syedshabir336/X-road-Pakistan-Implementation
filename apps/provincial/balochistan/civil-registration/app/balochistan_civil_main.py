@@ -678,3 +678,8 @@ def registration_history(registration_id: str, user: dict = Depends(authenticate
 # Register the separate Local/Domicile certificate router after core dependencies are defined.
 from .balochistan_domicile import router as domicile_router
 app.include_router(domicile_router)
+
+
+# Restricted X-Road consumer operation for privacy-preserving HEC certificate checks.
+from .balochistan_domicile_xroad import router as domicile_xroad_router
+app.include_router(domicile_xroad_router)

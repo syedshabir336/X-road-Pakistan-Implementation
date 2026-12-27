@@ -64,6 +64,69 @@
           }
         }
       }
+    },
+    "/api/v1/balochistan/domicile/xroad/verify": {
+      "post": {
+        "summary": "Verify an issued Local/Domicile certificate for an authorised HEC scholarship eligibility check",
+        "description": "Restricted to an allow-listed HEC X-Road consumer subsystem. Matches certificate number, type and authenticated identity subject reference. Returns verification status, province, district code and certificate type only; never applicant identity or CNIC data.",
+        "parameters": [
+          {
+            "name": "X-Road-Client",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "certificate_type",
+                  "certificate_number",
+                  "identity_subject_ref",
+                  "consent_reference"
+                ],
+                "properties": {
+                  "certificate_type": {
+                    "type": "string",
+                    "enum": [
+                      "LOCAL",
+                      "DOMICILE"
+                    ]
+                  },
+                  "certificate_number": {
+                    "type": "string",
+                    "maxLength": 48
+                  },
+                  "consent_reference": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 100
+                  },
+                  "identity_subject_ref": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Minimal certificate verification result"
+          },
+          "403": {
+            "description": "X-Road consumer not authorised"
+          }
+        }
+      }
     }
   },
   "components": {
