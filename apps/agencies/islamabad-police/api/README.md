@@ -14,6 +14,10 @@ Agency-local FastAPI service for the citizen and officer portal prototypes. This
 
 Every request receives a server-generated UUID in the `X-Request-ID` response header. The API emits one structured JSON access-log event with the request ID, HTTP method, route template, status code and elapsed time. Caller-supplied request IDs are not trusted. Query strings, headers, tokens, identity claims and request/response bodies are deliberately excluded. Route templates are logged instead of raw paths to avoid recording opaque complaint identifiers. Configure the hosting platform to retain and restrict these logs under the agency-approved operational policy; this is not a substitute for tamper-evident business audit records.
 
+## Safe submission retries
+
+Citizen complaint submission accepts an optional `Idempotency-Key` header (16–128 ASCII letters, digits, dot, underscore, tilde or hyphen). The key is scoped to the verified citizen subject and stored only as a SHA-256 hash; the normalized request body is also hashed. Repeating the same key and same request returns the original complaint instead of creating a duplicate. Reusing a key with a different request returns HTTP 409. Requests without the header retain the original one-shot behavior. The database uniqueness constraint handles concurrent retries. Idempotency records require an agency-approved retention/expiry policy before production use; automatic expiry is not yet implemented.
+
 ## Health checks
 
 - `GET /health/live` is a process-only liveness probe and does not require the database.
@@ -24,7 +28,7 @@ Use readiness for traffic admission and liveness for process supervision. These 
 
 ## Automated security tests
 
-`python -m pytest -q` includes signed RS256 token tests using an ephemeral test keypair. The suite verifies a valid token and rejects tampered signatures, expired tokens, wrong issuer/audience, wrong agency, malformed identity/scope claims and unconfigured OIDC. The JWKS lookup is stubbed in these unit tests; deployment against the agency-approved identity provider and its live JWKS endpoint remains a separate integration/security acceptance step.
+`python -m pytest -q` includes complaint idempotency replay/conflict/scope tests and signed RS256 token tests using an ephemeral test keypair. The suite verifies a valid token and rejects tampered signatures, expired tokens, wrong issuer/audience, wrong agency, malformed identity/scope claims and unconfigured OIDC. The JWKS lookup is stubbed in these unit tests; deployment against the agency-approved identity provider and its live JWKS endpoint remains a separate integration/security acceptance step.
 
 ## Local run
 
