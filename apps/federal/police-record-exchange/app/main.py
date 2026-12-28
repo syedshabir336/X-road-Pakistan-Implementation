@@ -149,8 +149,9 @@ def actor_context(authorization: str | None = Header(default=None), x_demo_actor
         key = _jwks.get_signing_key_from_jwt(token).key
         claims = jwt.decode(token, key, algorithms=["RS256"], issuer=OIDC_ISSUER,
                             audience=OIDC_AUDIENCE, options={"require": ["exp", "iat", "sub", "iss", "aud"]})
-        if not isinstance(claims.get("roles"), list) or claims.get("active") is False:
-            raise ValueError("Missing active session or roles.")
+        if (not isinstance(claims.get("roles"), list) or claims.get("session_active") is not True
+                or claims.get("appointment_active") is not True or claims.get("agency") not in AGENCIES):
+            raise ValueError("Missing active session, active appointment, agency, or roles.")
         return claims
     except Exception as exc:
         raise HTTPException(401, "OIDC access token validation failed.") from exc
@@ -195,8 +196,9 @@ def request_disclosure(fir_reference: str, body: DisclosureRequest,
             if existing["requester_officer"] != officer or existing["fir_reference"] != fir_reference:
                 raise HTTPException(409, "Idempotency key already used for a different request.")
             return {"request_id": existing["request_id"], "status": existing["state"], "data_classification": "SYNTHETIC"}
-        record = db.execute("SELECT record_id FROM fir_records WHERE fir_reference=?", (fir_reference,)).fetchone()
-        if not record:
+        record = db.execute("SELECT record_id,station_code,registration_date FROM fir_records WHERE fir_reference=?", (fir_reference,)).fetchone()
+        if (not record or record["station_code"] != body.police_station_code
+            or not record["registration_date"].startswith(str(body.fir_year))):
             raise HTTPException(404, "Record not found or not disclosable.")
         request_id = str(uuid.uuid4())
         db.execute("""INSERT INTO disclosure_requests
