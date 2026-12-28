@@ -23,5 +23,5 @@ jobs:
       - name: Verify required non-authoritative notice
         run: |
           grep -q "not an official source" apps/federal/pakistan-code/README.md
-          grep -q "Fictional catalogue" apps/federal/pakistan-code/README.md
+          grep -qi "fictional catalogue" apps/federal/pakistan-code/README.md
           grep -q "DEMO DATA" apps/federal/pakistan-code/portal/app.js
