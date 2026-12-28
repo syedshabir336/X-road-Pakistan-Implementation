@@ -18,7 +18,7 @@ os.environ["LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP"] = '{"NCCIA-TEST-SUBSYSTEM"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient
-from app.main import AuditEvent, SessionLocal, app, startup
+from app.main import AgencyRecord, AuditEvent, DisclosureGrant, SessionLocal, app, startup
 
 # TestClient does not run ASGI lifespan unless used as a context manager.
 # Initialise the isolated test database explicitly so tests can share one client.
@@ -150,6 +150,84 @@ def test_unregistered_consumer_is_denied():
         json={
             "agency_case_ref": "NCCIA-CASE-SYN-001",
             "legal_authority_ref": "SYNTHETIC-AUTHORITY-001",
+            "purpose": "RELATED_INVESTIGATION",
+            "requested_fields": ["record_ref"],
+        },
+    )
+    assert response.status_code == 403
+
+
+
+def test_inactive_source_grant_is_denied():
+    with SessionLocal() as db:
+        grant = db.query(DisclosureGrant).filter_by(record_ref="FIA-SYN-0001").one()
+        grant.active = False
+        db.commit()
+    try:
+        response = client.post(
+            "/api/v1/records/FIA-SYN-0001/disclosure",
+            headers={
+                "X-Road-Client": "NCCIA-TEST-SUBSYSTEM",
+                "X-Road-Purpose": "RELATED_INVESTIGATION",
+                "X-Demo-Actor": "synthetic-authorised-officer",
+            },
+            json={
+                "agency_case_ref": "NCCIA-CASE-SYN-002",
+                "legal_authority_ref": "SYNTHETIC-AUTHORITY-002",
+                "purpose": "RELATED_INVESTIGATION",
+                "requested_fields": ["record_ref"],
+            },
+        )
+        assert response.status_code == 403
+    finally:
+        with SessionLocal() as db:
+            grant = db.query(DisclosureGrant).filter_by(record_ref="FIA-SYN-0001").one()
+            grant.active = True
+            db.commit()
+
+
+def test_non_synthetic_record_is_never_disclosed():
+    with SessionLocal() as db:
+        record = db.get(AgencyRecord, "FIA-SYN-0001")
+        record.classification = "RESTRICTED"
+        db.commit()
+    try:
+        response = client.post(
+            "/api/v1/records/FIA-SYN-0001/disclosure",
+            headers={
+                "X-Road-Client": "NCCIA-TEST-SUBSYSTEM",
+                "X-Road-Purpose": "RELATED_INVESTIGATION",
+                "X-Demo-Actor": "synthetic-authorised-officer",
+            },
+            json={
+                "agency_case_ref": "NCCIA-CASE-SYN-003",
+                "legal_authority_ref": "SYNTHETIC-AUTHORITY-003",
+                "purpose": "RELATED_INVESTIGATION",
+                "requested_fields": ["record_ref"],
+            },
+        )
+        assert response.status_code == 404
+    finally:
+        with SessionLocal() as db:
+            record = db.get(AgencyRecord, "FIA-SYN-0001")
+            record.classification = "SYNTHETIC"
+            db.commit()
+
+
+def test_demo_officer_agency_must_match_xroad_consumer(monkeypatch):
+    import app.main as provider
+
+    monkeypatch.setattr(provider, "DEMO_CONSUMER_AGENCY", "FIA")
+    response = client.post(
+        "/api/v1/records/FIA-SYN-0001/disclosure",
+        headers={
+            "X-Road-Client": "NCCIA-TEST-SUBSYSTEM",
+            "X-Road-Purpose": "RELATED_INVESTIGATION",
+            "X-Demo-Actor": "synthetic-authorised-officer",
+        },
+        json={
+            "agency_case_ref": "NCCIA-CASE-SYN-004",
+            "legal_authority_ref": "SYNTHETIC-AUTHORITY-004",
             "purpose": "RELATED_INVESTIGATION",
             "requested_fields": ["record_ref"],
         },
