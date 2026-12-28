@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="urn:pakistan-code:source-extraction:0.1"
+           xmlns:src="urn:pakistan-code:source-extraction:0.1"
+           elementFormDefault="qualified">
+  <xs:element name="sourceDocument">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="notice" type="xs:string"/>
+        <xs:element name="page" minOccurs="1" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="line" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType mixed="true">
+                  <xs:attribute name="number" type="xs:positiveInteger" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="number" type="xs:positiveInteger" use="required"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="title" type="xs:string" use="required"/>
+      <xs:attribute name="source-uri" type="xs:anyURI" use="required"/>
+      <xs:attribute name="source-file" type="xs:string" use="required"/>
+      <xs:attribute name="page-count" type="xs:positiveInteger" use="required"/>
+      <xs:attribute name="extraction-status" use="required">
+        <xs:simpleType><xs:restriction base="xs:string"><xs:enumeration value="machine-extracted-unreviewed"/></xs:restriction></xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="semantic-conversion" use="required">
+        <xs:simpleType><xs:restriction base="xs:string"><xs:enumeration value="not-performed"/></xs:restriction></xs:simpleType>
+      </xs:attribute>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
