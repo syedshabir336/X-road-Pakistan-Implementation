@@ -1,6 +1,6 @@
 # Islamabad Police Portal Delivery Backlog
 
-This backlog is the first implementation increment for the citizen and officer portal pair. Estimate and priority are planning aids; agency policy and acceptance owners must validate the work.
+This backlog tracks the citizen and officer portal pilot. Estimates and priorities are planning aids; agency policy and acceptance owners must validate the work.
 
 ## Sprint 0 — UI baseline and product decisions
 - [x] Add browser-only citizen portal prototype.
@@ -13,25 +13,25 @@ This backlog is the first implementation increment for the citizen and officer p
 - [ ] Confirm data controller, lawful purpose, retention and privacy review owners.
 
 ## Sprint 1 — Backend service skeleton
-- [ ] Create `apps/agencies/islamabad-police/service/` as a department-owned FastAPI application.
-- [ ] Add pinned dependencies, Dockerfile, health endpoints and environment contract.
-- [ ] Add PostgreSQL connection, Alembic migrations and test database.
+- [x] Create agency-owned FastAPI service at `apps/agencies/islamabad-police/api/`.
+- [x] Add dependencies, Dockerfile, health endpoint and environment contract.
+- [x] Add PostgreSQL connection configuration, Alembic baseline migration and isolated SQLite test database.
 - [ ] Add request correlation IDs and structured redacted logging.
-- [ ] Add OIDC JWT validation middleware using a supported library and configured issuer/JWKS/audience.
-- [ ] Add policy/authorization module with default-deny behavior.
-- [ ] Add unit tests for invalid, expired, wrong-issuer and wrong-audience tokens.
+- [x] Add OIDC RS256 JWT validation against configured issuer, JWKS and audience (fail-closed; no demo identity mode).
+- [x] Add default-deny role checks and agency/unit claim validation.
+- [ ] Add automated token-validation tests for invalid, expired, wrong-issuer and wrong-audience tokens.
 
 ## Sprint 2 — Complaint intake and citizen ownership
-- [ ] Add complaint and complaint-event models/migrations.
-- [ ] Add category/service catalogue endpoint.
-- [ ] Add authenticated complaint submission with server-side validation.
-- [ ] Generate opaque UUID and non-sequential citizen reference server-side.
-- [ ] Add citizen list/detail endpoints with subject ownership checks.
+- [x] Add complaint and complaint-event models plus initial migration.
+- [ ] Add approved service catalogue endpoint.
+- [x] Add authenticated complaint submission with server-side validation.
+- [x] Generate opaque UUID and server-issued non-sequential reference.
+- [x] Add citizen-owned complaint list endpoint; detail and citizen-safe timeline remain outstanding.
 - [ ] Add idempotency key support for submission retries.
-- [ ] Add tests for cross-citizen object access denial.
+- [ ] Run tests for cross-citizen object access denial and add broader IDOR coverage.
 
 ## Sprint 3 — Citizen portal integration
-- [ ] Add OIDC Authorization Code + PKCE S256 flow.
+- [ ] Add OIDC Authorization Code + PKCE S256 flow in the citizen portal.
 - [ ] Add callback state/nonce validation and secure session handling.
 - [ ] Add authenticated API client with no token storage in localStorage.
 - [ ] Connect complaint submission and server response.
@@ -40,20 +40,20 @@ This backlog is the first implementation increment for the citizen and officer p
 - [ ] Add accessibility and keyboard navigation checks.
 
 ## Sprint 4 — Officer identity, scope and queue
-- [ ] Add staff profile, organizational units and role assignments.
-- [ ] Add MFA policy through the approved identity provider.
+- [x] Add staff queue and complaint detail endpoints with signed organizational-unit scope checks.
+- [ ] Add authoritative staff profile, organizational-unit and role-assignment provisioning.
+- [ ] Confirm staff MFA policy through the approved identity provider.
 - [ ] Add effective staff context endpoint.
-- [ ] Add scoped intake queue and complaint detail endpoints.
-- [ ] Add object-level authorization tests across units and roles.
+- [ ] Run object-level authorization tests across units and roles.
 - [ ] Add staff session idle timeout and reauthentication for sensitive actions.
 
 ## Sprint 5 — Triage, assignment and supervision
-- [ ] Add explicit state-transition policy.
-- [ ] Add triage and assignment endpoints.
+- [x] Add explicit administrative status-transition policy.
+- [x] Add supervisor/unit-admin assignment endpoint limited to signed unit scopes.
 - [ ] Add supervisor review and return-for-information flow.
 - [ ] Add restricted internal notes separate from citizen-visible messages.
-- [ ] Add append-only complaint event history.
-- [ ] Add audit events for read, assignment, transition, export and download.
+- [x] Record submission, assignment and status events in the complaint event table.
+- [ ] Add tamper-evident audit storage and events for read, export and download.
 - [ ] Add concurrency and idempotency tests.
 
 ## Sprint 6 — Documents, notifications and reporting
@@ -71,6 +71,10 @@ This backlog is the first implementation increment for the citizen and officer p
 - [ ] Test backup restore, revocation, failover and audit export.
 - [ ] Complete agency workflow UAT using synthetic data.
 - [ ] Record formal legal, privacy, security, operations and agency go/no-go approvals.
+
+## Current validation state
+
+API tests have been added for citizen ownership, staff unit scope, assignment and status workflow. They have **not yet been executed** in this environment. The Docker image and PostgreSQL migration have also not been built or run here. Do not treat the implementation as production-ready.
 
 ## Definition of done
 
