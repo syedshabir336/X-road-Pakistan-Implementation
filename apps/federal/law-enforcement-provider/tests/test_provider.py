@@ -1,5 +1,7 @@
 import os
+import sys
 import tempfile
+from pathlib import Path
 
 # Configure isolated synthetic service before importing the application.
 _tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
@@ -9,6 +11,8 @@ os.environ["LAW_ENFORCEMENT_PROFILE"] = "fia"
 os.environ["LAW_ENFORCEMENT_DATABASE_URL"] = f"sqlite:///{_tmp.name}"
 os.environ["LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO"] = "true"
 os.environ["LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP"] = '{"NCCIA-TEST-SUBSYSTEM":"NCCIA"}'
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient
 from app.main import app
