@@ -13,8 +13,9 @@ for fixture in \
   "$FIXTURES/azad-jammu-and-kashmir-synthetic.xml"; do
   xmllint --noout --schema "$SCHEMA" "$fixture"
 done
+xmllint --noout --schema "$SCHEMA" apps/federal/pakistan-code/data/pakistan-penal-code-1860.xml
 if xmllint --noout --schema "$SCHEMA" "$FIXTURES/invalid-unknown-jurisdiction.xml" >/dev/null 2>&1; then
   echo "Negative fixture unexpectedly passed schema validation" >&2
   exit 1
 fi
-echo "Pakistan profile XML fixtures passed (8 valid jurisdictions, 1 rejected)."
+echo "Pakistan profile XML validation passed (8 synthetic jurisdictions, 1 PPC metadata record, 1 rejected negative fixture)."
