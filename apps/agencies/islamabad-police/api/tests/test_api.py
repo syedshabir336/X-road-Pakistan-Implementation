@@ -19,7 +19,7 @@ def client():
             yield db
         finally:
             db.close()
-    principal = {"subject": "citizen-1", "roles": ["CITIZEN"], "org_units": [], "agency": "ISLAMABAD_POLICE"}
+    principal = {"subject": "citizen-1", "roles": ["CITIZEN"], "org_units": [], "agency": "ISLAMABAD_POLICE", "agency_intake": False}
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[current_principal] = lambda: principal
     with TestClient(app) as test_client:
@@ -78,3 +78,15 @@ def test_public_service_catalogue_is_available_without_identity(client):
     response = client.get("/api/v1/citizen/services")
     assert response.status_code == 200
     assert {item["code"] for item in response.json()} >= {"GENERAL", "PUBLIC_SAFETY", "OTHER"}
+
+def test_unassigned_intake_requires_explicit_agency_intake_permission(client):
+    client.post("/api/v1/citizen/complaints", json={
+        "category": "GENERAL", "description": "Synthetic unassigned intake test"
+    })
+    client.principal.update(subject="unit-supervisor", roles=["SUPERVISOR"], org_units=["G-10"])
+    assert client.get("/api/v1/staff/intake").status_code == 403
+    client.principal.update(subject="agency-admin", roles=["UNIT_ADMIN"],
+                            org_units=["G-10"], agency_intake=True)
+    response = client.get("/api/v1/staff/intake")
+    assert response.status_code == 200
+    assert len(response.json()) == 1
