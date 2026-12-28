@@ -45,7 +45,7 @@ These are initial service categories, not claims that the agencies use those exa
 - Explicit requested fields.
 - An active source-side grant for that record, consumer and purpose.
 
-Only source-approved fields are returned. Every disclosure writes a digest-chained audit event. The current synthetic sample demonstrates the contract; the production legal-authority verification and source grant administration are not implemented.
+Only source-approved fields are returned. Every disclosure writes a digest-chained audit event. Source agencies can create and revoke grants through the agency-only control plane (`POST /api/v1/admin/disclosure-grants` and `DELETE /api/v1/admin/disclosure-grants/{grant_id}`). These operations require an OIDC identity whose agency matches the provider and whose roles include `SOURCE_GRANT_ADMIN`; they are disabled in demo mode and excluded from the X-Road service description. Grant changes are also added to the audit chain. In this development build, grant targets must still be synthetic and approval references are recorded but not independently verified.
 
 ## Onboarding per agency
 
@@ -64,8 +64,8 @@ Only source-approved fields are returned. Every disclosure writes a digest-chain
 
 - Official member and subsystem registration, certificates, trust anchor and ACLs.
 - Agency-specific production database adapters and data dictionaries.
-- Verified court-order/statutory-authority integration.
-- Source-officer grant administration and dual-control workflow.
+- Verified court-order/statutory-authority integration; approval references are currently recorded, not independently verified.
+- Dual-control grant approval and integration with agency approval registries (basic source-grant create/revoke endpoints are implemented, but currently synthetic-record-only).
 - Record correction, cancellation, retention, legal hold, sealed and juvenile record rules.
 - Independent WORM audit store, alerting, monitoring, backup and disaster recovery.
 - Agency-specific user interfaces and case-management integration.
