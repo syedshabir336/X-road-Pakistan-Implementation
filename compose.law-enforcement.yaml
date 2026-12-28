@@ -9,7 +9,7 @@ services:
       LAW_ENFORCEMENT_AGENCY: FIA
       LAW_ENFORCEMENT_PROFILE: fia
       LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/fia.db
-      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-false}
       LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${FIA_XROAD_CLIENT_AGENCY_MAP:-}
     volumes: [fia-law-enforcement-data:/data]
     networks: [xroad-network]
@@ -22,7 +22,7 @@ services:
       LAW_ENFORCEMENT_AGENCY: NCCIA
       LAW_ENFORCEMENT_PROFILE: nccia
       LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/nccia.db
-      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-false}
       LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${NCCIA_XROAD_CLIENT_AGENCY_MAP:-}
     volumes: [nccia-law-enforcement-data:/data]
     networks: [xroad-network]
@@ -35,7 +35,7 @@ services:
       LAW_ENFORCEMENT_AGENCY: ISLAMABAD_POLICE
       LAW_ENFORCEMENT_PROFILE: police
       LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/islamabad-police.db
-      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-false}
       LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${ISLAMABAD_POLICE_XROAD_CLIENT_AGENCY_MAP:-}
     volumes: [islamabad-police-law-enforcement-data:/data]
     networks: [xroad-network]
@@ -48,7 +48,7 @@ services:
       LAW_ENFORCEMENT_AGENCY: PUNJAB_POLICE
       LAW_ENFORCEMENT_PROFILE: police
       LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/punjab-police.db
-      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-false}
       LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${PUNJAB_POLICE_XROAD_CLIENT_AGENCY_MAP:-}
     volumes: [punjab-police-law-enforcement-data:/data]
     networks: [xroad-network]
@@ -61,7 +61,7 @@ services:
       LAW_ENFORCEMENT_AGENCY: SINDH_POLICE
       LAW_ENFORCEMENT_PROFILE: police
       LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/sindh-police.db
-      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-false}
       LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${SINDH_POLICE_XROAD_CLIENT_AGENCY_MAP:-}
     volumes: [sindh-police-law-enforcement-data:/data]
     networks: [xroad-network]
@@ -74,7 +74,7 @@ services:
       LAW_ENFORCEMENT_AGENCY: KP_POLICE
       LAW_ENFORCEMENT_PROFILE: police
       LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/kp-police.db
-      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-false}
       LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${KP_POLICE_XROAD_CLIENT_AGENCY_MAP:-}
     volumes: [kp-police-law-enforcement-data:/data]
     networks: [xroad-network]
@@ -87,7 +87,7 @@ services:
       LAW_ENFORCEMENT_AGENCY: BALOCHISTAN_POLICE
       LAW_ENFORCEMENT_PROFILE: police
       LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/balochistan-police.db
-      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-false}
       LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${BALOCHISTAN_POLICE_XROAD_CLIENT_AGENCY_MAP:-}
     volumes: [balochistan-police-law-enforcement-data:/data]
     networks: [xroad-network]
@@ -101,7 +101,7 @@ services:
     container_name: pakgov-xroad-fia-ss
     hostname: fia-ss
     environment:
-      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:?Set a unique secret XROAD_TOKEN_PIN before starting Security Servers}
     ports:
       - "127.0.0.1:6000:4000"
       - "127.0.0.1:6080:8080"
@@ -126,7 +126,7 @@ services:
     container_name: pakgov-xroad-nccia-ss
     hostname: nccia-ss
     environment:
-      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:?Set a unique secret XROAD_TOKEN_PIN before starting Security Servers}
     ports:
       - "127.0.0.1:6100:4000"
       - "127.0.0.1:6180:8080"
@@ -151,7 +151,7 @@ services:
     container_name: pakgov-xroad-islamabad-police-ss
     hostname: islamabad-police-ss
     environment:
-      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:?Set a unique secret XROAD_TOKEN_PIN before starting Security Servers}
     ports:
       - "127.0.0.1:6200:4000"
       - "127.0.0.1:6280:8080"
@@ -176,7 +176,7 @@ services:
     container_name: pakgov-xroad-punjab-police-ss
     hostname: punjab-police-ss
     environment:
-      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:?Set a unique secret XROAD_TOKEN_PIN before starting Security Servers}
     ports:
       - "127.0.0.1:6300:4000"
       - "127.0.0.1:6380:8080"
@@ -201,7 +201,7 @@ services:
     container_name: pakgov-xroad-sindh-police-ss
     hostname: sindh-police-ss
     environment:
-      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:?Set a unique secret XROAD_TOKEN_PIN before starting Security Servers}
     ports:
       - "127.0.0.1:6400:4000"
       - "127.0.0.1:6480:8080"
@@ -226,7 +226,7 @@ services:
     container_name: pakgov-xroad-kp-police-ss
     hostname: kp-police-ss
     environment:
-      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:?Set a unique secret XROAD_TOKEN_PIN before starting Security Servers}
     ports:
       - "127.0.0.1:6500:4000"
       - "127.0.0.1:6580:8080"
@@ -251,7 +251,7 @@ services:
     container_name: pakgov-xroad-balochistan-police-ss
     hostname: balochistan-police-ss
     environment:
-      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:?Set a unique secret XROAD_TOKEN_PIN before starting Security Servers}
     ports:
       - "127.0.0.1:6600:4000"
       - "127.0.0.1:6680:8080"
