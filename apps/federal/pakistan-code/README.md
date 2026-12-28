@@ -113,3 +113,17 @@ Validate the Chapter IV batch from the repository root with:
 xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd \
   apps/federal/pakistan-code/data/ppc-batches/chapter-04-sections-076-106.xml
 ```
+
+## PPC Chapter V transcription batch
+
+- `data/ppc-batches/chapter-05-sections-107-120.xml` — Chapter V, Of Abetment, sections 107–120, including section 108A.
+- The batch is transcribed from the searchable secondary edition and compared with the official Ministry PDF's Chapter V pages (PDF pages 52–59). It remains machine-transcribed and unreviewed; this comparison is not legal verification or proof of current law.
+- Explanations, provisos, illustrations and conditional subparagraphs are represented as separate staging nodes. The source's amendment notes for section 108A, section 109 and the Law Reforms Ordinance, 1972 substitution in sections 115, 118 and 119 are encoded as structured source notes linked to the relevant sections.
+- The Ministry marks the official source **Under Review**. Gazette copies, amendment completeness, commencement and territorial applicability remain to be independently verified. XML schema validation establishes structure only.
+
+Validate the Chapter V batch from the repository root with:
+
+```sh
+xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd \
+  apps/federal/pakistan-code/data/ppc-batches/chapter-05-sections-107-120.xml
+```
