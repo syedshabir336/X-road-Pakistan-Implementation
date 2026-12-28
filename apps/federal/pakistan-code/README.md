@@ -8,11 +8,22 @@ A citizen-facing legislative information and discovery platform, inspired by the
 - Federal and provincial jurisdiction model, with room for territorial/Islamabad Capital Territory instruments and source-authority metadata.
 - Data-model and XML interchange design based on the reusable structural concepts in Crown Legislation Markup Language (CLML).
 - A versioned Pakistan companion metadata XSD in `schemas/pakistan-profile.xsd`, with offline positive and negative XML conformance fixtures.
+- A source-linked Pakistan Penal Code, 1860 catalogue entry and companion metadata record at `data/pakistan-penal-code-1860.xml`. The record links to the Ministry of Law and Justice's English PDF and preserves its "Under Review" status.
 - Clear provenance, version, commencement, amendment and legal-status fields in the proposed data contract.
 - English and Urdu presentation fields; language availability is recorded per manifestation rather than assumed.
 - Explicit separation between enacted text, editorial consolidation, amendment events and non-authoritative editorial annotations.
 
-The portal is currently a browser-only demonstration with fictional catalogue entries. It has no API, database, document ingestion, legal text, amendment engine, official source feed, authentication or publication workflow. The companion XSD validates Pakistan profile metadata only; it does not validate CLML legislative documents. Do not rely on it for legal advice or compliance.
+The portal remains a proof-of-concept catalogue. It has no API, database, automated document ingestion, amendment engine, official source feed, authentication or publication workflow. The Pakistan Penal Code entry is **metadata plus a link to the official source**, not a conversion of the complete Act into CLML or another full-text legislative schema. The companion XSD validates Pakistan profile metadata only; it does not validate CLML legislative documents. Do not rely on this prototype for legal advice or compliance.
+
+## Pakistan Penal Code source record
+
+- Official catalogue: https://pakistancode.gov.pk/english/UY2FqaJw1-apaUY2Fqa-apaUY2Npa5lo-sg-jjjjjjjjjjjjj
+- Official English PDF: https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf
+- Instrument: Pakistan Penal Code, 1860, Act No. XLV of 1860.
+- Promulgation date shown by the Ministry's catalogue: 6 October 1860.
+- Source status: **Under Review**. The Ministry's disclaimer says its website content is for information purposes and directs users to relevant Gazette notifications where there is doubt.
+- The metadata XML deliberately records lifecycle status as `unverified` and `verified="false"`. No current-in-force assertion, Gazette citation, amendment completeness claim, commencement verification or source-file checksum is made.
+- The source PDF is linked, not copied into this repository. The document's full text has not yet been converted into CLML or independently validated section-by-section.
 
 ## Legal and data-source safeguards
 
@@ -31,11 +42,11 @@ From the repository root, install `xmllint` (provided by the `libxml2-utils` pac
 sh apps/federal/pakistan-code/schemas/validate-fixtures.sh
 ```
 
-The fixture set includes fictional records for all eight configured jurisdictions (federal, ICT, Punjab, Sindh, Khyber Pakhtunkhwa, Balochistan, Gilgit-Baltistan and Azad Jammu and Kashmir) and one deliberately invalid jurisdiction. It tests the Pakistan companion metadata XSD, not CLML XML.
+The fixture set includes fictional records for all eight configured jurisdictions, the Pakistan Penal Code metadata record, and one deliberately invalid jurisdiction. It tests the Pakistan companion metadata XSD, not CLML XML.
 
 ## Suggested local preview
 
-Open `portal/index.html` directly in a browser. The sample catalogue is intentionally labelled as demonstration data.
+Open `portal/index.html` directly in a browser. The Pakistan Penal Code entry links to the Ministry's official PDF; other catalogue examples remain labelled as fictional demonstration data.
 
 ## Planned service boundary
 
