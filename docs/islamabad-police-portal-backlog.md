@@ -19,7 +19,7 @@ This backlog tracks the citizen and officer portal pilot. Estimates and prioriti
 - [ ] Add request correlation IDs and structured redacted logging.
 - [x] Add OIDC RS256 JWT validation against configured issuer, JWKS and audience (fail-closed; no demo identity mode).
 - [x] Add default-deny role checks and agency/unit claim validation.
-- [ ] Add automated token-validation tests for invalid, expired, wrong-issuer and wrong-audience tokens.
+- [x] Add automated RS256 token-validation tests for valid signatures, tampered signatures, expired tokens, wrong issuer/audience, agency and malformed scope claims.
 
 ## Sprint 2 — Complaint intake and citizen ownership
 - [x] Add complaint and complaint-event models plus initial migration.
@@ -77,7 +77,7 @@ This backlog tracks the citizen and officer portal pilot. Estimates and prioriti
 
 ## Current validation state
 
-API tests cover citizen ownership, detail/timeline denial, staff unit scope, assignment, status workflow and explicit agency-wide intake permission. CI execution status is tracked in the pull request checks. The Docker image and PostgreSQL migration have also not been built or run here. Do not treat the implementation as production-ready.
+API tests cover citizen ownership, detail/timeline denial, staff unit scope, assignment, status workflow, explicit agency-wide intake permission and OIDC RS256 validation (valid signature, tampering, expiry, issuer, audience, agency and scope claims). CI execution status is tracked in the pull request checks. The Docker image and PostgreSQL migration have also not been built or run here. Do not treat the implementation as production-ready.
 
 ## Definition of done
 
