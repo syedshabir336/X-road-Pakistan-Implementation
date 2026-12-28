@@ -47,6 +47,11 @@
                             </xs:complexType>
                           </xs:element>
                           <xs:element name="explanation" type="xs:string"/>
+                          <xs:element name="proviso">
+                            <xs:complexType mixed="true">
+                              <xs:attribute name="label" type="xs:token" use="required"/>
+                            </xs:complexType>
+                          </xs:element>
                           <xs:element name="illustrations">
                             <xs:complexType>
                               <xs:sequence>
