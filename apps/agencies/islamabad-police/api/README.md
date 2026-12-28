@@ -10,6 +10,14 @@ Agency-local FastAPI service for the citizen and officer portal prototypes. This
 - Audit events record submission, assignment and status changes. They are not yet tamper-evident or exported to independently administered retention; this is a production release blocker.
 - The API does not register FIRs, make legal determinations, perform person-wide search, or integrate with X-Road. X-Road adapters must be separately approved and must not bypass this agency API's authorisation boundary.
 
+## Health checks
+
+- `GET /health/live` is a process-only liveness probe and does not require the database.
+- `GET /health/ready` executes a minimal database check and returns `503` with a generic message if the database is unavailable. It does not expose connection details.
+- `GET /health` remains as a backwards-compatible liveness response.
+
+Use readiness for traffic admission and liveness for process supervision. These endpoints do not certify external identity-provider, X-Road, notification or other downstream integrations.
+
 ## Automated security tests
 
 `python -m pytest -q` includes signed RS256 token tests using an ephemeral test keypair. The suite verifies a valid token and rejects tampered signatures, expired tokens, wrong issuer/audience, wrong agency, malformed identity/scope claims and unconfigured OIDC. The JWKS lookup is stubbed in these unit tests; deployment against the agency-approved identity provider and its live JWKS endpoint remains a separate integration/security acceptance step.
