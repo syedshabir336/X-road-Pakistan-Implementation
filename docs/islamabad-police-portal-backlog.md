@@ -29,7 +29,7 @@ This backlog tracks the citizen and officer portal pilot. Estimates and prioriti
 - [x] Add citizen-owned complaint list and detail endpoints.
 - [x] Add citizen-safe timeline endpoint with internal notes, staff identities and unit names excluded.
 - [x] Add public service catalogue endpoint.
-- [ ] Add idempotency key support for submission retries.
+- [x] Add citizen-scoped idempotency key support for submission retries (retention/expiry policy remains a production decision).
 - [x] Add tests for cross-citizen detail/timeline denial and agency-wide intake permission.
 
 ## Sprint 3 — Citizen portal integration
