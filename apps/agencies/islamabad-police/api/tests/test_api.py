@@ -99,9 +99,12 @@ def test_health_endpoints_separate_liveness_and_readiness(client):
 
 
 def test_readiness_returns_generic_unavailable_when_database_fails(client):
+    class BrokenDB:
+        def execute(self, statement):
+            raise OperationalError("SELECT 1", {}, Exception("sensitive connection detail"))
+
     def failed_db():
-        raise OperationalError("SELECT 1", {}, Exception("sensitive connection detail"))
-        yield  # pragma: no cover
+        yield BrokenDB()
 
     app.dependency_overrides[get_db] = failed_db
     response = client.get("/health/ready")
