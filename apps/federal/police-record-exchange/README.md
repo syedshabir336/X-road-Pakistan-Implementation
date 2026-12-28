@@ -8,7 +8,7 @@ Synthetic-only first implementation of the versioned police disclosure contract 
 python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
-POLICE_EXCHANGE_ALLOW_SYNTHETIC_DEMO=true POLICE_EXCHANGE_ALLOWED_XROAD_CLIENTS=NCCIA-CLIENT uvicorn app.main:app --reload
+POLICE_EXCHANGE_ALLOW_SYNTHETIC_DEMO=true POLICE_EXCHANGE_XROAD_CLIENT_AGENCY_MAP='{"NCCIA-CLIENT":"NCCIA","FIA-LOCAL":"FIA"}' uvicorn app.main:app --reload
 pytest -q
 ```
 
@@ -16,8 +16,8 @@ The synthetic demo mode accepts only the fixed demo actor names in tests and mus
 
 ## Security boundary
 
-- Production requests fail closed unless an OIDC issuer, RS256 JWKS endpoint, audience, and trusted X-Road client allow-list are configured.
-- The X-Road headers must be inserted/verified by a trusted Security Server ingress that strips client-supplied copies. Direct internet exposure of this API is not supported.
+- Production requests fail closed unless an OIDC issuer, RS256 JWKS endpoint, audience, and trusted X-Road client-to-agency map is configured.
+- The X-Road client identifiers are explicitly mapped to agency identities. X-Road headers must be inserted/verified by a trusted Security Server ingress that strips client-supplied copies. Direct internet exposure of this API is not supported.
 - The production OIDC integration still requires authority-backed officer appointment and role claims, active-session/revocation checks, MFA policy, and operational identity lifecycle. A JWT signature alone does not establish legal authority.
 - Source agency decisions are checked against the authenticated source officer identity and agency role. The requesting officer cannot decide their own request.
 - Requests are scoped to one exact FIR reference. There is no person-wide search, fuzzy matching, bulk export, or universal person identifier.
