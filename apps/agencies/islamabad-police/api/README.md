@@ -20,10 +20,11 @@ export ISLAMABAD_POLICE_OIDC_ISSUER='https://<approved-issuer>'
 export ISLAMABAD_POLICE_OIDC_JWKS_URL='https://<approved-issuer>/.well-known/jwks.json'
 export ISLAMABAD_POLICE_OIDC_AUDIENCE='islamabad-police-api'
 export ISLAMABAD_POLICE_DATABASE_URL='postgresql+psycopg://<user>:<password>@<host>:5432/<database>'
+alembic -c alembic.ini upgrade head
 uvicorn app.main:app --reload
 ```
 
-The default SQLite URL is for isolated local development only. `APP_ENV=production` rejects SQLite. Schema creation is migration-managed; production migrations are not yet included in this increment and must be approved before deployment.
+The default SQLite URL is for isolated local development only. `APP_ENV=production` rejects SQLite. Migrations are explicit and are not automatically run by the API container. Run the approved migration job before deploying a new version.
 
 ## Initial routes
 
@@ -34,4 +35,4 @@ The default SQLite URL is for isolated local development only. `APP_ENV=producti
 - `POST /api/v1/staff/complaints/{complaint_id}/assignment` — supervisor/unit-admin assignment within their signed unit scope.
 - `PATCH /api/v1/staff/complaints/{complaint_id}/status` — controlled administrative workflow with event record.
 
-No evidence upload, notification delivery, citizen identity proofing, production migrations, or external agency/X-Road integration is included. Do not submit real personal information or case material until legal authority, privacy assessment, security testing, agency governance, database migration, backup/retention and operational approval are complete.
+No evidence upload, notification delivery, citizen identity proofing, tamper-evident audit storage, independent migration review, or external agency/X-Road integration is included. Do not submit real personal information or case material until legal authority, privacy assessment, security testing, agency governance, backup/retention and operational approval are complete.
