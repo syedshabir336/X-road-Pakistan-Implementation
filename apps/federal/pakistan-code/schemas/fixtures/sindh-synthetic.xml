@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pk:InstrumentRecord xmlns:pk="urn:pakistan-code:profile:1.0" profileVersion="1.0">
+  <pk:PlatformId>PK-SD-DEMO-0001</pk:PlatformId>
+  <pk:OfficialTitle>Demonstration Sindh Instrument Beta</pk:OfficialTitle>
+  <pk:Jurisdiction>sindh</pk:Jurisdiction>
+  <pk:InstrumentClass>rules</pk:InstrumentClass>
+  <pk:IssuingAuthority>Demonstration provincial authority — not a real publisher</pk:IssuingAuthority>
+  <pk:Manifestation kind="official-translation">
+    <pk:Language>ur</pk:Language>
+    <pk:SourceUri>https://example.invalid/fixtures/sindh-demo-ur.xml</pk:SourceUri>
+  </pk:Manifestation>
+  <pk:Lifecycle status="unknown" verified="false"/>
+  <pk:EditorialNote>Fictional Urdu-language fixture; not legislation or an official translation.</pk:EditorialNote>
+</pk:InstrumentRecord>
