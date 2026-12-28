@@ -125,3 +125,103 @@ class EvidenceIntakeService:
             except Exception:
                 pass
             raise
+
+
+
+@dataclass(frozen=True)
+class EvidenceUploadPrincipal:
+    """Server-verified identity and resource scope; never construct from request fields."""
+    actor_id: str
+    application_id: str
+    jurisdiction: str
+    roles: tuple[str, ...]
+    applicant_reference: str | None = None
+    application_owner_reference: str | None = None
+    authority: str | None = None
+    province: str | None = None
+
+
+class EvidenceUploadDenied(EvidenceIntakeError):
+    """Raised when the verified actor is not authorised for the application."""
+
+
+class EvidenceAuditUnavailable(EvidenceIntakeError):
+    """Raised when the required audit sink cannot record an event."""
+
+
+class EvidenceAuditSink(Protocol):
+    def record(self, *, event_type: str, actor_id: str,
+               application_id: str, evidence_key: str) -> None: ...
+
+
+class EvidenceUploadAuthorizer(Protocol):
+    def authorize(self, principal: EvidenceUploadPrincipal) -> bool: ...
+
+
+class StrictEvidenceUploadAuthorizer:
+    """Default policy: owning applicant or Balochistan Registrar with explicit scope."""
+
+    def authorize(self, principal: EvidenceUploadPrincipal) -> bool:
+        if not principal.actor_id or not principal.application_id:
+            return False
+        roles = set(principal.roles)
+        is_owner = (
+            bool(principal.applicant_reference)
+            and principal.applicant_reference == principal.application_owner_reference
+            and bool(roles.intersection({"CITIZEN", "BUSINESS_APPLICANT"}))
+        )
+        is_registrar = (
+            "REGISTRAR" in roles
+            and principal.authority == "PROVINCIAL_REGISTRAR"
+            and principal.province == "BALOCHISTAN"
+            and principal.jurisdiction == "BALOCHISTAN"
+        )
+        return is_owner or is_registrar
+
+
+class EvidenceUploadBoundary:
+    """Identity-bound, audited entry point around the lower-level intake pipeline.
+
+    The caller must supply identity and application ownership resolved by trusted
+    server-side authentication/database code, never by browser-provided fields.
+    """
+
+    def __init__(self, intake: EvidenceIntakeService,
+                 authorizer: EvidenceUploadAuthorizer,
+                 audit: EvidenceAuditSink):
+        self.intake_service = intake
+        self.authorizer = authorizer
+        self.audit = audit
+
+    def intake(self, chunks: Iterable[bytes], *, principal: EvidenceUploadPrincipal,
+               media_type: str, filename: str, evidence_key: str) -> EvidenceReceipt:
+        if not isinstance(principal, EvidenceUploadPrincipal):
+            raise EvidenceUploadDenied("A server-verified upload principal is required.")
+        if principal.jurisdiction != "BALOCHISTAN":
+            raise EvidenceUploadDenied("Evidence upload is not enabled for this jurisdiction.")
+        if not self.authorizer.authorize(principal):
+            raise EvidenceUploadDenied("The actor is not authorised for this application.")
+        # Audit is a mandatory precondition. If it is unavailable, no bytes are accepted.
+        try:
+            self.audit.record(event_type="EVIDENCE_UPLOAD_REQUESTED",
+                              actor_id=principal.actor_id,
+                              application_id=principal.application_id,
+                              evidence_key=evidence_key)
+        except Exception as exc:
+            raise EvidenceAuditUnavailable("Evidence audit is unavailable; upload refused.") from exc
+        receipt = self.intake_service.intake(
+            chunks, media_type=media_type, filename=filename, evidence_key=evidence_key
+        )
+        # Record the promotion intent before any later workflow links the receipt.
+        try:
+            self.audit.record(event_type="EVIDENCE_INTAKE_COMPLETED",
+                              actor_id=principal.actor_id,
+                              application_id=principal.application_id,
+                              evidence_key=receipt.evidence_key)
+        except Exception as exc:
+            # The content has been promoted; report the audit failure explicitly so
+            # the caller can quarantine/hold it operationally rather than link it.
+            raise EvidenceAuditUnavailable(
+                "Evidence was stored but completion audit failed; do not attach the receipt."
+            ) from exc
+        return receipt

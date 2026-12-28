@@ -167,3 +167,91 @@ def test_evidence_intake_cleans_partial_quarantine_when_storage_write_fails():
                        filename="sample.pdf", evidence_key="case/storage-error")
     assert not storage.quarantine
     assert not storage.clean
+
+
+
+from app.business_registry_evidence import (
+    EvidenceAuditUnavailable, EvidenceUploadBoundary, EvidenceUploadDenied,
+    EvidenceUploadPrincipal, StrictEvidenceUploadAuthorizer,
+)
+
+
+class RecordingAudit:
+    def __init__(self, fail_on=None):
+        self.events = []
+        self.fail_on = fail_on
+
+    def record(self, *, event_type, actor_id, application_id, evidence_key):
+        if event_type == self.fail_on:
+            raise RuntimeError("audit sink unavailable")
+        self.events.append((event_type, actor_id, application_id, evidence_key))
+
+
+def applicant_principal(**overrides):
+    values = dict(actor_id="oidc-subject-123", application_id="application-1",
+                  jurisdiction="BALOCHISTAN", roles=("BUSINESS_APPLICANT",),
+                  applicant_reference="applicant-1",
+                  application_owner_reference="applicant-1")
+    values.update(overrides)
+    return EvidenceUploadPrincipal(**values)
+
+
+def test_evidence_upload_boundary_allows_only_verified_application_owner():
+    storage = MemoryStorage()
+    audit = RecordingAudit()
+    service = EvidenceIntakeService(storage, Scanner(), enabled=True)
+    boundary = EvidenceUploadBoundary(service, StrictEvidenceUploadAuthorizer(), audit)
+    receipt = boundary.intake([b"%PDF-1.7 synthetic"], principal=applicant_principal(),
+                              media_type="application/pdf", filename="sample.pdf",
+                              evidence_key="evidence-1")
+    assert receipt.evidence_key == "evidence-1"
+    assert [event[0] for event in audit.events] == [
+        "EVIDENCE_UPLOAD_REQUESTED", "EVIDENCE_INTAKE_COMPLETED"
+    ]
+    assert audit.events[0][1:3] == ("oidc-subject-123", "application-1")
+
+
+@pytest.mark.parametrize("principal", [
+    applicant_principal(application_owner_reference="someone-else"),
+    applicant_principal(roles=("AUDITOR",)),
+    applicant_principal(jurisdiction="PUNJAB"),
+    applicant_principal(roles=("REGISTRAR",), authority="PROVINCIAL_REGISTRAR",
+                        province="PUNJAB"),
+])
+def test_evidence_upload_boundary_denies_wrong_owner_role_or_jurisdiction(principal):
+    storage = MemoryStorage()
+    audit = RecordingAudit()
+    boundary = EvidenceUploadBoundary(
+        EvidenceIntakeService(storage, Scanner(), enabled=True),
+        StrictEvidenceUploadAuthorizer(), audit
+    )
+    with pytest.raises(EvidenceUploadDenied):
+        boundary.intake([b"%PDF-1.7 synthetic"], principal=principal,
+                        media_type="application/pdf", filename="sample.pdf",
+                        evidence_key="evidence-2")
+    assert not storage.quarantine
+    assert not audit.events
+
+
+def test_evidence_upload_boundary_allows_balochistan_registrar_scope():
+    principal = applicant_principal(
+        roles=("REGISTRAR",), applicant_reference=None,
+        application_owner_reference=None, authority="PROVINCIAL_REGISTRAR",
+        province="BALOCHISTAN"
+    )
+    assert StrictEvidenceUploadAuthorizer().authorize(principal)
+
+
+def test_evidence_upload_boundary_fails_before_storage_if_audit_unavailable():
+    storage = MemoryStorage()
+    audit = RecordingAudit(fail_on="EVIDENCE_UPLOAD_REQUESTED")
+    boundary = EvidenceUploadBoundary(
+        EvidenceIntakeService(storage, Scanner(), enabled=True),
+        StrictEvidenceUploadAuthorizer(), audit
+    )
+    with pytest.raises(EvidenceAuditUnavailable, match="refused"):
+        boundary.intake([b"%PDF-1.7 synthetic"], principal=applicant_principal(),
+                        media_type="application/pdf", filename="sample.pdf",
+                        evidence_key="evidence-3")
+    assert not storage.quarantine
+    assert not storage.clean
