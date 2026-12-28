@@ -26,6 +26,11 @@ class StaffComplaintOut(ComplaintOut):
     citizen_subject: str
     assigned_unit: str | None
 
+class AssignmentChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    unit: str = Field(min_length=2, max_length=80)
+    note: str | None = Field(default=None, max_length=500)
+
 class StatusChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Status
