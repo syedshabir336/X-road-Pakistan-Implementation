@@ -57,3 +57,24 @@ def test_assignment_and_status_are_scoped_and_audited(client):
     assert changed.status_code == 200
     client.principal.update(org_units=["F-6"])
     assert client.get(f"/api/v1/staff/complaints/{created['complaint_id']}").status_code == 404
+
+def test_citizen_detail_and_timeline_are_owner_scoped_and_redacted(client):
+    created = client.post("/api/v1/citizen/complaints", json={
+        "category": "GENERAL", "description": "Synthetic timeline test complaint"
+    }).json()
+    complaint_id = created["complaint_id"]
+    detail = client.get(f"/api/v1/citizen/complaints/{complaint_id}")
+    assert detail.status_code == 200
+    assert detail.json()["reference"] == created["reference"]
+    timeline = client.get(f"/api/v1/citizen/complaints/{complaint_id}/timeline")
+    assert timeline.status_code == 200
+    assert timeline.json()[0]["event"] == "Complaint received"
+    assert "actor_subject" not in timeline.text
+    client.principal.update(subject="different-citizen")
+    assert client.get(f"/api/v1/citizen/complaints/{complaint_id}").status_code == 404
+    assert client.get(f"/api/v1/citizen/complaints/{complaint_id}/timeline").status_code == 404
+
+def test_public_service_catalogue_is_available_without_identity(client):
+    response = client.get("/api/v1/citizen/services")
+    assert response.status_code == 200
+    assert {item["code"] for item in response.json()} >= {"GENERAL", "PUBLIC_SAFETY", "OTHER"}
