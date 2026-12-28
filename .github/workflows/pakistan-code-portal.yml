@@ -24,6 +24,10 @@ jobs:
           sudo apt-get install --yes libxml2-utils
       - name: Check prototype JavaScript syntax
         run: node --check apps/federal/pakistan-code/portal/app.js
+      - name: Check PPC extraction utility and staging schema
+        run: |
+          python -m py_compile apps/federal/pakistan-code/tools/extract_ppc_source.py
+          xmllint --noout apps/federal/pakistan-code/schemas/source-extraction.xsd
       - name: Validate Pakistan profile XML fixtures
         run: sh apps/federal/pakistan-code/schemas/validate-fixtures.sh
       - name: Verify required non-authoritative notice
