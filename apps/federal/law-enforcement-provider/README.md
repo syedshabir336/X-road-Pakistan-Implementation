@@ -29,7 +29,7 @@ uvicorn app.main:app --reload
 pytest -q
 ```
 
-Synthetic mode seeds one fictional record and one explicit source-approved disclosure grant. Never enable synthetic demo mode in staging or production.
+Synthetic mode seeds one fictional record and one explicit source-approved disclosure grant. The demo officer agency is configured with `LAW_ENFORCEMENT_DEMO_CONSUMER_AGENCY`; it must match the agency mapped to the trusted X-Road client. The Compose overlay provides per-provider defaults that can be overridden with the corresponding `*_DEMO_CONSUMER_AGENCY` variable. Never enable synthetic demo mode in staging or production.
 
 ## Compose security defaults
 
