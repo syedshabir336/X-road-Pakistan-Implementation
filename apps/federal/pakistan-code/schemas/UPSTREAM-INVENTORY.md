@@ -133,6 +133,8 @@ A source inspection at the pinned commit confirms these first-hop edges for the 
 
 This confirms that the primary schema is a multi-file graph, not a standalone XSD. It is **not** a complete recursive closure: every nested include/import must still be resolved against the pinned tree, and each reachable file still needs its own notice and redistribution decision. The 105-file candidate list above remains an inventory, not a claim that all files are required.
 
+See [DEPENDENCY-TRACE.md](./DEPENDENCY-TRACE.md) for the inspected local include/import edges, the MathML branch references, and the external XML schema reference. This is a more detailed trace, but it still does not claim recursive closure completion.
+
 ## Dependency and rights review findings
 
 1. **CLML is UK-specific.** The upstream README describes the schema as intended for UK legislation. Keep the upstream namespace and schema unchanged; use the Pakistan companion profile as a separate metadata contract.
