@@ -14,9 +14,9 @@ A citizen-facing legislative information and discovery platform, inspired by the
 - English and Urdu presentation fields; language availability is recorded per manifestation rather than assumed.
 - Explicit separation between enacted text, editorial consolidation, amendment events and non-authoritative editorial annotations.
 
-Other sample catalogue entries and all jurisdiction XML fixtures remain fictional; only the Pakistan Penal Code source-linked metadata and the explicitly unreviewed PPC staging batch are presented as source-derived.
+Other sample catalogue entries and all jurisdiction XML fixtures remain fictional; only the Pakistan Penal Code source-linked metadata and the explicitly unreviewed PPC staging batches are presented as source-derived.
 
-The portal remains a proof-of-concept catalogue. It has no API, database, automated document ingestion, amendment engine, official source feed, authentication or publication workflow. The Pakistan Penal Code entry is **metadata plus a link to the official source**, accompanied by one limited staging batch; it is not a complete conversion of the Act into CLML. The companion XSD validates Pakistan profile metadata only; the separate legislation staging XSD validates the project's interim batch format, not CLML. Do not rely on this prototype for legal advice or compliance.
+The portal remains a proof-of-concept catalogue. It has no API, database, automated document ingestion, amendment engine, official source feed, authentication or publication workflow. The Pakistan Penal Code entry is **metadata plus a link to the official source**, accompanied by limited staging batches; it is not a complete conversion of the Act into CLML. The companion XSD validates Pakistan profile metadata only; the separate legislation staging XSD validates the project's interim batch format, not CLML. Do not rely on this prototype for legal advice or compliance.
 
 ## Pakistan Penal Code source record
 
@@ -78,7 +78,7 @@ xmllint --noout --schema apps/federal/pakistan-code/schemas/source-extraction.xs
 
 This creates a staging XML document in `urn:pakistan-code:source-extraction:0.1`, preserving page and line order. It is deliberately **not CLML**, not the Pakistan metadata profile, and not a semantic conversion into chapters/sections. Each output is marked machine-extracted and unreviewed. The source PDF must be retained and compared page-by-page; footnotes, amendment notes, omissions, repeals, tables and OCR/layout errors need editorial verification before a legislative XML conversion can be accepted.
 
-Batch 1 uses a separate interim schema in `schemas/legislation-staging.xsd` and is likewise **not CLML**. The next batches should follow the same narrow, source-cited, unreviewed convention, with independent collation against the official PDF and Gazette materials before any legal publication.
+All PPC batches use a separate interim schema in `schemas/legislation-staging.xsd` and is likewise **not CLML**. Each batch follows the same narrow, source-cited, unreviewed convention, with independent collation against the official PDF and Gazette materials before any legal publication.
 
 The complete text conversion remains pending. The repository does not yet contain a full-text CLML-compatible schema, a rights-cleared CLML dependency closure, or a verified consolidated PPC text. Do not publish staging batches as law.
 
@@ -90,3 +90,10 @@ Two additional limited batches are now staged:
 - `data/ppc-batches/chapter-02-sections-022-052A.xml` — sections 22–52A.
 
 Both carry official-PDF and secondary-transcription provenance and are marked machine-transcribed and unreviewed. Batch 3 section 37 currently summarizes its illustrations rather than reproducing them verbatim; that is an explicit known incompleteness, not accepted final text. Footnote apparatus and amendment histories also remain to be collated. CI validates XML structure only; schema validity does not establish textual accuracy or legal currency.
+
+
+## PPC Chapter III transcription batch
+
+- `data/ppc-batches/chapter-03-sections-053-075.xml` — Chapter III, sections 53–75, including explicit omitted/repealed states for sections 56, 58–59 and 61–62, and the omitted clause in section 75.
+- This batch is machine-transcribed from the searchable secondary edition and remains unreviewed. The wording/illustrations in sections 69 and 71 are explicitly condensed or normalized and must be replaced by verbatim, source-checked text. Footnote apparatus and Gazette amendment history remain outstanding.
+- The staging schema allows an explicit status on section records so omitted/repealed provisions can be represented without inventing operative text. This schema change does not make the text legally verified.
