@@ -29,6 +29,6 @@ jobs:
       - name: Verify required non-authoritative notice
         run: |
           grep -q "not an official source" apps/federal/pakistan-code/README.md
-          grep -qi "fictional catalogue" apps/federal/pakistan-code/README.md
+          grep -q "Other sample catalogue entries and all jurisdiction XML fixtures remain fictional" apps/federal/pakistan-code/README.md
           grep -q "DEMO DATA" apps/federal/pakistan-code/portal/app.js
           grep -q "does not validate CLML" apps/federal/pakistan-code/schemas/README.md
