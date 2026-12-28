@@ -18,10 +18,17 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
+      - name: Install offline XML schema validator
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libxml2-utils
       - name: Check prototype JavaScript syntax
         run: node --check apps/federal/pakistan-code/portal/app.js
+      - name: Validate Pakistan profile XML fixtures
+        run: sh apps/federal/pakistan-code/schemas/validate-fixtures.sh
       - name: Verify required non-authoritative notice
         run: |
           grep -q "not an official source" apps/federal/pakistan-code/README.md
           grep -qi "fictional catalogue" apps/federal/pakistan-code/README.md
           grep -q "DEMO DATA" apps/federal/pakistan-code/portal/app.js
+          grep -q "does not validate CLML" apps/federal/pakistan-code/schemas/README.md
