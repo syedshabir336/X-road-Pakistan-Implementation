@@ -6,7 +6,8 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from .auth import require_role
 from .models import Complaint, ComplaintEvent
-from .schemas import AssignmentChange, ComplaintCreate, ComplaintOut, StaffComplaintOut, StatusChange
+from .schemas import (AssignmentChange, CitizenTimelineEntry, ComplaintCreate,
+    ComplaintOut, StaffComplaintOut, StatusChange)
 
 DATABASE_URL = os.getenv("ISLAMABAD_POLICE_DATABASE_URL", "sqlite:///./islamabad_police_local.db")
 if DATABASE_URL.startswith("sqlite") and os.getenv("APP_ENV", "development").lower() == "production":
@@ -15,7 +16,7 @@ _engine_args = {"connect_args": {"check_same_thread": False}} if DATABASE_URL.st
 engine = create_engine(DATABASE_URL, pool_pre_ping=True, **_engine_args)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
-app = FastAPI(title="Islamabad Police Citizen and Officer API", version="0.1.0",
+app = FastAPI(title="Islamabad Police Citizen and Officer API", version="0.2.0",
               description="Agency-local complaint intake and administrative workflow. Not an FIR registration or legal determination.")
 
 def get_db():
@@ -36,6 +37,18 @@ def _event(db: Session, complaint_id: str, actor: str, event_type: str,
 def health():
     return {"status": "ok", "agency": "ISLAMABAD_POLICE", "mode": "non-operational-foundation"}
 
+@app.get("/api/v1/citizen/services")
+def citizen_services():
+    return [
+        {"code": "GENERAL", "label": "General complaint", "description": "Submit a non-emergency public-service concern."},
+        {"code": "LOST_PROPERTY", "label": "Lost property", "description": "Record a lost-property concern for administrative review."},
+        {"code": "PROPERTY_CONCERN", "label": "Property concern", "description": "Submit a property-related concern for review."},
+        {"code": "PUBLIC_SAFETY", "label": "Public safety concern", "description": "Share a non-emergency public-safety concern."},
+        {"code": "POLICE_CONDUCT", "label": "Police conduct", "description": "Submit a concern about police conduct for appropriate review."},
+        {"code": "TRAFFIC", "label": "Traffic concern", "description": "Submit a non-emergency traffic-related concern."},
+        {"code": "OTHER", "label": "Other", "description": "Submit another administrative concern."}
+    ]
+
 @app.post("/api/v1/citizen/complaints", response_model=ComplaintOut, status_code=201)
 def create_complaint(payload: ComplaintCreate,
     principal: dict = Depends(require_role("CITIZEN")), db: Session = Depends(get_db)):
@@ -53,10 +66,43 @@ def create_complaint(payload: ComplaintCreate,
 @app.get("/api/v1/citizen/complaints", response_model=list[ComplaintOut])
 def list_own_complaints(principal: dict = Depends(require_role("CITIZEN")),
                         db: Session = Depends(get_db)):
-    # Ownership comes only from verified OIDC sub; caller-supplied IDs are not accepted.
     return list(db.scalars(select(Complaint).where(
         Complaint.citizen_subject == principal["subject"]
     ).order_by(Complaint.created_at.desc()).limit(100)))
+
+def _owned_complaint(db: Session, complaint_id: str, principal: dict) -> Complaint:
+    item = db.scalar(select(Complaint).where(
+        Complaint.complaint_id == complaint_id,
+        Complaint.citizen_subject == principal["subject"]
+    ))
+    if item is None:
+        raise HTTPException(status_code=404, detail="Complaint not found.")
+    return item
+
+@app.get("/api/v1/citizen/complaints/{complaint_id}", response_model=ComplaintOut)
+def citizen_complaint_detail(complaint_id: str,
+    principal: dict = Depends(require_role("CITIZEN")), db: Session = Depends(get_db)):
+    return _owned_complaint(db, complaint_id, principal)
+
+@app.get("/api/v1/citizen/complaints/{complaint_id}/timeline",
+         response_model=list[CitizenTimelineEntry])
+def citizen_complaint_timeline(complaint_id: str,
+    principal: dict = Depends(require_role("CITIZEN")), db: Session = Depends(get_db)):
+    item = _owned_complaint(db, complaint_id, principal)
+    events = db.scalars(select(ComplaintEvent).where(
+        ComplaintEvent.complaint_id == item.complaint_id
+    ).order_by(ComplaintEvent.occurred_at.asc()))
+    public_names = {
+        "COMPLAINT_SUBMITTED": "Complaint received",
+        "UNIT_ASSIGNED": "Complaint assigned for review",
+        "STATUS_CHANGED": "Complaint status updated"
+    }
+    # Deliberately omit internal notes, staff identities, and organisational unit names.
+    return [CitizenTimelineEntry(
+        event=public_names[event.event_type],
+        status=event.to_status,
+        occurred_at=event.occurred_at
+    ) for event in events if event.event_type in public_names]
 
 @app.get("/api/v1/staff/complaints", response_model=list[StaffComplaintOut])
 def staff_queue(unit: str = Query(min_length=2, max_length=80),
