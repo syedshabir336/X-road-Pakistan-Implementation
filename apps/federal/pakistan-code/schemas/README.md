@@ -30,7 +30,7 @@ Run from the repository root:
 sh apps/federal/pakistan-code/schemas/validate-fixtures.sh
 ```
 
-The script uses `xmllint` and the local XSD only. Three clearly fictional positive fixtures cover federal, Sindh and Balochistan profile records; a negative fixture confirms that an unknown jurisdiction is rejected. The fixtures contain no actual law, Gazette citation, official URL or government-sourced metadata.
+The script uses `xmllint` and the local XSD only. Eight clearly fictional positive fixtures cover every jurisdiction currently enumerated in the Pakistan profile (federal, ICT, Punjab, Sindh, Khyber Pakhtunkhwa, Balochistan, Gilgit-Baltistan and Azad Jammu and Kashmir); a negative fixture confirms that an unknown jurisdiction is rejected. The fixtures contain no actual law, Gazette citation, official URL or government-sourced metadata.
 
 **Validation boundary:** this validates only the Pakistan companion metadata profile. It does not validate CLML legislation XML. Complete CLML dependency and licence clearance, vendoring, offline CLML schema compilation, and representative CLML document fixtures remain separate milestones.
 
