@@ -10,6 +10,10 @@ Agency-local FastAPI service for the citizen and officer portal prototypes. This
 - Audit events record submission, assignment and status changes. They are not yet tamper-evident or exported to independently administered retention; this is a production release blocker.
 - The API does not register FIRs, make legal determinations, perform person-wide search, or integrate with X-Road. X-Road adapters must be separately approved and must not bypass this agency API's authorisation boundary.
 
+## Request correlation and logging
+
+Every request receives a server-generated UUID in the `X-Request-ID` response header. The API emits one structured JSON access-log event with the request ID, HTTP method, route template, status code and elapsed time. Caller-supplied request IDs are not trusted. Query strings, headers, tokens, identity claims and request/response bodies are deliberately excluded. Route templates are logged instead of raw paths to avoid recording opaque complaint identifiers. Configure the hosting platform to retain and restrict these logs under the agency-approved operational policy; this is not a substitute for tamper-evident business audit records.
+
 ## Health checks
 
 - `GET /health/live` is a process-only liveness probe and does not require the database.
