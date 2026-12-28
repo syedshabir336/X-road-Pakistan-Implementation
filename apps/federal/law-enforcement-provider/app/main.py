@@ -16,7 +16,7 @@ import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import JSONResponse
 from jwt import PyJWKClient
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
@@ -100,6 +100,33 @@ class DisclosureRequest(BaseModel):
     purpose: str
     requested_fields: list[str] = Field(min_length=1, max_length=8)
 
+    @field_validator("requested_fields")
+    @classmethod
+    def unique_nonempty_fields(cls, fields: list[str]) -> list[str]:
+        if any(not field or field.strip() != field for field in fields):
+            raise ValueError("Field names must be non-empty and trimmed.")
+        if len(set(fields)) != len(fields):
+            raise ValueError("Duplicate requested fields are not allowed.")
+        return fields
+
+
+class SourceGrantRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    record_ref: str = Field(min_length=3, max_length=100)
+    consumer_agency: str = Field(min_length=2, max_length=64)
+    purpose: str
+    allowed_fields: list[str] = Field(min_length=1, max_length=6)
+    approval_ref: str = Field(min_length=5, max_length=160)
+
+    @field_validator("allowed_fields")
+    @classmethod
+    def unique_nonempty_fields(cls, fields: list[str]) -> list[str]:
+        if any(not field or field.strip() != field for field in fields):
+            raise ValueError("Field names must be non-empty and trimmed.")
+        if len(set(fields)) != len(fields):
+            raise ValueError("Duplicate allowed fields are not permitted.")
+        return fields
+
 
 def get_db():
     db = SessionLocal()
@@ -158,13 +185,14 @@ def trusted_xroad_client(
 
 
 def append_audit(db: Session, actor: str, consumer: str, record_ref: str,
-                 purpose: str, legal_ref: str, case_ref: str, fields: list[str]) -> None:
+                 purpose: str, legal_ref: str, case_ref: str, fields: list[str],
+                 action: str = "APPROVED_RECORD_DISCLOSURE") -> None:
     previous = db.scalar(select(AuditEvent).order_by(AuditEvent.sequence.desc()).limit(1))
     previous_digest = previous.digest if previous else "GENESIS"
     occurred_at = now()
     event = {
         "event_id": str(uuid.uuid4()), "actor": actor, "consumer_agency": consumer,
-        "action": "APPROVED_RECORD_DISCLOSURE", "record_ref": record_ref,
+        "action": action, "record_ref": record_ref,
         "purpose": purpose, "legal_authority_ref": legal_ref, "agency_case_ref": case_ref,
         "field_scope": sorted(fields), "occurred_at": occurred_at.isoformat(),
         "previous_digest": previous_digest,
@@ -291,6 +319,100 @@ def disclose_exact_record(
         "legal_disclaimer": "AN_ALLEGATION_OR_FIR_IS_NOT_PROOF_OF_GUILT",
         "data_classification": "SYNTHETIC",
     }
+
+
+def require_source_grant_admin(actor: dict[str, Any]) -> str:
+    # Grant administration is deliberately unavailable in synthetic-demo mode:
+    # only an agency-issued OIDC identity can exercise this control plane.
+    if DEMO:
+        raise HTTPException(403, "Source-grant administration is disabled in synthetic demo mode.")
+    roles = actor.get("roles", [])
+    if actor.get("agency") != AGENCY or "SOURCE_GRANT_ADMIN" not in roles:
+        raise HTTPException(403, "An authorised source-agency grant administrator is required.")
+    return str(actor["sub"])
+
+
+@app.post("/api/v1/admin/disclosure-grants", status_code=201,
+          tags=["Agency administration"])
+def create_source_grant(
+    request: SourceGrantRequest,
+    actor: dict = Depends(actor_context),
+    db: Session = Depends(get_db),
+):
+    administrator = require_source_grant_admin(actor)
+    eligible_consumers = {
+        "FIA", "NCCIA", "ISLAMABAD_POLICE", "PUNJAB_POLICE",
+        "SINDH_POLICE", "KP_POLICE", "BALOCHISTAN_POLICE",
+    }
+    if request.consumer_agency not in eligible_consumers or request.consumer_agency == AGENCY:
+        raise HTTPException(422, "Consumer agency is not an eligible external agency.")
+    if request.purpose not in ALLOWED_PURPOSES:
+        raise HTTPException(422, "Purpose is not in the approved purpose vocabulary.")
+    record = db.get(AgencyRecord, request.record_ref)
+    if record is None or record.classification != "SYNTHETIC":
+        raise HTTPException(404, "Grant target not found or not eligible in this development build.")
+    supported_fields = {
+        "record_ref", "record_type", "status", "occurred_on",
+        "legal_sections", "court_disposition",
+    }
+    fields = set(request.allowed_fields)
+    if not fields or not fields <= supported_fields:
+        raise HTTPException(422, "Grant fields exceed the provider's approved field catalogue.")
+    duplicate = db.scalar(select(DisclosureGrant).where(
+        DisclosureGrant.record_ref == request.record_ref,
+        DisclosureGrant.consumer_agency == request.consumer_agency,
+        DisclosureGrant.purpose == request.purpose,
+        DisclosureGrant.active.is_(True),
+    ))
+    if duplicate:
+        raise HTTPException(409, "An active grant already exists for this record, consumer and purpose.")
+    grant = DisclosureGrant(
+        record_ref=request.record_ref,
+        consumer_agency=request.consumer_agency,
+        purpose=request.purpose,
+        allowed_fields=json.dumps(sorted(fields)),
+        approval_ref=request.approval_ref,
+        active=True,
+    )
+    db.add(grant)
+    append_audit(
+        db, administrator, request.consumer_agency, request.record_ref,
+        request.purpose, request.approval_ref, "SOURCE_GRANT_ADMIN",
+        sorted(fields), action="SOURCE_DISCLOSURE_GRANT_CREATED",
+    )
+    db.commit()
+    db.refresh(grant)
+    return {
+        "grant_id": grant.grant_id,
+        "record_ref": grant.record_ref,
+        "consumer_agency": grant.consumer_agency,
+        "purpose": grant.purpose,
+        "allowed_fields": sorted(fields),
+        "active": grant.active,
+        "approval_reference": grant.approval_ref,
+    }
+
+
+@app.delete("/api/v1/admin/disclosure-grants/{grant_id}", tags=["Agency administration"])
+def revoke_source_grant(
+    grant_id: str,
+    actor: dict = Depends(actor_context),
+    db: Session = Depends(get_db),
+):
+    administrator = require_source_grant_admin(actor)
+    grant = db.get(DisclosureGrant, grant_id)
+    if grant is None:
+        raise HTTPException(404, "Disclosure grant not found.")
+    if not grant.active:
+        raise HTTPException(409, "Disclosure grant is already inactive.")
+    grant.active = False
+    append_audit(
+        db, administrator, grant.consumer_agency, grant.record_ref,
+        grant.purpose, grant.approval_ref, "SOURCE_GRANT_ADMIN",
+        json.loads(grant.allowed_fields), action="SOURCE_DISCLOSURE_GRANT_REVOKED",
+    )
+    db.commit()
+    return {"grant_id": grant.grant_id, "active": False, "revoked_by": administrator}
 
 
 @app.get("/api/v1/services", tags=["X-Road metadata"])
