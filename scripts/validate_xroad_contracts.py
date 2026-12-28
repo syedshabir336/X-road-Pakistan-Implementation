@@ -107,7 +107,31 @@ def main() -> int:
     assert set(foreign_consumer["allowed_operations"]) == {"verifyPassport", "verifyVisa", "verifyProvincialRegistration"}
     assert foreign_consumer["bulk_access"] is False
 
-    print(f"Validated {len(known)} proposed member/subsystem identifiers, education policy and service, and {len(foreign_paths)} least-privilege foreign-national operations.")
+    police_policy = load(XROAD / "policies" / "police-record-exchange-access.json")
+    police_contract = load(XROAD / "contracts" / "police-record-exchange.openapi.json")
+    expected_police = {("GOV", "FIA"), ("GOV", "NCCIA"), ("GOV", "ISLAMABAD-POLICE"), ("PROV", "BALOCHISTAN-POLICE")}
+    actual_police = {(item["member_class"], item["member_code"]) for item in police_policy["members"]}
+    assert actual_police == expected_police
+    for item in police_policy["members"]:
+        assert item["status"] == "PROPOSED_NOT_REGISTERED"
+        assert item["subsystem"] == "POLICE-RECORDS"
+        assert client_id(INSTANCE, item["member_class"], item["member_code"], item["subsystem"]) in known
+    assert police_policy["status"] == "DRAFT_SYNTHETIC_ONLY"
+    controls = police_policy["controls"]
+    for key in ("deny_by_default", "require_xroad_client_identity", "require_human_officer_identity", "require_active_appointment", "require_verified_legal_authority", "require_source_agency_decision", "require_record_and_field_scope", "require_immutable_audit", "prohibit_person_wide_search", "prohibit_bulk_export", "prohibit_automated_adverse_decisions", "prohibit_treating_fir_as_proof_of_guilt"):
+        assert controls[key] is True, key
+    police_paths = police_contract["paths"]
+    assert set(police_paths) == {"/api/v1/police-records/firs/{fir_reference}/disclosure-requests", "/api/v1/police-records/disclosure-requests/{request_id}", "/api/v1/police-records/disclosure-requests/{request_id}/decision"}
+    assert police_paths["/api/v1/police-records/firs/{fir_reference}/disclosure-requests"]["post"]["operationId"] == "requestFirDisclosure"
+    assert police_paths["/api/v1/police-records/disclosure-requests/{request_id}/decision"]["post"]["operationId"] == "decideDisclosure"
+    fir_schema = police_contract["components"]["schemas"]["FirDisclosure"]
+    assert fir_schema["additionalProperties"] is False
+    assert fir_schema["properties"]["legal_disclaimer"]["enum"] == ["AN_FIR_OR_ALLEGATION_IS_NOT_PROOF_OF_GUILT"]
+    assert "cnic" not in fir_schema["properties"] and "biometric" not in fir_schema["properties"]
+    assert "example.invalid" in police_contract["servers"][0]["url"]
+    assert controls["data_classification"] == "SYNTHETIC"
+
+    print(f"Validated {len(known)} proposed member/subsystem identifiers, education and police policies and services, and {len(foreign_paths)} least-privilege foreign-national operations.")
     print("No member registration, live endpoint, external integration, or production trust is implied.")
     return 0
 

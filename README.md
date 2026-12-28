@@ -259,3 +259,8 @@ The overlay enables OIDC enforcement for NADRA citizen/centre-staff routes, fede
 ## Balochistan agency workflow sandboxes
 
 Four separately deployable, synthetic-data-only service prototypes are documented in [Balochistan agency services](apps/provincial/balochistan/agency-services/README.md): court e-filing intake, Bar Council enrolment, land transfer intake and vehicle ownership transfer intake. Each has a separate API, database, staff credential and audit trail. They are not official portals and do not write to government records.
+
+
+## Proposed inter-agency police-record exchange (synthetic only)
+
+The proposed police domain covers FIA, NCCIA, Islamabad Police, and Balochistan Police. See the [OpenAPI contract](xroad/contracts/police-record-exchange.openapi.json), [draft access policy](xroad/policies/police-record-exchange-access.json), and [architecture baseline](docs/national-police-record-exchange.md). Each agency retains custody of its own records. Disclosure requests identify one exact FIR, officer, agency case, purpose, requested fields, and legal-authority reference; the source agency approves before protected details are returned. There is no person-wide search, fuzzy matching, bulk export, or direct database access. An FIR or allegation is not proof of guilt. All members are proposed placeholders; no agency has been onboarded and no live police data may be used.

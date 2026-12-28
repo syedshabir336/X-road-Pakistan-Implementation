@@ -8,6 +8,7 @@ from sqlalchemy import create_engine,select,text,update
 from sqlalchemy.exc import IntegrityError,SQLAlchemyError
 from sqlalchemy.orm import Session,sessionmaker
 from .business_registry_models import Business,BusinessOwner,BusinessRegistryBase,BusinessRegistryEvent,BusinessStatutoryFiling,BusinessOwnershipChange,BusinessRegistryRegistrarCredential,BusinessRegistryCredentialAuditEvent
+from .business_registry_jurisdictions import list_jurisdictions
 from .business_registry_schemas import BusinessCreate,BusinessOut,BusinessWorkflowAction,PublicBusinessOut,StatutoryFilingCreate,StatutoryFilingDecision,StatutoryFilingOut,OwnershipChangeCreate,OwnershipChangeDecision,OwnershipChangeOut,RegistrarCredentialCreate,RegistrarCredentialIssued,RegistrarCredentialOut
 DATABASE_URL=os.getenv("BUSINESS_REGISTRY_DATABASE_URL","sqlite:///./business_registry_synthetic.db")
 CONNECT_ARGS={"check_same_thread":False} if DATABASE_URL.startswith("sqlite") else {}
@@ -308,6 +309,11 @@ def readiness(db:Session=Depends(get_db)):
     return {"status":"ready","service":"national-business-registry","data_classification":"SYNTHETIC"}
 @app.get("/api/v1/business-registry/entity-types")
 def entity_types(): return [{"entity_type":k,"registering_authority":v} for k,v in ENTITY_AUTHORITIES.items()]
+
+@app.get("/api/v1/business-registry/jurisdictions")
+def business_registry_jurisdictions():
+    """Expose versioned policy references; this endpoint does not confer authority."""
+    return list_jurisdictions()
 def require_persistent_applicant(actor:dict):
     """Dashboard access requires a stable authenticated subject, never demo identity."""
     if actor.get("demo") or not actor.get("applicant_reference"):
@@ -414,6 +420,10 @@ def verify_business(registration_number:str,db:Session=Depends(get_db)):
 def search_businesses(q:str=Query(min_length=2,max_length=100),limit:int=Query(default=20,ge=1,le=100),db:Session=Depends(get_db)):
     return db.scalars(select(Business).where(Business.status=="ACTIVE",Business.name.ilike(f"%{q.strip()}%")).order_by(Business.name).limit(limit)).all()
 
+
+from .business_registry_partnerships import create_partnership_router
+
+app.include_router(create_partnership_router(get_db, require_business_applicant, require_registrar_key))
 
 from .business_registry_xroad_openapi import BUSINESS_REGISTRY_XROAD_OPENAPI
 

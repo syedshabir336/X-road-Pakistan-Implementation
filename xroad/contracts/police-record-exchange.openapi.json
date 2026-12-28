@@ -1,0 +1,437 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Pakistan Future X-Road — Police Record Exchange",
+    "version": "1.0.0",
+    "description": "Proposed synthetic-only federated police-record disclosure contract. Each agency remains the authoritative source of its own records. Not an active government service."
+  },
+  "servers": [
+    {
+      "url": "https://security-server.example.invalid/r1/PAKISTAN-FUTURE/GOV/FIA/POLICE-RECORDS/POLICE-RECORD-EXCHANGE/v1"
+    }
+  ],
+  "paths": {
+    "/api/v1/police-records/firs/{fir_reference}/disclosure-requests": {
+      "post": {
+        "operationId": "requestFirDisclosure",
+        "summary": "Request disclosure for one exact FIR reference",
+        "description": "Creates a request only. Source agency independently verifies X-Road client, officer, case assignment, purpose, legal authority and requested fields before disclosure. No person-wide search, fuzzy matching or bulk access.",
+        "parameters": [
+          {
+            "name": "X-Road-Client",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "X-Road-Service",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "X-Road-Purpose",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "fir_reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisclosureRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Pending source-agency review; no protected data disclosed"
+          },
+          "403": {
+            "description": "Not authorised"
+          },
+          "404": {
+            "description": "Not found or not disclosable"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "503": {
+            "description": "Trusted ingress unavailable"
+          }
+        },
+        "x-pakistan-bulk-access": false
+      }
+    },
+    "/api/v1/police-records/disclosure-requests/{request_id}": {
+      "get": {
+        "operationId": "getDisclosureStatus",
+        "summary": "Retrieve own disclosure request status",
+        "parameters": [
+          {
+            "name": "X-Road-Client",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Road-Purpose",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status and approved minimum disclosure only"
+          },
+          "403": {
+            "description": "Not authorised"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "x-pakistan-bulk-access": false
+      }
+    },
+    "/api/v1/police-records/disclosure-requests/{request_id}/decision": {
+      "post": {
+        "operationId": "decideDisclosure",
+        "summary": "Record source-agency officer decision",
+        "description": "Only an authorised officer of the record-owning agency can approve, partially approve or deny. Audit failure blocks disclosure.",
+        "parameters": [
+          {
+            "name": "X-Road-Client",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decision recorded"
+          },
+          "403": {
+            "description": "Not a source-agency disclosure officer"
+          },
+          "409": {
+            "description": "Already decided"
+          },
+          "503": {
+            "description": "Audit unavailable; fail closed"
+          }
+        },
+        "x-pakistan-bulk-access": false
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DisclosureRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requesting_officer_ref",
+          "agency_case_ref",
+          "issuing_agency",
+          "police_station_code",
+          "fir_year",
+          "purpose",
+          "legal_authority_ref",
+          "requested_record_classes",
+          "requested_fields",
+          "reason"
+        ],
+        "properties": {
+          "requesting_officer_ref": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "agency_case_ref": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "issuing_agency": {
+            "type": "string",
+            "enum": [
+              "FIA",
+              "NCCIA",
+              "ISLAMABAD_POLICE",
+              "BALOCHISTAN_POLICE"
+            ]
+          },
+          "police_station_code": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "fir_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2100
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "RELATED_INVESTIGATION",
+              "COURT_ORDER_COMPLIANCE",
+              "LAWFUL_INTER_AGENCY_ASSISTANCE",
+              "MISSING_PERSONS_INVESTIGATION"
+            ]
+          },
+          "legal_authority_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "requested_record_classes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "FIR_METADATA",
+                "ALLEGATION_SUMMARY",
+                "INVESTIGATION_STATUS",
+                "ARREST_STATUS",
+                "WARRANT_STATUS",
+                "COURT_DISPOSITION"
+              ]
+            }
+          },
+          "requested_fields": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "fir_reference",
+                "issuing_agency",
+                "police_station_code",
+                "registration_date",
+                "occurrence_date",
+                "legal_sections",
+                "case_status",
+                "party_reference",
+                "party_role",
+                "arrest_status",
+                "warrant_status",
+                "court_disposition"
+              ]
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 1000
+          }
+        }
+      },
+      "Decision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision",
+          "source_officer_ref",
+          "reason",
+          "approved_fields"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "PARTIAL",
+              "DENY"
+            ]
+          },
+          "source_officer_ref": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 1000
+          },
+          "approved_fields": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FirDisclosure": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "record_reference",
+          "source_agency",
+          "record_class",
+          "record_status",
+          "party_references",
+          "legal_disclaimer",
+          "data_classification"
+        ],
+        "properties": {
+          "record_reference": {
+            "type": "string"
+          },
+          "source_agency": {
+            "type": "string",
+            "enum": [
+              "FIA",
+              "NCCIA",
+              "ISLAMABAD_POLICE",
+              "BALOCHISTAN_POLICE"
+            ]
+          },
+          "record_class": {
+            "type": "string",
+            "enum": [
+              "FIR",
+              "INVESTIGATION",
+              "ARREST",
+              "WARRANT",
+              "COURT_DISPOSITION"
+            ]
+          },
+          "record_status": {
+            "type": "string",
+            "enum": [
+              "REGISTERED",
+              "UNDER_INVESTIGATION",
+              "CANCELLED_BY_COMPETENT_AUTHORITY",
+              "CHALLAN_SUBMITTED",
+              "UNDER_TRIAL",
+              "ACQUITTED",
+              "CONVICTED",
+              "DISPOSED",
+              "UNKNOWN"
+            ]
+          },
+          "party_references": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/PartyReference"
+            }
+          },
+          "legal_disclaimer": {
+            "type": "string",
+            "enum": [
+              "AN_FIR_OR_ALLEGATION_IS_NOT_PROOF_OF_GUILT"
+            ]
+          },
+          "data_classification": {
+            "type": "string",
+            "enum": [
+              "SYNTHETIC"
+            ]
+          }
+        }
+      },
+      "PartyReference": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agency_scoped_ref",
+          "role"
+        ],
+        "properties": {
+          "agency_scoped_ref": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Opaque source-agency identifier; not a CNIC or universal person ID."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "COMPLAINANT",
+              "ACCUSED",
+              "SUSPECT",
+              "WITNESS",
+              "VICTIM",
+              "OTHER"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

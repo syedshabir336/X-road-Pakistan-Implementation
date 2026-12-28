@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0.0",
+  "policy_id": "PK-XROAD-POLICE-RECORD-EXCHANGE-001",
+  "status": "DRAFT_SYNTHETIC_ONLY",
+  "service_code": "POLICE-RECORD-EXCHANGE",
+  "service_version": "v1",
+  "members": [
+    {
+      "member_class": "GOV",
+      "member_code": "FIA",
+      "subsystem": "POLICE-RECORDS",
+      "status": "PROPOSED_NOT_REGISTERED"
+    },
+    {
+      "member_class": "GOV",
+      "member_code": "NCCIA",
+      "subsystem": "POLICE-RECORDS",
+      "status": "PROPOSED_NOT_REGISTERED"
+    },
+    {
+      "member_class": "GOV",
+      "member_code": "ISLAMABAD-POLICE",
+      "subsystem": "POLICE-RECORDS",
+      "status": "PROPOSED_NOT_REGISTERED"
+    },
+    {
+      "member_class": "PROV",
+      "member_code": "BALOCHISTAN-POLICE",
+      "subsystem": "POLICE-RECORDS",
+      "status": "PROPOSED_NOT_REGISTERED"
+    }
+  ],
+  "controls": {
+    "deny_by_default": true,
+    "require_xroad_client_identity": true,
+    "require_human_officer_identity": true,
+    "require_active_appointment": true,
+    "require_agency_case_reference": true,
+    "require_verified_legal_authority": true,
+    "require_source_agency_decision": true,
+    "require_record_and_field_scope": true,
+    "require_immutable_audit": true,
+    "prohibit_person_wide_search": true,
+    "prohibit_fuzzy_matching": true,
+    "prohibit_bulk_export": true,
+    "prohibit_direct_database_access": true,
+    "prohibit_universal_person_identifier": true,
+    "prohibit_automated_adverse_decisions": true,
+    "prohibit_treating_fir_as_proof_of_guilt": true,
+    "data_classification": "SYNTHETIC"
+  },
+  "note": "No member is registered, no agency has approved this exchange, and no live criminal data may be entered. X-Road transport trust is not legal authority to disclose."
+}
