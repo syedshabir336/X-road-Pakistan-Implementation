@@ -22,12 +22,15 @@ def current_principal(authorization: str | None = Header(default=None)) -> dict[
             options={"require": ["exp", "iat", "sub", "iss", "aud"]},
         )
         roles = claims.get("roles", [])
-        if not isinstance(claims.get("sub"), str) or not claims["sub"] or not isinstance(roles, list):
-            raise ValueError("Invalid identity claims")
+        units = claims.get("org_units", [])
+        if (not isinstance(claims.get("sub"), str) or not claims["sub"]
+                or not isinstance(roles, list) or not all(isinstance(role, str) for role in roles)
+                or not isinstance(units, list) or not all(isinstance(unit, str) for unit in units)):
+            raise ValueError("Invalid identity or scope claims")
         if claims.get("agency") != "ISLAMABAD_POLICE":
-            raise ValueError("Wrong agency audience")
+            raise ValueError("Wrong agency claim")
         return {"subject": claims["sub"], "roles": roles,
-                "org_units": claims.get("org_units", []), "agency": claims["agency"]}
+                "org_units": units, "agency": claims["agency"]}
     except Exception as exc:
         raise HTTPException(status_code=401, detail="Bearer token validation failed.") from exc
 
