@@ -39,7 +39,17 @@ The optional Compose overlay now defaults synthetic demo mode to **off**. To run
 
 Publish `/xroad/openapi.json` from the agency's provider Security Server as an OpenAPI 3 REST service. Register the service under that agency's subsystem and grant consumer subsystem ACLs through the Security Server. The service expects the trusted ingress to inject `X-Road-Client` and the locally governed `X-Road-Purpose` header, stripping any caller-supplied copies. The API must not be directly exposed to the public Internet.
 
-The request requires a signed-in, active, appointed officer (OIDC claims), a case reference, legal-authority reference, purpose, and requested fields. The source agency must have an active grant for that exact record, consumer agency and purpose. The application returns only source-approved fields and writes a digest-chained audit event. A production deployment still needs WORM/independently administered audit retention.
+The request requires a signed-in, active, appointed officer (OIDC claims), a case reference, legal-authority reference, purpose, and requested fields. The source agency must have an active grant for that exact record, consumer agency and purpose. The application returns only source-approved fields and writes a digest-chained audit event. Duplicate or malformed requested fields are rejected.
+
+### Source grant administration
+
+The non-X-Road agency control plane provides:
+- `POST /api/v1/admin/disclosure-grants` to create a scoped grant.
+- `DELETE /api/v1/admin/disclosure-grants/{grant_id}` to revoke an active grant.
+
+Both endpoints require a verified agency-issued OIDC token whose `agency` claim equals the provider agency and whose `roles` include `SOURCE_GRANT_ADMIN`. Grant creation validates the consumer agency, purpose vocabulary, record and field catalogue; active duplicate grants are rejected. Creation and revocation are appended to the same digest-linked audit chain. These endpoints are intentionally excluded from `/xroad/openapi.json`, and are disabled entirely when synthetic-demo mode is enabled. The current build still accepts an approval reference as an identifier; it does not verify that reference against a court, statute, or agency approval registry. Dual-control approval and production grant governance remain required.
+
+A production deployment still needs WORM/independently administered audit retention.
 
 ## Security boundaries and known limitations
 
@@ -47,7 +57,7 @@ The request requires a signed-in, active, appointed officer (OIDC claims), a cas
 - Synthetic fixtures only. The code rejects non-synthetic records in this increment.
 - No live FIA, NCCIA, police, immigration, court, NADRA or provincial database adapters.
 - The legal-authority reference is recorded but **not independently verified** against a court or statutory source.
-- Source grants are seeded only for synthetic demo data; production grant issuance must be implemented behind agency governance and approval.
+- Source-grant creation and revocation endpoints are implemented for agency-issued OIDC identities with the `SOURCE_GRANT_ADMIN` role; the current build only permits grants for synthetic records. Dual-control approval and integration with agency approval registries remain outstanding.
 - Officer provisioning, MFA/revocation, privacy impact assessment, retention/correction, sealed/juvenile/protected records, penetration testing and operational acceptance remain release gates.
 - Do not enter real personal, criminal, investigative, immigration, evidence or court data.
 
