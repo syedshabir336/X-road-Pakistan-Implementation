@@ -14,7 +14,7 @@ This backlog tracks the citizen and officer portal pilot. Estimates and prioriti
 
 ## Sprint 1 — Backend service skeleton
 - [x] Create agency-owned FastAPI service at `apps/agencies/islamabad-police/api/`.
-- [x] Add dependencies, Dockerfile, health endpoint and environment contract.
+- [x] Add dependencies, Dockerfile, liveness/readiness health endpoints and environment contract.
 - [x] Add PostgreSQL connection configuration, Alembic baseline migration and isolated SQLite test database.
 - [ ] Add request correlation IDs and structured redacted logging.
 - [x] Add OIDC RS256 JWT validation against configured issuer, JWKS and audience (fail-closed; no demo identity mode).
