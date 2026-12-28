@@ -87,3 +87,30 @@ def test_audit_chain_links_events():
     assert len(events) == 1
     assert events[0]["previous_digest"] == "GENESIS"
     assert len(events[0]["digest"]) == 64
+
+def test_source_review_queue_is_visible_only_to_source_disclosure_officer():
+    with TestClient(main.app) as client:
+        created = client.post(
+            "/api/v1/police-records/firs/FIA-SYN-2026-001/disclosure-requests",
+            headers={**headers(), "Idempotency-Key": "synthetic-key-queue01"},
+            json=payload(),
+        )
+        assert created.status_code == 202
+        queue = client.get("/api/v1/police-records/source-review-queue",
+                           headers=headers("demo-source-officer"))
+        assert queue.status_code == 200
+        assert len(queue.json()["items"]) == 1
+        item = queue.json()["items"][0]
+        assert item["request_id"] == created.json()["request_id"]
+        assert item["requested_fields"] == payload()["requested_fields"]
+        assert item["requested_record_classes"] == payload()["requested_record_classes"]
+
+        forbidden = client.get("/api/v1/police-records/source-review-queue", headers=headers())
+        assert forbidden.status_code == 403
+
+
+def test_review_dashboard_is_served():
+    with TestClient(main.app) as client:
+        response = client.get("/review")
+        assert response.status_code == 200
+        assert "Source-agency disclosure review" in response.text
