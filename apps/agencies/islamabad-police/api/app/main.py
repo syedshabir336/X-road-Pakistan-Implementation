@@ -105,11 +105,11 @@ def citizen_complaint_timeline(complaint_id: str,
     ) for event in events if event.event_type in public_names]
 
 @app.get("/api/v1/staff/intake", response_model=list[StaffComplaintOut])
-def unassigned_intake(principal: dict = Depends(require_role("SUPERVISOR", "UNIT_ADMIN")),
+def unassigned_intake(principal: dict = Depends(require_role("UNIT_ADMIN")),
                       db: Session = Depends(get_db)):
-    # Unassigned items are visible only to supervisory roles with at least one agency unit scope.
-    if not principal.get("org_units"):
-        raise HTTPException(status_code=403, detail="Supervisor has no organisational-unit scope.")
+    # Agency-wide intake is a separate signed permission, not implied by a local unit role.
+    if principal.get("agency_intake") is not True:
+        raise HTTPException(status_code=403, detail="Agency-wide intake permission is required.")
     return list(db.scalars(select(Complaint).where(
         Complaint.assigned_unit.is_(None)
     ).order_by(Complaint.created_at.asc()).limit(100)))
