@@ -9,9 +9,9 @@ import hashlib
 import os
 from dataclasses import dataclass
 from typing import Iterable, Protocol
+from uuid import uuid4
 
 
-CHUNK_SIZE = 1024 * 1024
 DEFAULT_MAX_BYTES = 10 * 1024 * 1024
 ALLOWED_TYPES = {
     "application/pdf": (".pdf", b"%PDF-"),
@@ -65,16 +65,25 @@ class EvidenceIntakeService:
         self.storage = storage
         self.scanner = scanner
         self.enabled = evidence_upload_enabled() if enabled is None else enabled
+        if not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or max_bytes <= 0:
+            raise ValueError("max_bytes must be a positive integer.")
         self.max_bytes = max_bytes
 
     def intake(self, chunks: Iterable[bytes], *, media_type: str,
                filename: str, evidence_key: str) -> EvidenceReceipt:
         if not self.enabled or self.storage is None or self.scanner is None:
             raise EvidenceIntakeDisabled("Evidence upload is disabled or approved adapters are not configured.")
-        policy = ALLOWED_TYPES.get(media_type.lower().strip())
+        if not isinstance(filename, str) or not filename or any(char in filename for char in ("/", chr(92), chr(0))):
+            raise EvidenceRejected("Invalid evidence filename.")
+        if not isinstance(evidence_key, str) or not evidence_key.strip():
+            raise EvidenceRejected("A server-issued evidence key is required.")
+        if not isinstance(media_type, str):
+            raise EvidenceRejected("Unsupported evidence media type.")
+        media_type = media_type.lower().strip()
+        policy = ALLOWED_TYPES.get(media_type)
         if policy is None or not filename.lower().endswith(policy[0]):
             raise EvidenceRejected("Unsupported evidence file type.")
-        extension, magic = policy
+        _, magic = policy
         digest = hashlib.sha256()
         size = 0
         prefix = bytearray()
@@ -82,7 +91,9 @@ class EvidenceIntakeService:
         def bounded_chunks():
             nonlocal size
             for chunk in chunks:
-                if not isinstance(chunk, bytes) or not chunk:
+                if not isinstance(chunk, bytes):
+                    raise EvidenceRejected("Evidence stream yielded a non-byte chunk.")
+                if not chunk:
                     continue
                 size += len(chunk)
                 if size > self.max_bytes:
@@ -92,7 +103,8 @@ class EvidenceIntakeService:
                 digest.update(chunk)
                 yield chunk
 
-        object_key = "quarantine/" + hashlib.sha256(evidence_key.encode("utf-8")).hexdigest()
+        # Never derive storage paths from applicant-supplied filenames or identifiers.
+        object_key = "quarantine/" + uuid4().hex
         try:
             self.storage.put_quarantine(bounded_chunks(), object_key=object_key)
             if size == 0 or bytes(prefix) != magic:
@@ -104,7 +116,7 @@ class EvidenceIntakeService:
             if not promoted:
                 raise EvidenceIntakeError("Evidence storage did not confirm promotion.")
             return EvidenceReceipt(evidence_key=promoted, sha256=digest.hexdigest(),
-                                   size_bytes=size, media_type=media_type.lower().strip(),
+                                   size_bytes=size, media_type=media_type,
                                    scan_result=scan_result)
         except Exception:
             # Quarantine cleanup is best effort; failure still propagates and never releases content.

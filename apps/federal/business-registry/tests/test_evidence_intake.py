@@ -78,3 +78,49 @@ def test_evidence_intake_enforces_size_limit():
         service.intake([b"%PDF-1.7 this is too long"], media_type="application/pdf",
                        filename="sample.pdf", evidence_key="case/large")
     assert not storage.quarantine
+
+
+def test_evidence_intake_rejects_path_like_filename_before_storage():
+    storage = MemoryStorage()
+    service = EvidenceIntakeService(storage, Scanner(), enabled=True)
+    with pytest.raises(EvidenceRejected, match="filename"):
+        service.intake([b"%PDF-1.7"], media_type="application/pdf",
+                       filename="../sample.pdf", evidence_key="case/path")
+    assert not storage.quarantine
+
+
+def test_evidence_intake_rejects_non_byte_stream_chunk_and_cleans_quarantine():
+    storage = MemoryStorage()
+    service = EvidenceIntakeService(storage, Scanner(), enabled=True)
+    with pytest.raises(EvidenceRejected, match="non-byte"):
+        service.intake([b"%PDF-1.7", "not bytes"], media_type="application/pdf",
+                       filename="sample.pdf", evidence_key="case/non-byte")
+    assert not storage.quarantine
+    assert not storage.clean
+
+
+def test_evidence_intake_requires_positive_size_limit():
+    with pytest.raises(ValueError, match="positive integer"):
+        EvidenceIntakeService(MemoryStorage(), Scanner(), enabled=True, max_bytes=0)
+
+
+def test_quarantine_object_key_is_random_and_not_derived_from_evidence_key():
+    class RecordingStorage(MemoryStorage):
+        def __init__(self):
+            super().__init__()
+            self.keys = []
+
+        def put_quarantine(self, chunks, *, object_key):
+            self.keys.append(object_key)
+            super().put_quarantine(chunks, object_key=object_key)
+
+    storage = RecordingStorage()
+    service = EvidenceIntakeService(storage, Scanner(), enabled=True)
+    content = b"%PDF-1.7 synthetic"
+    service.intake([content], media_type="application/pdf", filename="sample.pdf",
+                   evidence_key="case/record-1")
+    service.intake([content], media_type="application/pdf", filename="sample.pdf",
+                   evidence_key="case/record-1")
+    assert len(storage.keys) == 2
+    assert storage.keys[0] != storage.keys[1]
+    assert all(key.startswith("quarantine/") for key in storage.keys)
