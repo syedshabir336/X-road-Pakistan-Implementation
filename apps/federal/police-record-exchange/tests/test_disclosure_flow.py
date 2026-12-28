@@ -12,7 +12,7 @@ from app import main
 def setup_function():
     main.DATABASE = "sqlite:///./police_exchange_test.db"
     main.DEMO = True
-    main.XROAD_CLIENTS = {"NCCIA-CLIENT"}
+    main.XROAD_CLIENT_AGENCY_MAP = {"NCCIA-CLIENT": "NCCIA", "FIA-LOCAL": "FIA"}
     with main.connect() as db:
         db.execute("DELETE FROM audit_events")
         db.execute("DELETE FROM disclosure_requests")
@@ -22,8 +22,8 @@ def setup_function():
 
 
 def headers(actor="demo-requesting-officer"):
-    return {"X-Road-Client": "NCCIA-CLIENT", "X-Road-Purpose": "RELATED_INVESTIGATION",
-            "X-Demo-Actor": actor}
+    return {"X-Road-Client": "FIA-LOCAL" if actor == "demo-source-officer" else "NCCIA-CLIENT",
+            "X-Road-Purpose": "RELATED_INVESTIGATION", "X-Demo-Actor": actor}
 
 
 def payload():
