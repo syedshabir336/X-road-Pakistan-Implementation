@@ -114,3 +114,44 @@ def test_review_dashboard_is_served():
         response = client.get("/review")
         assert response.status_code == 200
         assert "Source-agency disclosure review" in response.text
+
+
+
+def test_approved_disclosure_retrieval_is_audited():
+    with TestClient(main.app) as client:
+        created = client.post(
+            "/api/v1/police-records/firs/FIA-SYN-2026-001/disclosure-requests",
+            headers={**headers(), "Idempotency-Key": "synthetic-key-audit01"},
+            json=payload(),
+        )
+        request_id = created.json()["request_id"]
+        decision = {
+            "decision": "PARTIAL",
+            "source_officer_ref": "demo-source-officer",
+            "reason": "Synthetic source review approves the minimal metadata fields.",
+            "approved_fields": ["fir_reference", "issuing_agency"],
+        }
+        approved = client.post(
+            f"/api/v1/police-records/disclosure-requests/{request_id}/decision",
+            headers=headers("demo-source-officer"),
+            json=decision,
+        )
+        assert approved.status_code == 200
+
+        for _ in range(2):
+            delivered = client.get(
+                f"/api/v1/police-records/disclosure-requests/{request_id}",
+                headers=headers(),
+            )
+            assert delivered.status_code == 200
+            assert set(delivered.json()["disclosure"]) == {"fir_reference", "issuing_agency"}
+
+    with main.connect() as db:
+        events = db.execute(
+            "SELECT action,actor,field_scope FROM audit_events WHERE request_id=? ORDER BY sequence",
+            (request_id,),
+        ).fetchall()
+    retrievals = [event for event in events if event["action"] == "APPROVED_DISCLOSURE_RETRIEVED"]
+    assert len(retrievals) == 2
+    assert all(event["actor"] == "demo-requesting-officer" for event in retrievals)
+    assert all(json.loads(event["field_scope"]) == ["fir_reference", "issuing_agency"] for event in retrievals)
