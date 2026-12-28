@@ -1,0 +1,27 @@
+name: pakistan-code-portal
+on:
+  pull_request:
+    paths:
+      - "apps/federal/pakistan-code/**"
+      - ".github/workflows/pakistan-code-portal.yml"
+  push:
+    paths:
+      - "apps/federal/pakistan-code/**"
+      - ".github/workflows/pakistan-code-portal.yml"
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Check prototype JavaScript syntax
+        run: node --check apps/federal/pakistan-code/portal/app.js
+      - name: Verify required non-authoritative notice
+        run: |
+          grep -q "not an official source" apps/federal/pakistan-code/README.md
+          grep -q "Fictional catalogue" apps/federal/pakistan-code/README.md
+          grep -q "DEMO DATA" apps/federal/pakistan-code/portal/app.js
