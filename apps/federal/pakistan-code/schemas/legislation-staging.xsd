@@ -25,6 +25,20 @@
                 </xs:complexType>
               </xs:element>
               <xs:element name="verification" type="xs:string"/>
+              <xs:element name="sourceNotes" minOccurs="0">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="sourceNote" maxOccurs="unbounded">
+                      <xs:complexType mixed="true">
+                        <xs:attribute name="id" type="xs:token" use="required"/>
+                        <xs:attribute name="marker" type="xs:token" use="required"/>
+                        <xs:attribute name="source" type="xs:token" use="required"/>
+                        <xs:attribute name="page" type="xs:positiveInteger"/>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
             </xs:sequence>
           </xs:complexType>
         </xs:element>
@@ -71,6 +85,7 @@
                   </xs:sequence>
                   <xs:attribute name="number" type="xs:token" use="required"/>
                   <xs:attribute name="status" type="xs:token"/>
+                  <xs:attribute name="sourceNote" type="xs:token"/>
                 </xs:complexType>
               </xs:element>
             </xs:sequence>
