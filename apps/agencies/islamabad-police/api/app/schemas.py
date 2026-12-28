@@ -26,6 +26,11 @@ class StaffComplaintOut(ComplaintOut):
     citizen_subject: str
     assigned_unit: str | None
 
+class CitizenTimelineEntry(BaseModel):
+    event: str
+    status: str | None
+    occurred_at: datetime
+
 class AssignmentChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
     unit: str = Field(min_length=2, max_length=80)
