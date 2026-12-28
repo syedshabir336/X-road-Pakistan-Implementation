@@ -1,15 +1,16 @@
+import hashlib
 import json
 import logging
 import os
 import time
 import uuid
 from datetime import datetime, timezone
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from sqlalchemy import create_engine, select, text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from .auth import require_role
-from .models import Complaint, ComplaintEvent
+from .models import Complaint, ComplaintEvent, ComplaintIdempotency
 from .schemas import (AssignmentChange, CitizenTimelineEntry, ComplaintCreate,
     ComplaintOut, StaffComplaintOut, StatusChange)
 
@@ -102,15 +103,62 @@ def citizen_services():
 
 @app.post("/api/v1/citizen/complaints", response_model=ComplaintOut, status_code=201)
 def create_complaint(payload: ComplaintCreate,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key",
+        min_length=16, max_length=128, pattern=r"^[A-Za-z0-9._~-]+$"),
     principal: dict = Depends(require_role("CITIZEN")), db: Session = Depends(get_db)):
+    subject = principal["subject"]
+    normalized_payload = payload.model_dump(mode="json")
+    normalized_payload["description"] = normalized_payload["description"].strip()
+    payload_hash = hashlib.sha256(json.dumps(
+        normalized_payload, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")).hexdigest()
+    key_hash = hashlib.sha256(idempotency_key.encode("utf-8")).hexdigest() if idempotency_key else None
+
+    if key_hash:
+        previous = db.scalar(select(ComplaintIdempotency).where(
+            ComplaintIdempotency.citizen_subject == subject,
+            ComplaintIdempotency.key_hash == key_hash,
+        ))
+        if previous:
+            if previous.payload_hash != payload_hash:
+                raise HTTPException(status_code=409, detail="Idempotency key was already used with a different request.")
+            existing = db.get(Complaint, previous.complaint_id)
+            if existing is None:
+                raise HTTPException(status_code=409, detail="The original submission is no longer available.")
+            return existing
+
     complaint_id = str(uuid.uuid4())
     reference = "IPD-" + uuid.uuid4().hex[:12].upper()
     item = Complaint(complaint_id=complaint_id, reference=reference,
-        citizen_subject=principal["subject"], category=payload.category,
-        description=payload.description.strip(), area_label=payload.area_label, status="RECEIVED")
+        citizen_subject=subject, category=payload.category,
+        description=normalized_payload["description"], area_label=payload.area_label, status="RECEIVED")
     db.add(item)
-    _event(db, complaint_id, principal["subject"], "COMPLAINT_SUBMITTED", to_status="RECEIVED")
-    db.commit()
+    _event(db, complaint_id, subject, "COMPLAINT_SUBMITTED", to_status="RECEIVED")
+    if key_hash:
+        db.add(ComplaintIdempotency(
+            idempotency_id=str(uuid.uuid4()), citizen_subject=subject,
+            key_hash=key_hash, payload_hash=payload_hash, complaint_id=complaint_id,
+        ))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if not key_hash:
+            raise
+        # A concurrent retry may win the unique-key insert. Return its result only
+        # when the normalized request body is identical.
+        previous = db.scalar(select(ComplaintIdempotency).where(
+            ComplaintIdempotency.citizen_subject == subject,
+            ComplaintIdempotency.key_hash == key_hash,
+        ))
+        if previous is None:
+            raise
+        if previous.payload_hash != payload_hash:
+            raise HTTPException(status_code=409, detail="Idempotency key was already used with a different request.")
+        existing = db.get(Complaint, previous.complaint_id)
+        if existing is None:
+            raise HTTPException(status_code=409, detail="The original submission is no longer available.")
+        return existing
     db.refresh(item)
     return item
 
