@@ -106,3 +106,10 @@ This remains a synthetic pilot shell, not a production Registrar login or case-m
 ## Production security baseline and evidence-intake design
 
 See `docs/business-registry-production-security-baseline.md` for the staged controls and acceptance gates covering identity, authority provisioning, evidence upload, malware quarantine, retention, audit integrity, operations, and launch approval. This is a requirements baseline, not a claim that these production controls have been implemented. The current partnership workflow still accepts evidence metadata only; it has no binary upload or document-storage service.
+
+
+## Evidence intake adapter (disabled by default)
+
+The package now contains a fail-closed evidence-intake orchestration contract in `app/business_registry_evidence.py`. It defines quarantine-storage and malware-scanner adapter interfaces and the required quarantine → scan → promote sequence, with server-side SHA-256 calculation, format-signature checks, and a size limit. The feature flag is `BUSINESS_REGISTRY_EVIDENCE_UPLOAD_ENABLED` and defaults to `false`.
+
+No production storage adapter, malware scanner, upload HTTP endpoint, or document download endpoint is included. Enabling the flag alone is insufficient: the service also requires explicitly injected adapters. This module is an integration seam tested with in-memory fakes, not an approved document-handling service. Keep it disabled until approved storage, scanning, identity-bound upload authorisation, audit, retention, and security review are in place.
