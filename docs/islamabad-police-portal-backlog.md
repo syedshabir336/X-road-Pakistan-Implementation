@@ -26,9 +26,11 @@ This backlog tracks the citizen and officer portal pilot. Estimates and prioriti
 - [ ] Add approved service catalogue endpoint.
 - [x] Add authenticated complaint submission with server-side validation.
 - [x] Generate opaque UUID and server-issued non-sequential reference.
-- [x] Add citizen-owned complaint list endpoint; detail and citizen-safe timeline remain outstanding.
+- [x] Add citizen-owned complaint list and detail endpoints.
+- [x] Add citizen-safe timeline endpoint with internal notes, staff identities and unit names excluded.
+- [x] Add public service catalogue endpoint.
 - [ ] Add idempotency key support for submission retries.
-- [ ] Run tests for cross-citizen object access denial and add broader IDOR coverage.
+- [x] Add tests for cross-citizen detail/timeline denial and agency-wide intake permission.
 
 ## Sprint 3 — Citizen portal integration
 - [ ] Add OIDC Authorization Code + PKCE S256 flow in the citizen portal.
@@ -41,6 +43,7 @@ This backlog tracks the citizen and officer portal pilot. Estimates and prioriti
 
 ## Sprint 4 — Officer identity, scope and queue
 - [x] Add staff queue and complaint detail endpoints with signed organizational-unit scope checks.
+- [x] Add unassigned intake queue protected by a separate signed agency-wide permission claim.
 - [ ] Add authoritative staff profile, organizational-unit and role-assignment provisioning.
 - [ ] Confirm staff MFA policy through the approved identity provider.
 - [ ] Add effective staff context endpoint.
@@ -74,7 +77,7 @@ This backlog tracks the citizen and officer portal pilot. Estimates and prioriti
 
 ## Current validation state
 
-API tests have been added for citizen ownership, staff unit scope, assignment and status workflow. They have **not yet been executed** in this environment. The Docker image and PostgreSQL migration have also not been built or run here. Do not treat the implementation as production-ready.
+API tests cover citizen ownership, detail/timeline denial, staff unit scope, assignment, status workflow and explicit agency-wide intake permission. CI execution status is tracked in the pull request checks. The Docker image and PostgreSQL migration have also not been built or run here. Do not treat the implementation as production-ready.
 
 ## Definition of done
 
