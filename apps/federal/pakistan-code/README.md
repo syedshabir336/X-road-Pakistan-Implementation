@@ -81,3 +81,12 @@ This creates a staging XML document in `urn:pakistan-code:source-extraction:0.1`
 Batch 1 uses a separate interim schema in `schemas/legislation-staging.xsd` and is likewise **not CLML**. The next batches should follow the same narrow, source-cited, unreviewed convention, with independent collation against the official PDF and Gazette materials before any legal publication.
 
 The complete text conversion remains pending. The repository does not yet contain a full-text CLML-compatible schema, a rights-cleared CLML dependency closure, or a verified consolidated PPC text. Do not publish staging batches as law.
+
+## PPC Chapter II transcription batches
+
+Two additional limited batches are now staged:
+
+- `data/ppc-batches/chapter-02-sections-006-021.xml` — sections 6–21, including explicit omitted/repealed section states.
+- `data/ppc-batches/chapter-02-sections-022-052A.xml` — sections 22–52A.
+
+Both carry official-PDF and secondary-transcription provenance and are marked machine-transcribed and unreviewed. Batch 3 section 37 currently summarizes its illustrations rather than reproducing them verbatim; that is an explicit known incompleteness, not accepted final text. Footnote apparatus and amendment histories also remain to be collated. CI validates XML structure only; schema validity does not establish textual accuracy or legal currency.
