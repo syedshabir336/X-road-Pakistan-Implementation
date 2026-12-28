@@ -22,6 +22,10 @@
     {
       "code": "IMM",
       "description": "Proposed immigration and foreign-national registry member class for synthetic services."
+    },
+    {
+      "code": "LAW",
+      "description": "Proposed law-enforcement public-sector member class; subject to future trust-domain approval."
     }
   ],
   "members": [
@@ -98,7 +102,43 @@
       "domain": "federal.health-identity",
       "status": "PROPOSED",
       "security_server": "SS2"
+    },
+    {
+      "member_class": "GOV",
+      "member_code": "FIA",
+      "subsystems": [
+        "POLICE-RECORDS"
+      ],
+      "domain": "federal.fia",
+      "status": "PROPOSED"
+    },
+    {
+      "member_class": "GOV",
+      "member_code": "NCCIA",
+      "subsystems": [
+        "POLICE-RECORDS"
+      ],
+      "domain": "federal.nccia",
+      "status": "PROPOSED"
+    },
+    {
+      "member_class": "GOV",
+      "member_code": "ISLAMABAD-POLICE",
+      "subsystems": [
+        "POLICE-RECORDS"
+      ],
+      "domain": "federal.ict-police",
+      "status": "PROPOSED"
+    },
+    {
+      "member_class": "PROV",
+      "member_code": "BALOCHISTAN-POLICE",
+      "subsystems": [
+        "POLICE-RECORDS"
+      ],
+      "domain": "provincial.balochistan.police",
+      "status": "PROPOSED"
     }
   ],
-  "note": "All identifiers are project design placeholders. They are not registered X-Road members and confer no institutional authority. Foreign-national services use fictional provider-owned datasets inside this repository; no external government dependency."
+  "note": "All identifiers are project design placeholders. They are not registered X-Road members and confer no institutional authority. Foreign-national services use fictional provider-owned datasets inside this repository; no external government dependency. Proposed police agency identifiers are placeholders only; no agency is onboarded or authorised."
 }
