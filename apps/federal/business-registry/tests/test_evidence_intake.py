@@ -124,3 +124,46 @@ def test_quarantine_object_key_is_random_and_not_derived_from_evidence_key():
     assert len(storage.keys) == 2
     assert storage.keys[0] != storage.keys[1]
     assert all(key.startswith("quarantine/") for key in storage.keys)
+
+
+def test_evidence_intake_cleans_quarantine_when_scanner_raises():
+    class RaisingScanner:
+        def scan(self, *, object_key):
+            raise RuntimeError("scanner unavailable")
+
+    storage = MemoryStorage()
+    service = EvidenceIntakeService(storage, RaisingScanner(), enabled=True)
+    with pytest.raises(RuntimeError, match="scanner unavailable"):
+        service.intake([b"%PDF-1.7 synthetic"], media_type="application/pdf",
+                       filename="sample.pdf", evidence_key="case/scanner-exception")
+    assert not storage.quarantine
+    assert not storage.clean
+
+
+def test_evidence_intake_cleans_quarantine_when_promotion_fails():
+    class FailingPromotionStorage(MemoryStorage):
+        def promote_clean(self, *, object_key, evidence_key):
+            raise RuntimeError("promotion unavailable")
+
+    storage = FailingPromotionStorage()
+    service = EvidenceIntakeService(storage, Scanner(), enabled=True)
+    with pytest.raises(RuntimeError, match="promotion unavailable"):
+        service.intake([b"%PDF-1.7 synthetic"], media_type="application/pdf",
+                       filename="sample.pdf", evidence_key="case/promotion-error")
+    assert not storage.quarantine
+    assert not storage.clean
+
+
+def test_evidence_intake_cleans_partial_quarantine_when_storage_write_fails():
+    class PartialWriteStorage(MemoryStorage):
+        def put_quarantine(self, chunks, *, object_key):
+            self.quarantine[object_key] = next(iter(chunks))
+            raise RuntimeError("storage write interrupted")
+
+    storage = PartialWriteStorage()
+    service = EvidenceIntakeService(storage, Scanner(), enabled=True)
+    with pytest.raises(RuntimeError, match="storage write interrupted"):
+        service.intake([b"%PDF-1.7 synthetic"], media_type="application/pdf",
+                       filename="sample.pdf", evidence_key="case/storage-error")
+    assert not storage.quarantine
+    assert not storage.clean
