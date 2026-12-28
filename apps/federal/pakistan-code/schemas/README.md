@@ -11,7 +11,9 @@ The intended upstream starting point is Crown Legislation Markup Language (CLML)
 - Release date: 2023-06-02
 - Reuse basis: Open Government Licence v3.0, as stated by the official legislation.gov.uk reuse documentation.
 
-**CLML is not vendored in this change.** The full distribution is modular and references off-the-shelf standards as well as CLML modules. Do not represent the Pakistan profile checks below as CLML document validation. Before vendoring, inventory every schema/include/import and accompanying notice at the pinned commit, then separately review third-party modules and their terms. Preserve upstream files unmodified and retain the OGL attribution in the licensing/profile document.
+**The complete CLML distribution is not vendored.** A first-pass audit of the immutable upstream tree found 105 XSD files (38 under `schema/`, 67 under `schemaModules/`) and three additional schema-adjacent files. The repository snapshot has no root LICENSE/COPYING/NOTICE file. The upstream README says the schemas describe UK legislation. The MathML schema contains a separate W3C copyright notice, and Atom, Dublin Core, XHTML and XML modules also need notice/rights review. See `UPSTREAM-INVENTORY.md` for the path manifest and vendoring gate.
+
+Do not copy only `schema/legislation.xsd`: it includes other CLML modules and requires its full local dependency closure. Do not copy the entire upstream repository: its documentation folder contains UK legislative sample XML and other assets that are not needed for Pakistan metadata. The dependency closure and every third-party licence must be resolved before vendoring.
 
 ## Pakistan companion metadata profile
 
@@ -30,6 +32,6 @@ sh apps/federal/pakistan-code/schemas/validate-fixtures.sh
 
 The script uses `xmllint` and the local XSD only. Three clearly fictional positive fixtures cover federal, Sindh and Balochistan profile records; a negative fixture confirms that an unknown jurisdiction is rejected. The fixtures contain no actual law, Gazette citation, official URL or government-sourced metadata.
 
-**Important validation boundary:** this validates only the Pakistan companion metadata profile. It does not validate CLML legislation XML. Complete CLML vendoring, offline CLML schema compilation, and representative federal/provincial CLML document fixtures remain a separate milestone after the complete upstream dependency and licensing inventory has been verified.
+**Validation boundary:** this validates only the Pakistan companion metadata profile. It does not validate CLML legislation XML. Complete CLML dependency and licence clearance, vendoring, offline CLML schema compilation, and representative CLML document fixtures remain separate milestones.
 
 See `../docs/clml-licensing-and-pakistan-profile.md` for attribution, source-rights and legal-status safeguards.
