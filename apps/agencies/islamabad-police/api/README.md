@@ -5,7 +5,7 @@ Agency-local FastAPI service for the citizen and officer portal prototypes. This
 ## Security boundary
 
 - OIDC RS256 access-token validation is mandatory for all complaint endpoints. Configure `ISLAMABAD_POLICE_OIDC_ISSUER`, `ISLAMABAD_POLICE_OIDC_AUDIENCE`, and `ISLAMABAD_POLICE_OIDC_JWKS_URL` from the approved identity provider. No header-based, password, static-token, or synthetic identity fallback exists.
-- Tokens must contain `agency=ISLAMABAD_POLICE`; citizens need `CITIZEN`; staff need `OFFICER`, `SUPERVISOR`, or `UNIT_ADMIN` and an `org_units` claim.
+- Tokens must contain `agency=ISLAMABAD_POLICE`; citizens need `CITIZEN`; staff need `OFFICER`, `SUPERVISOR`, or `UNIT_ADMIN` and an `org_units` claim. The unassigned intake queue additionally requires the explicit signed boolean claim `agency_intake=true` on a `UNIT_ADMIN` token; local unit membership alone never grants agency-wide intake access.
 - Citizen list queries are bound to the verified subject. Staff detail, queue, assignment and status operations enforce server-side organisational-unit scope. Only a supervisor or unit administrator may assign a complaint, and only to a unit in their signed token scope.
 - Audit events record submission, assignment and status changes. They are not yet tamper-evident or exported to independently administered retention; this is a production release blocker.
 - The API does not register FIRs, make legal determinations, perform person-wide search, or integrate with X-Road. X-Road adapters must be separately approved and must not bypass this agency API's authorisation boundary.
@@ -29,7 +29,11 @@ The default SQLite URL is for isolated local development only. `APP_ENV=producti
 ## Initial routes
 
 - `POST /api/v1/citizen/complaints` — submit a complaint; subject comes from verified OIDC `sub`.
+- `GET /api/v1/citizen/services` — public service catalogue.
 - `GET /api/v1/citizen/complaints` — list only the caller's complaints.
+- `GET /api/v1/citizen/complaints/{complaint_id}` — retrieve an owned complaint.
+- `GET /api/v1/citizen/complaints/{complaint_id}/timeline` — citizen-safe events only; excludes staff identities, unit names and internal notes.
+- `GET /api/v1/staff/intake` — unassigned items for explicitly authorised agency intake administrators only.
 - `GET /api/v1/staff/complaints?unit=<authorised-unit>` — staff queue restricted to token organisational units.
 - `GET /api/v1/staff/complaints/{complaint_id}` — object-level scope check.
 - `POST /api/v1/staff/complaints/{complaint_id}/assignment` — supervisor/unit-admin assignment within their signed unit scope.
