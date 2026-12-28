@@ -32,10 +32,15 @@ class EvidenceRejected(EvidenceIntakeError):
     """Raised when file policy or malware scanning rejects an object."""
 
 
+class EvidenceCleanupError(EvidenceIntakeError):
+    """Raised when an intake failure also leaves storage cleanup uncertain."""
+
+
 class QuarantineStorage(Protocol):
     def put_quarantine(self, chunks: Iterable[bytes], *, object_key: str) -> None: ...
     def promote_clean(self, *, object_key: str, evidence_key: str) -> str: ...
     def delete_quarantine(self, *, object_key: str) -> None: ...
+    def delete_clean(self, *, evidence_key: str) -> None: ...
 
 
 class MalwareScanner(Protocol):
@@ -118,12 +123,22 @@ class EvidenceIntakeService:
             return EvidenceReceipt(evidence_key=promoted, sha256=digest.hexdigest(),
                                    size_bytes=size, media_type=media_type,
                                    scan_result=scan_result)
-        except Exception:
-            # Quarantine cleanup is best effort; failure still propagates and never releases content.
-            try:
-                self.storage.delete_quarantine(object_key=object_key)
-            except Exception:
-                pass
+        except Exception as intake_error:
+            # Promotion adapters can fail after moving bytes. Attempt cleanup in both
+            # namespaces so a partial move cannot silently leave an attachable object.
+            cleanup_errors = []
+            for cleanup in (
+                lambda: self.storage.delete_quarantine(object_key=object_key),
+                lambda: self.storage.delete_clean(evidence_key=evidence_key),
+            ):
+                try:
+                    cleanup()
+                except Exception as cleanup_error:
+                    cleanup_errors.append(cleanup_error)
+            if cleanup_errors:
+                raise EvidenceCleanupError(
+                    f"Evidence intake failed and {len(cleanup_errors)} storage cleanup operation(s) failed."
+                ) from intake_error
             raise
 
 

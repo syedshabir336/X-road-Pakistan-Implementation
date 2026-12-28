@@ -1,7 +1,7 @@
 import pytest
 
 from app.business_registry_evidence import (
-    EvidenceIntakeDisabled, EvidenceIntakeService, EvidenceRejected,
+    EvidenceCleanupError, EvidenceIntakeDisabled, EvidenceIntakeService, EvidenceRejected,
 )
 
 
@@ -19,6 +19,9 @@ class MemoryStorage:
 
     def delete_quarantine(self, *, object_key):
         self.quarantine.pop(object_key, None)
+
+    def delete_clean(self, *, evidence_key):
+        self.clean.pop(evidence_key, None)
 
 
 class Scanner:
@@ -271,3 +274,38 @@ def test_evidence_upload_boundary_fails_closed_on_malformed_principal_roles():
                         evidence_key="evidence-malformed")
     assert not storage.quarantine
     assert not audit.events
+
+
+
+def test_evidence_intake_cleans_clean_namespace_when_promotion_moves_then_raises():
+    class MoveThenFailStorage(MemoryStorage):
+        def promote_clean(self, *, object_key, evidence_key):
+            self.clean[evidence_key] = self.quarantine.pop(object_key)
+            raise RuntimeError("promotion response lost after move")
+
+    storage = MoveThenFailStorage()
+    service = EvidenceIntakeService(storage, Scanner(), enabled=True)
+    with pytest.raises(RuntimeError, match="response lost"):
+        service.intake([b"%PDF-1.7 synthetic"], media_type="application/pdf",
+                       filename="sample.pdf", evidence_key="case/uncertain-promotion")
+    assert not storage.quarantine
+    assert not storage.clean
+
+
+def test_evidence_intake_surfaces_uncertain_cleanup_failure():
+    class UncleanableStorage(MemoryStorage):
+        def delete_clean(self, *, evidence_key):
+            raise RuntimeError("clean namespace unavailable")
+
+    class MoveThenFailStorage(UncleanableStorage):
+        def promote_clean(self, *, object_key, evidence_key):
+            self.clean[evidence_key] = self.quarantine.pop(object_key)
+            raise RuntimeError("promotion response lost")
+
+    storage = MoveThenFailStorage()
+    service = EvidenceIntakeService(storage, Scanner(), enabled=True)
+    with pytest.raises(EvidenceCleanupError, match="cleanup operation"):
+        service.intake([b"%PDF-1.7 synthetic"], media_type="application/pdf",
+                       filename="sample.pdf", evidence_key="case/uncertain-cleanup")
+    assert not storage.quarantine
+    assert "case/uncertain-cleanup" in storage.clean
