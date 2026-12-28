@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Pakistan Code legislative information platform prototype">
+  <title>Pakistan Code — Legislative Information</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#" aria-label="Pakistan Code home">
+        <span class="brand-mark" aria-hidden="true">PC</span>
+        <span><strong>Pakistan Code</strong><small>Legislative Information Platform</small></span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a class="active" href="#browse">Browse legislation</a>
+        <a href="#about">About this service</a>
+      </nav>
+      <button id="language-toggle" class="language-button" type="button" aria-pressed="false">اردو</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow">PUBLIC LEGISLATIVE CATALOGUE · PROTOTYPE</p>
+        <h1>Find Pakistani legislation.</h1>
+        <p class="hero-copy">Search and explore legislation by jurisdiction, instrument type and publication details.</p>
+        <form id="search-form" class="search-form" role="search">
+          <label class="visually-hidden" for="query">Search legislation</label>
+          <input id="query" name="q" type="search" placeholder="Search by title, year, citation or keyword…" autocomplete="off">
+          <button type="submit">Search</button>
+        </form>
+        <p class="hero-note">Demonstration only — no official legal texts or government records are connected.</p>
+      </div>
+    </section>
+
+    <section id="browse" class="content-wrap">
+      <div class="section-heading">
+        <div><p class="eyebrow">EXPLORE THE COLLECTION</p><h2>Browse legislation</h2></div>
+        <p id="result-count" class="result-count" aria-live="polite">Showing demonstration records</p>
+      </div>
+
+      <div class="browse-layout">
+        <aside class="filters" aria-label="Filter legislation">
+          <div class="filter-heading"><h3>Refine results</h3><button id="clear-filters" type="button" class="text-button">Clear all</button></div>
+          <label for="jurisdiction">Jurisdiction</label>
+          <select id="jurisdiction">
+            <option value="">All jurisdictions</option>
+            <option value="Federal">Federal</option>
+            <option value="Punjab">Punjab</option>
+            <option value="Sindh">Sindh</option>
+            <option value="Khyber Pakhtunkhwa">Khyber Pakhtunkhwa</option>
+            <option value="Balochistan">Balochistan</option>
+            <option value="Islamabad Capital Territory">Islamabad Capital Territory</option>
+          </select>
+          <label for="instrument">Instrument type</label>
+          <select id="instrument">
+            <option value="">All types</option>
+            <option value="Act">Act</option>
+            <option value="Ordinance">Ordinance</option>
+            <option value="Rules">Rules</option>
+            <option value="Regulations">Regulations</option>
+            <option value="Order">Order</option>
+          </select>
+          <label for="year">Year</label>
+          <input id="year" type="number" min="1800" max="2100" inputmode="numeric" placeholder="e.g. 2024">
+          <label for="status">Lifecycle status</label>
+          <select id="status">
+            <option value="">All statuses</option>
+            <option value="As enacted">As enacted</option>
+            <option value="Consolidated">Consolidated</option>
+            <option value="Repealed">Repealed</option>
+            <option value="Prospective">Prospective</option>
+          </select>
+          <p class="filter-note">Status filters are illustrative. A production service must verify status against authoritative sources.</p>
+        </aside>
+
+        <div class="results-area">
+          <div class="results-toolbar"><span>Catalogue</span><span>Sorted by relevance</span></div>
+          <div id="results" class="results" aria-live="polite"></div>
+          <div id="empty-state" class="empty-state" hidden>
+            <h3>No matching records</h3><p>Try a broader search or clear one or more filters.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="about" class="about-band">
+      <div class="about-inner">
+        <div><p class="eyebrow">OPEN · TRACEABLE · VERSIONED</p><h2>Know where the law comes from.</h2></div>
+        <p>A future authoritative service should show the issuing authority, Gazette citation, original publication, amendments, commencement and historical versions — with a clear distinction between enacted text and editorial consolidation.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div><strong>Pakistan Code</strong><p>Independent proof-of-concept interface. Not an official government service.</p></div>
+      <p>Prototype catalogue data is fictional and must not be cited as law.</p>
+    </div>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
