@@ -28,6 +28,7 @@ OIDC_AUDIENCE = os.getenv("LAW_ENFORCEMENT_OIDC_AUDIENCE", "pakistan-law-enforce
 OIDC_JWKS_URL = os.getenv("LAW_ENFORCEMENT_OIDC_JWKS_URL", "")
 CLIENT_MAP = json.loads(os.getenv("LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP") or "{}")
 DEMO = os.getenv("LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO", "false").lower() == "true"
+DEMO_CONSUMER_AGENCY = os.getenv("LAW_ENFORCEMENT_DEMO_CONSUMER_AGENCY", "NCCIA").upper()
 ALLOWED_PURPOSES = {
     "RELATED_INVESTIGATION", "COURT_ORDER_COMPLIANCE",
     "LAWFUL_INTER_AGENCY_ASSISTANCE", "MISSING_PERSONS_INVESTIGATION",
@@ -117,7 +118,7 @@ def actor_context(authorization: str | None = Header(default=None),
     if DEMO:
         if x_demo_actor != "synthetic-authorised-officer":
             raise HTTPException(401, "Synthetic demo actor required.")
-        return {"sub": x_demo_actor, "agency": "NCCIA" if AGENCY != "NCCIA" else "FIA",
+        return {"sub": x_demo_actor, "agency": DEMO_CONSUMER_AGENCY,
                 "roles": ["LAW_ENFORCEMENT_OFFICER"], "session_active": True,
                 "appointment_active": True}
     if not (_jwks and OIDC_ISSUER and authorization and authorization.startswith("Bearer ")):
@@ -189,7 +190,9 @@ def seed_synthetic(db: Session) -> None:
                         status="UNDER_REVIEW", occurred_on="2025-01-15",
                         legal_sections=json.dumps(["SYNTHETIC-SECTION"]),
                         classification="SYNTHETIC"))
-    consumer = "NCCIA" if AGENCY == "FIA" else "FIA"
+    consumer = DEMO_CONSUMER_AGENCY
+    if consumer == AGENCY:
+        raise RuntimeError("Synthetic demo consumer must be different from the provider agency.")
     db.add(DisclosureGrant(record_ref=record_ref, consumer_agency=consumer,
                            purpose="RELATED_INVESTIGATION",
                            allowed_fields=json.dumps(["record_ref", "record_type", "status",
