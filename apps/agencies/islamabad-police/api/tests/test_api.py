@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -90,3 +91,20 @@ def test_unassigned_intake_requires_explicit_agency_intake_permission(client):
     response = client.get("/api/v1/staff/intake")
     assert response.status_code == 200
     assert len(response.json()) == 1
+
+
+def test_health_endpoints_separate_liveness_and_readiness(client):
+    assert client.get("/health/live").json() == {"status": "ok"}
+    assert client.get("/health/ready").json() == {"status": "ready"}
+
+
+def test_readiness_returns_generic_unavailable_when_database_fails(client):
+    def failed_db():
+        raise OperationalError("SELECT 1", {}, Exception("sensitive connection detail"))
+        yield  # pragma: no cover
+
+    app.dependency_overrides[get_db] = failed_db
+    response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Service is not ready."}
+    assert "sensitive connection detail" not in response.text
