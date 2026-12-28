@@ -55,3 +55,20 @@ A future API should provide read-only public catalogue and document endpoints fi
 ## Licensing
 
 Project code and project-authored material remain subject to the repository's top-level licence. Upstream CLML material, when vendored, remains under its upstream terms and must carry the attribution described in `docs/clml-licensing-and-pakistan-profile.md`.
+
+## Pakistan Penal Code source ingestion staging
+
+The official Ministry PDF currently linked in the catalogue is 179 pages and carries a printed document date of 30 November 2025. The source listing labels the instrument **Under Review**. These details are recorded in `data/pakistan-penal-code-source-manifest.json`; the printed date is not treated as proof that the text is a complete or current consolidation. Source reuse rights review remains pending, so the PDF and extracted full text are not committed to this repository.
+
+A page-preserving extraction utility is provided for a locally obtained, rights-cleared copy of the PDF:
+
+```sh
+python apps/federal/pakistan-code/tools/extract_ppc_source.py /path/to/pakistan-penal-code.pdf \\
+  --output /path/to/ppc-source-extraction.xml
+xmllint --noout --schema apps/federal/pakistan-code/schemas/source-extraction.xsd \\
+  /path/to/ppc-source-extraction.xml
+```
+
+This creates a staging XML document in `urn:pakistan-code:source-extraction:0.1`, preserving page and line order. It is deliberately **not CLML**, not the Pakistan metadata profile, and not a semantic conversion into chapters/sections. Each output is marked machine-extracted and unreviewed. The source PDF must be retained and compared page-by-page; footnotes, amendment notes, omissions, repeals, tables and OCR/layout errors need editorial verification before a legislative XML conversion can be accepted.
+
+The complete text conversion remains pending. The repository does not yet contain a full-text CLML-compatible schema, a rights-cleared CLML dependency closure, or a verified consolidated PPC text. Do not publish the staging extraction as law.
