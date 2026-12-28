@@ -66,6 +66,7 @@
                     </xs:element>
                   </xs:sequence>
                   <xs:attribute name="number" type="xs:token" use="required"/>
+                  <xs:attribute name="status" type="xs:token"/>
                 </xs:complexType>
               </xs:element>
             </xs:sequence>
