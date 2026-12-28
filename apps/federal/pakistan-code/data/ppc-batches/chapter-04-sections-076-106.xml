@@ -5,7 +5,10 @@
  <leg:provenance>
   <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Printed document date 2025-11-30; Ministry listing Under Review" role="official-reference"/>
   <leg:transcriptionSource uri="https://law.legum.pk/Penal-Code/" retrieved="2026-12-28" role="searchable-secondary-transcription" warning="This digital edition is undergoing a provision-by-provision review; other transcription, amendment and territorial differences may remain."/>
-  <leg:verification>Working text transcribed from the searchable secondary edition and checked against the corresponding Chapter IV text in the official Ministry PDF (PDF pages 44–52). This is a source comparison, not independent legal verification, Gazette amendment verification, or proof of current law. Differences in typography, punctuation, lineation and amendment-note presentation remain subject to editorial review. Source-note anchors and their full footnote apparatus are not encoded in this interim batch.</leg:verification>
+  <leg:verification>Working text transcribed from the searchable secondary edition and checked against the corresponding Chapter IV text in the official Ministry PDF (PDF pages 44–52). This is a source comparison, not independent legal verification, Gazette amendment verification, or proof of current law. Differences in typography, punctuation and lineation remain subject to editorial review. The Chapter IV source-note anchor identified on PDF page 46 is now represented structurally below; no other footnote apparatus was found within the Chapter IV page range in this PDF extraction.</leg:verification>
+  <leg:sourceNotes>
+   <leg:sourceNote id="1" marker="1" source="officialSource" page="46">Subs. by Act X (Second Amdt.) of 2016, s. 2 and 3.</leg:sourceNote>
+  </leg:sourceNotes>
  </leg:provenance>
  <leg:chapter number="IV" title="GENERAL EXCEPTIONS">
   <leg:section number="76"><leg:title>Act done by a person bound, or by mistake of fact believing himself bound, by law.</leg:title><leg:body>
@@ -37,10 +40,10 @@
     <leg:illustration label="(b)">A, in a great fire, pulls down houses in order to prevent the conflagration from spreading. He does this with the intention in good faith of saving human life or property. Here, if it be found that the harm to be prevented was of such a nature and so imminent as to excuse A’s act, A is not guilty of the offence.</leg:illustration>
    </leg:illustrations>
   </leg:body></leg:section>
-  <leg:section number="82"><leg:title>Act of child under ten years of age.</leg:title><leg:body>
+  <leg:section number="82" sourceNote="1"><leg:title>Act of child under ten years of age.</leg:title><leg:body>
    <leg:p>Nothing is an offence which is done by a child under ten years of age.</leg:p>
   </leg:body></leg:section>
-  <leg:section number="83"><leg:title>Act of a child above ten and under fourteen of immature understanding.</leg:title><leg:body>
+  <leg:section number="83" sourceNote="1"><leg:title>Act of a child above ten and under fourteen of immature understanding.</leg:title><leg:body>
    <leg:p>Nothing is an offence which is done by a child above ten years of age and under fourteen, who has not attained sufficient maturity of understanding to judge of the nature and consequences of his conduct on that occasion.</leg:p>
   </leg:body></leg:section>
   <leg:section number="84"><leg:title>Act of a person of unsound mind.</leg:title><leg:body>
