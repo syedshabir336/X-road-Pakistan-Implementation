@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pk:InstrumentRecord xmlns:pk="urn:pakistan-code:profile:1.0" profileVersion="1.0">
+  <pk:PlatformId>PK-ICT-DEMO-0001</pk:PlatformId>
+  <pk:OfficialTitle>Demonstration ICT Instrument Delta</pk:OfficialTitle>
+  <pk:Jurisdiction>islamabad-capital-territory</pk:Jurisdiction>
+  <pk:InstrumentClass>order</pk:InstrumentClass>
+  <pk:IssuingAuthority>Demonstration ICT authority — fictional test fixture</pk:IssuingAuthority>
+  <pk:Manifestation kind="official-html">
+    <pk:Language>en</pk:Language>
+    <pk:SourceUri>https://example.invalid/fixtures/ict-synthetic.xml</pk:SourceUri>
+  </pk:Manifestation>
+  <pk:Lifecycle status="unverified" verified="false"/>
+  <pk:EditorialNote>Fictional conformance fixture only; not legislation or official government data.</pk:EditorialNote>
+</pk:InstrumentRecord>
