@@ -111,3 +111,39 @@ def test_readiness_returns_generic_unavailable_when_database_fails(client):
     assert response.status_code == 503
     assert response.json() == {"detail": "Service is not ready."}
     assert "sensitive connection detail" not in response.text
+
+
+def test_requests_receive_server_generated_correlation_id(client):
+    first = client.get("/health/live", headers={"X-Request-ID": "caller-controlled"})
+    second = client.get("/health/live")
+    first_id = first.headers["x-request-id"]
+    second_id = second.headers["x-request-id"]
+    assert first_id != "caller-controlled"
+    assert first_id != second_id
+    import uuid
+    assert str(uuid.UUID(first_id)) == first_id
+    assert str(uuid.UUID(second_id)) == second_id
+
+
+def test_access_log_is_structured_and_excludes_query_and_identity_data(client, caplog):
+    import json
+    import logging
+
+    caplog.set_level(logging.INFO, logger="islamabad_police.api")
+    response = client.get(
+        "/api/v1/citizen/services?secret-query-marker=do-not-log",
+        headers={"Authorization": "Bearer identity-secret-marker"},
+    )
+    assert response.status_code == 200
+    entries = [
+        json.loads(record.message)
+        for record in caplog.records
+        if record.name == "islamabad_police.api" and record.message.startswith("{")
+    ]
+    assert entries
+    entry = entries[-1]
+    assert entry["event"] == "http_request"
+    assert entry["route"] == "/api/v1/citizen/services"
+    assert entry["status_code"] == 200
+    assert "do-not-log" not in caplog.text
+    assert "identity-secret-marker" not in caplog.text
