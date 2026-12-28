@@ -1,3 +1,5 @@
+import hashlib
+import json
 import os
 import sys
 import tempfile
@@ -15,7 +17,7 @@ os.environ["LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP"] = '{"NCCIA-TEST-SUBSYSTEM"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient
-from app.main import app, startup
+from app.main import AuditEvent, SessionLocal, app, startup
 
 # TestClient does not run ASGI lifespan unless used as a context manager.
 # Initialise the isolated test database explicitly so tests can share one client.
@@ -81,6 +83,69 @@ def test_transport_purpose_must_match_body():
     response = client.post(
         "/api/v1/records/FIA-SYN-0001/disclosure",
         headers=headers,
+        json={
+            "agency_case_ref": "NCCIA-CASE-SYN-001",
+            "legal_authority_ref": "SYNTHETIC-AUTHORITY-001",
+            "purpose": "RELATED_INVESTIGATION",
+            "requested_fields": ["record_ref"],
+        },
+    )
+    assert response.status_code == 403
+
+
+
+def test_disclosure_is_audited_with_digest_link():
+    with SessionLocal() as db:
+        events = db.query(AuditEvent).order_by(AuditEvent.sequence).all()
+        assert events
+        previous = "GENESIS"
+        for event in events:
+            assert event.previous_digest == previous
+            payload = {
+                "event_id": event.event_id,
+                "actor": event.actor,
+                "consumer_agency": event.consumer_agency,
+                "action": event.action,
+                "record_ref": event.record_ref,
+                "purpose": event.purpose,
+                "legal_authority_ref": event.legal_authority_ref,
+                "agency_case_ref": event.agency_case_ref,
+                "field_scope": json.loads(event.field_scope),
+                "occurred_at": event.occurred_at.isoformat(),
+                "previous_digest": event.previous_digest,
+            }
+            expected = hashlib.sha256(
+                json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest()
+            assert event.digest == expected
+            previous = event.digest
+
+
+def test_missing_demo_officer_is_denied():
+    response = client.post(
+        "/api/v1/records/FIA-SYN-0001/disclosure",
+        headers={
+            "X-Road-Client": "NCCIA-TEST-SUBSYSTEM",
+            "X-Road-Purpose": "RELATED_INVESTIGATION",
+        },
+        json={
+            "agency_case_ref": "NCCIA-CASE-SYN-001",
+            "legal_authority_ref": "SYNTHETIC-AUTHORITY-001",
+            "purpose": "RELATED_INVESTIGATION",
+            "requested_fields": ["record_ref"],
+        },
+    )
+    assert response.status_code == 401
+
+
+def test_unregistered_consumer_is_denied():
+    response = client.post(
+        "/api/v1/records/FIA-SYN-0001/disclosure",
+        headers={
+            "X-Road-Client": "UNKNOWN-SUBSYSTEM",
+            "X-Road-Purpose": "RELATED_INVESTIGATION",
+            "X-Demo-Actor": "synthetic-authorised-officer",
+        },
         json={
             "agency_case_ref": "NCCIA-CASE-SYN-001",
             "legal_authority_ref": "SYNTHETIC-AUTHORITY-001",
