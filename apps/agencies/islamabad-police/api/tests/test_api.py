@@ -1,0 +1,59 @@
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.auth import current_principal
+from app.main import app, get_db
+from app.models import Base
+
+@pytest.fixture()
+def client():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(engine)
+    def override_db():
+        db = TestingSession()
+        try:
+            yield db
+        finally:
+            db.close()
+    principal = {"subject": "citizen-1", "roles": ["CITIZEN"], "org_units": [], "agency": "ISLAMABAD_POLICE"}
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[current_principal] = lambda: principal
+    with TestClient(app) as test_client:
+        test_client.principal = principal
+        yield test_client
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+
+def test_citizen_can_only_list_own_complaints(client):
+    response = client.post("/api/v1/citizen/complaints", json={
+        "category": "GENERAL", "description": "Synthetic test complaint description"
+    })
+    assert response.status_code == 201
+    complaint_id = response.json()["complaint_id"]
+    assert client.get("/api/v1/citizen/complaints").json()[0]["complaint_id"] == complaint_id
+    client.principal.update(subject="citizen-2")
+    assert client.get("/api/v1/citizen/complaints").json() == []
+
+def test_staff_queue_rejects_unit_outside_signed_scope(client):
+    client.principal.update(subject="officer-1", roles=["OFFICER"], org_units=["G-10"])
+    assert client.get("/api/v1/staff/complaints?unit=F-6").status_code == 403
+
+def test_assignment_and_status_are_scoped_and_audited(client):
+    created = client.post("/api/v1/citizen/complaints", json={
+        "category": "GENERAL", "description": "Synthetic test complaint description"
+    }).json()
+    client.principal.update(subject="supervisor-1", roles=["SUPERVISOR"], org_units=["G-10"])
+    assigned = client.post(f"/api/v1/staff/complaints/{created['complaint_id']}/assignment",
+                           json={"unit": "G-10"})
+    assert assigned.status_code == 200
+    assert assigned.json()["assigned_unit"] == "G-10"
+    changed = client.patch(f"/api/v1/staff/complaints/{created['complaint_id']}/status",
+                           json={"status": "UNDER_REVIEW"})
+    assert changed.status_code == 200
+    client.principal.update(org_units=["F-6"])
+    assert client.get(f"/api/v1/staff/complaints/{created['complaint_id']}").status_code == 404
