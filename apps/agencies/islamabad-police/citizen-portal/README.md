@@ -26,4 +26,4 @@ Open `http://localhost:8080`.
 
 The production portal must use a separately approved OIDC provider and same-origin backend/API gateway. The browser must never be trusted for authorization. Citizen access must be scoped to the authenticated subject and server-side ownership checks. Uploads require malware scanning, file-type and size allowlists, encrypted object storage, retention controls and audited access.
 
-See [portal implementation specification](../../../../../../docs/islamabad-police-portals-implementation.md) for the target workflows, API and security requirements.
+See [portal implementation specification](../../../../docs/islamabad-police-portals-implementation.md) for the target workflows, API and security requirements.
