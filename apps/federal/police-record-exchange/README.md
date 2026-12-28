@@ -14,6 +14,10 @@ pytest -q
 
 The synthetic demo mode accepts only the fixed demo actor names in tests and must never be enabled on a shared, staging, internet-facing, or production deployment. Use fictional references only.
 
+## Source-agency review dashboard
+
+Run the service and open `/review` through the trusted agency X-Road gateway. A source-agency disclosure officer can load the pending queue, select the exact fields to disclose, enter a reason, and approve, partially approve, or deny. The dashboard uses the authenticated OIDC token for API calls; the gateway must inject the trusted `X-Road-Client` and `X-Road-Purpose` headers. It is a minimal operational UI, not a substitute for agency identity governance or a security review.
+
 ## Security boundary
 
 - Production requests fail closed unless an OIDC issuer, RS256 JWKS endpoint, audience, and trusted X-Road client-to-agency map is configured.
