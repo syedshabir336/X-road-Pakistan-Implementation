@@ -2,7 +2,8 @@ import os
 import uuid
 from datetime import datetime, timezone
 from fastapi import Depends, FastAPI, HTTPException, Query
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from .auth import require_role
 from .models import Complaint, ComplaintEvent
@@ -33,8 +34,25 @@ def _event(db: Session, complaint_id: str, actor: str, event_type: str,
         actor_subject=actor, event_type=event_type, from_status=from_status,
         to_status=to_status, note=note))
 
+@app.get("/health/live")
+def liveness():
+    # Process-only check; deliberately does not depend on the database.
+    return {"status": "ok"}
+
+
+@app.get("/health/ready")
+def readiness(db: Session = Depends(get_db)):
+    # Keep dependency failures generic; never expose database URLs or driver errors.
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Service is not ready.") from exc
+    return {"status": "ready"}
+
+
 @app.get("/health")
 def health():
+    # Backwards-compatible process liveness endpoint.
     return {"status": "ok", "agency": "ISLAMABAD_POLICE", "mode": "non-operational-foundation"}
 
 @app.get("/api/v1/citizen/services")
