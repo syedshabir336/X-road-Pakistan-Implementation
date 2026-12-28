@@ -14,6 +14,8 @@ A citizen-facing legislative information and discovery platform, inspired by the
 - English and Urdu presentation fields; language availability is recorded per manifestation rather than assumed.
 - Explicit separation between enacted text, editorial consolidation, amendment events and non-authoritative editorial annotations.
 
+Other sample catalogue entries and all jurisdiction XML fixtures remain fictional; only the Pakistan Penal Code source-linked metadata and the explicitly unreviewed PPC staging batch are presented as source-derived.
+
 The portal remains a proof-of-concept catalogue. It has no API, database, automated document ingestion, amendment engine, official source feed, authentication or publication workflow. The Pakistan Penal Code entry is **metadata plus a link to the official source**, accompanied by one limited staging batch; it is not a complete conversion of the Act into CLML. The companion XSD validates Pakistan profile metadata only; the separate legislation staging XSD validates the project's interim batch format, not CLML. Do not rely on this prototype for legal advice or compliance.
 
 ## Pakistan Penal Code source record
