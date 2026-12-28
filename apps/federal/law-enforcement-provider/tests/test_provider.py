@@ -15,8 +15,11 @@ os.environ["LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP"] = '{"NCCIA-TEST-SUBSYSTEM"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient
-from app.main import app
+from app.main import app, startup
 
+# TestClient does not run ASGI lifespan unless used as a context manager.
+# Initialise the isolated test database explicitly so tests can share one client.
+startup()
 client = TestClient(app)
 
 
