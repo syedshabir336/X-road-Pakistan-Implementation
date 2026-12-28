@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import tempfile
+from datetime import timezone
 from pathlib import Path
 
 # Configure isolated synthetic service before importing the application.
@@ -111,7 +112,7 @@ def test_disclosure_is_audited_with_digest_link():
                 "legal_authority_ref": event.legal_authority_ref,
                 "agency_case_ref": event.agency_case_ref,
                 "field_scope": json.loads(event.field_scope),
-                "occurred_at": event.occurred_at.isoformat(),
+                "occurred_at": (event.occurred_at.replace(tzinfo=timezone.utc) if event.occurred_at.tzinfo is None else event.occurred_at).isoformat(),
                 "previous_digest": event.previous_digest,
             }
             expected = hashlib.sha256(
