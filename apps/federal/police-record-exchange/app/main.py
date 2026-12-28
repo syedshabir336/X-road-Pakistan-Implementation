@@ -27,7 +27,7 @@ DATABASE = os.getenv("POLICE_EXCHANGE_DATABASE_URL", "sqlite:///./police_exchang
 OIDC_ISSUER = os.getenv("POLICE_EXCHANGE_OIDC_ISSUER", "")
 OIDC_AUDIENCE = os.getenv("POLICE_EXCHANGE_OIDC_AUDIENCE", "pakistan-police-record-exchange")
 OIDC_JWKS_URL = os.getenv("POLICE_EXCHANGE_OIDC_JWKS_URL", "")
-XROAD_CLIENTS = set(filter(None, os.getenv("POLICE_EXCHANGE_ALLOWED_XROAD_CLIENTS", "").split(",")))
+XROAD_CLIENT_AGENCY_MAP = json.loads(os.getenv("POLICE_EXCHANGE_XROAD_CLIENT_AGENCY_MAP", "{}"))
 DEMO = os.getenv("POLICE_EXCHANGE_ALLOW_SYNTHETIC_DEMO", "false").lower() == "true"
 
 if AGENCY not in AGENCIES:
@@ -159,9 +159,9 @@ def actor_context(authorization: str | None = Header(default=None), x_demo_actor
 
 def require_xroad(x_road_client: str = Header(alias="X-Road-Client"),
                   x_road_purpose: str = Header(alias="X-Road-Purpose")):
-    if not XROAD_CLIENTS:
-        raise HTTPException(503, "Trusted X-Road ingress allow-list is not configured.")
-    if x_road_client not in XROAD_CLIENTS or not x_road_purpose.strip():
+    if not XROAD_CLIENT_AGENCY_MAP:
+        raise HTTPException(503, "Trusted X-Road client-to-agency map is not configured.")
+    if x_road_client not in XROAD_CLIENT_AGENCY_MAP or XROAD_CLIENT_AGENCY_MAP[x_road_client] not in AGENCIES or not x_road_purpose.strip():
         raise HTTPException(403, "X-Road client or purpose is not authorised.")
     return x_road_client
 
@@ -188,7 +188,8 @@ def request_disclosure(fir_reference: str, body: DisclosureRequest,
     officer = actor.get("sub")
     if not isinstance(officer, str) or not officer or body.requesting_officer_ref != officer:
         raise HTTPException(403, "Requesting officer must match the authenticated human identity.")
-    if body.issuing_agency != AGENCY or actor.get("agency") not in AGENCIES or actor.get("agency") == AGENCY:
+    if (body.issuing_agency != AGENCY or actor.get("agency") not in AGENCIES
+        or actor.get("agency") == AGENCY or actor.get("agency") != XROAD_CLIENT_AGENCY_MAP[client]):
         raise HTTPException(403, "Only an authenticated officer of a distinct requesting agency may request this source record.")
     with connect() as db:
         existing = db.execute("SELECT * FROM disclosure_requests WHERE idempotency_key=?", (idempotency_key,)).fetchone()
@@ -243,8 +244,10 @@ def decide(request_id: str, body: Decision, client: str = Depends(require_xroad)
         raise HTTPException(403, "Source officer must match authenticated identity.")
     with connect() as db:
         row = db.execute("SELECT * FROM disclosure_requests WHERE request_id=?", (request_id,)).fetchone()
-        if not row or row["source_agency"] != AGENCY:
+        if not row or row["source_agency"] != AGENCY or XROAD_CLIENT_AGENCY_MAP[client] != AGENCY:
             raise HTTPException(404, "Disclosure request not found.")
+        if actor.get("sub") == row["requester_officer"]:
+            raise HTTPException(403, "Requesting officer cannot approve their own disclosure request.")
         if row["state"] != "PENDING_SOURCE_REVIEW":
             raise HTTPException(409, "Disclosure request already decided.")
         requested = set(json.loads(row["requested_fields"]))
