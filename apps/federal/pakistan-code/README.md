@@ -9,11 +9,12 @@ A citizen-facing legislative information and discovery platform, inspired by the
 - Data-model and XML interchange design based on the reusable structural concepts in Crown Legislation Markup Language (CLML).
 - A versioned Pakistan companion metadata XSD in `schemas/pakistan-profile.xsd`, with offline positive and negative XML conformance fixtures.
 - A source-linked Pakistan Penal Code, 1860 catalogue entry and companion metadata record at `data/pakistan-penal-code-1860.xml`. The record links to the Ministry of Law and Justice's English PDF and preserves its "Under Review" status.
+- PPC Chapter I sections 1–5 transcribed as the first explicitly unreviewed structured batch at `data/ppc-batches/chapter-01-sections-001-005.xml`, validated against a separate staging schema.
 - Clear provenance, version, commencement, amendment and legal-status fields in the proposed data contract.
 - English and Urdu presentation fields; language availability is recorded per manifestation rather than assumed.
 - Explicit separation between enacted text, editorial consolidation, amendment events and non-authoritative editorial annotations.
 
-The portal remains a proof-of-concept catalogue. It has no API, database, automated document ingestion, amendment engine, official source feed, authentication or publication workflow. The Pakistan Penal Code entry is **metadata plus a link to the official source**, not a conversion of the complete Act into CLML or another full-text legislative schema. The companion XSD validates Pakistan profile metadata only; it does not validate CLML legislative documents. Do not rely on this prototype for legal advice or compliance.
+The portal remains a proof-of-concept catalogue. It has no API, database, automated document ingestion, amendment engine, official source feed, authentication or publication workflow. The Pakistan Penal Code entry is **metadata plus a link to the official source**, accompanied by one limited staging batch; it is not a complete conversion of the Act into CLML. The companion XSD validates Pakistan profile metadata only; the separate legislation staging XSD validates the project's interim batch format, not CLML. Do not rely on this prototype for legal advice or compliance.
 
 ## Pakistan Penal Code source record
 
@@ -23,26 +24,30 @@ The portal remains a proof-of-concept catalogue. It has no API, database, automa
 - Promulgation date shown by the Ministry's catalogue: 6 October 1860.
 - Source status: **Under Review**. The Ministry's disclaimer says its website content is for information purposes and directs users to relevant Gazette notifications where there is doubt.
 - The metadata XML deliberately records lifecycle status as `unverified` and `verified="false"`. No current-in-force assertion, Gazette citation, amendment completeness claim, commencement verification or source-file checksum is made.
-- The source PDF is linked, not copied into this repository. The document's full text has not yet been converted into CLML or independently validated section-by-section.
+- The source PDF is linked, not copied into this repository. The official copy used for cross-reference in this project is labelled last amended 16 February 2017; a searchable secondary transcription says it reflects a 2025 amendment but also warns that its provision-by-provision review is ongoing. These are distinct source versions and must not be conflated.
+- Batch 1 covers only Chapter I, sections 1–5. Its transcription is machine-assisted from the searchable secondary page and remains unreviewed. Source-note anchors and explicit omitted subparagraphs/illustrations are retained; footnote contents and Gazette amendment verification remain outstanding.
 
 ## Legal and data-source safeguards
 
 - The upstream CLML schema is reusable under the Open Government Licence v3.0 (OGL v3.0), according to the official legislation.gov.uk reuse statement. Any redistributed CLML schema files or adaptations must retain Crown copyright/source attribution, link to OGL v3.0, and identify changes.
 - CLML was designed for UK legislation. It is used here as an interoperability/structural foundation only; it is not treated as a complete Pakistan legal ontology. Pakistan-specific jurisdiction, issuing authority, gazette citation, assent, commencement, territorial extent, language, amendment and legal-status semantics must be modelled explicitly.
-- CLML 2.6 is pinned in `schemas/README.md`, but the complete upstream schema distribution is **not yet vendored**. Its modular include/import graph and all third-party components must be inventoried and licence-reviewed before copying. The current CI validates only the separate Pakistan metadata profile.
+- CLML 2.6 is pinned in `schemas/README.md`, but the complete upstream schema distribution is **not yet vendored**. Its modular include/import graph and all third-party components must be inventoried and licence-reviewed before copying. The current CI validates only the separate Pakistan metadata profile and the project's interim PPC staging format.
 - Required attribution for copied or adapted CLML material is recorded in `docs/clml-licensing-and-pakistan-profile.md`. Do not copy UK legislation content as if it were Pakistani law.
 - Pakistan legislative texts and Gazette reproductions must be sourced from the relevant official authority and reviewed for applicable Pakistani copyright, publication and reuse terms. The UK OGL does not license Pakistani source material.
 - Never present a generated or consolidated text as authoritative. Each text must retain its source, publication citation, source file checksum, ingest timestamp, version basis, and review status.
 
-## Validate the Pakistan metadata profile
+## Validate the Pakistan metadata profile and PPC staging batch
 
 From the repository root, install `xmllint` (provided by the `libxml2-utils` package on Ubuntu/Debian) and run:
 
 ```sh
 sh apps/federal/pakistan-code/schemas/validate-fixtures.sh
+xmllint --noout apps/federal/pakistan-code/schemas/legislation-staging.xsd
+xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd \
+  apps/federal/pakistan-code/data/ppc-batches/chapter-01-sections-001-005.xml
 ```
 
-The fixture set includes fictional records for all eight configured jurisdictions, the Pakistan Penal Code metadata record, and one deliberately invalid jurisdiction. It tests the Pakistan companion metadata XSD, not CLML XML.
+The fixture set includes fictional records for all eight configured jurisdictions, the Pakistan Penal Code metadata record, and one deliberately invalid jurisdiction. The PPC batch check validates only the interim chapter/section staging format, not CLML XML.
 
 ## Suggested local preview
 
@@ -63,12 +68,14 @@ The official Ministry PDF currently linked in the catalogue is 179 pages and car
 A page-preserving extraction utility is provided for a locally obtained, rights-cleared copy of the PDF:
 
 ```sh
-python apps/federal/pakistan-code/tools/extract_ppc_source.py /path/to/pakistan-penal-code.pdf \\
+python apps/federal/pakistan-code/tools/extract_ppc_source.py /path/to/pakistan-penal-code.pdf \
   --output /path/to/ppc-source-extraction.xml
-xmllint --noout --schema apps/federal/pakistan-code/schemas/source-extraction.xsd \\
+xmllint --noout --schema apps/federal/pakistan-code/schemas/source-extraction.xsd \
   /path/to/ppc-source-extraction.xml
 ```
 
 This creates a staging XML document in `urn:pakistan-code:source-extraction:0.1`, preserving page and line order. It is deliberately **not CLML**, not the Pakistan metadata profile, and not a semantic conversion into chapters/sections. Each output is marked machine-extracted and unreviewed. The source PDF must be retained and compared page-by-page; footnotes, amendment notes, omissions, repeals, tables and OCR/layout errors need editorial verification before a legislative XML conversion can be accepted.
 
-The complete text conversion remains pending. The repository does not yet contain a full-text CLML-compatible schema, a rights-cleared CLML dependency closure, or a verified consolidated PPC text. Do not publish the staging extraction as law.
+Batch 1 uses a separate interim schema in `schemas/legislation-staging.xsd` and is likewise **not CLML**. The next batches should follow the same narrow, source-cited, unreviewed convention, with independent collation against the official PDF and Gazette materials before any legal publication.
+
+The complete text conversion remains pending. The repository does not yet contain a full-text CLML-compatible schema, a rights-cleared CLML dependency closure, or a verified consolidated PPC text. Do not publish staging batches as law.
