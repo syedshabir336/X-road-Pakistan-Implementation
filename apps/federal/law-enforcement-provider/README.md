@@ -31,6 +31,10 @@ pytest -q
 
 Synthetic mode seeds one fictional record and one explicit source-approved disclosure grant. Never enable synthetic demo mode in staging or production.
 
+## Compose security defaults
+
+The optional Compose overlay now defaults synthetic demo mode to **off**. To run the deliberately fictional local demo, set `LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO=true` in a local, untracked `.env` file. Do not use that setting in staging or production. Starting the Security Server sidecars also requires a unique, locally managed `XROAD_TOKEN_PIN`; Compose intentionally fails rather than supplying a published default PIN. Never commit real secrets.
+
 ## X-Road integration
 
 Publish `/xroad/openapi.json` from the agency's provider Security Server as an OpenAPI 3 REST service. Register the service under that agency's subsystem and grant consumer subsystem ACLs through the Security Server. The service expects the trusted ingress to inject `X-Road-Client` and the locally governed `X-Road-Purpose` header, stripping any caller-supplied copies. The API must not be directly exposed to the public Internet.
