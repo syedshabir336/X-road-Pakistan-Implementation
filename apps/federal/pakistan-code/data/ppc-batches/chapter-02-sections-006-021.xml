@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+ instrument="PK-FED-ACT-1860-XLV" batch="PPC-CH02-006-021"
+ status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
+ <leg:provenance>
+  <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Last Amended on 2017-02-16" role="official-reference"/>
+  <leg:transcriptionSource uri="https://law.legum.pk/Penal-Code/" retrieved="2026-12-28" role="searchable-secondary-transcription" warning="This digital edition is undergoing a provision-by-provision review; other transcription, amendment and territorial differences may remain."/>
+  <leg:verification>Not independently checked line-by-line against the official PDF or Gazette amendments. Not a verified consolidation and not a statement of current law.</leg:verification>
+ </leg:provenance>
+ <leg:chapter number="II" title="GENERAL EXPLANATIONS">
+  <leg:section number="6"><leg:title>Definitions in the Code to be understood subject to exceptions.</leg:title><leg:body>
+   <leg:p>Throughout this Code every definition of an offence, every penal provision and every illustration of every such definition or penal provision, shall be understood subject to the exceptions contained in the chapter entitled "General Exceptions," though those exceptions are not repeated in such definition, penal provision or illustration.</leg:p>
+   <leg:p>Illustration (a): The sections in this Code, which contain definitions of offences, do not express that a child under seven years of age cannot commit such offences; but the definitions are to be understood subject to the general exception which provides that nothing shall be an offence which is done by a child under seven years of age.</leg:p>
+   <leg:p>Illustration (b): A, a police officer, without warrant, apprehends Z who has committed murder. Here A is not guilty of the offence of wrongful confinement; for he was bound by law to apprehend Z, and, therefore, the case falls within the general exception which provides that nothing is an offence which is done by a person who is bound by law to do it.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="7"><leg:title>Sense of expression once explained.</leg:title><leg:body><leg:p>Every expression which is explained in any part of this Code is used in every part of this Code in conformity with the explanation.</leg:p></leg:body></leg:section>
+  <leg:section number="8"><leg:title>Gender.</leg:title><leg:body><leg:p>The pronoun "he" and its derivatives are used of any person, whether male or female.</leg:p></leg:body></leg:section>
+  <leg:section number="9"><leg:title>Number.</leg:title><leg:body><leg:p>Unless the contrary appears from the context, words importing the singular number include the plural number, and words importing the plural number include the singular number.</leg:p></leg:body></leg:section>
+  <leg:section number="10"><leg:title>"Man", "Woman".</leg:title><leg:body><leg:p>The word "man" denotes a male human being of any age; the word "woman" denotes a female human being of any age.</leg:p></leg:body></leg:section>
+  <leg:section number="11"><leg:title>"Person".</leg:title><leg:body><leg:p>The word "person" includes any Company or Association, or body of persons, whether incorporated or not.</leg:p></leg:body></leg:section>
+  <leg:section number="12"><leg:title>"Public".</leg:title><leg:body><leg:p>The word "public" includes any class of the public or any community.</leg:p></leg:body></leg:section>
+  <leg:section number="13" status="omitted"><leg:title>Definition of "Queen".</leg:title><leg:body><leg:p>[Omitted by A.O., 1961, Art. 2 and Sch. (w.e.f. the 23rd March, 1956).]</leg:p></leg:body></leg:section>
+  <leg:section number="14"><leg:title>"Servant of the State".</leg:title><leg:body><leg:p>The words "servant of the State" denote all officers or servants continued, appointed or employed in Pakistan, by or under the authority of the Federal Government or any Provincial Government.</leg:p></leg:body></leg:section>
+  <leg:section number="15" status="repealed"><leg:title>Definition of "British India".</leg:title><leg:body><leg:p>[Repealed by A.O., 1937.]</leg:p></leg:body></leg:section>
+  <leg:section number="16" status="repealed"><leg:title>Definition of "Government of India".</leg:title><leg:body><leg:p>[Repealed by A.O., 1937.]</leg:p></leg:body></leg:section>
+  <leg:section number="17"><leg:title>"Government".</leg:title><leg:body><leg:p>The word "Government" denotes the person or persons authorized by law to administer executive Government in Pakistan, or in any part thereof.</leg:p></leg:body></leg:section>
+  <leg:section number="18" status="repealed"><leg:title>Definition of "Presidency".</leg:title><leg:body><leg:p>[Repealed by A.O., 1937.]</leg:p></leg:body></leg:section>
+  <leg:section number="19"><leg:title>"Judge".</leg:title><leg:body>
+   <leg:p>The word "Judge" denotes not only every person who is officially designated as a Judge, but also every person—</leg:p>
+   <leg:p>(a) who is empowered by law to give, in any legal proceeding, civil or criminal, a definitive judgment, or a judgment which, if not appealed against, would be definitive, or a judgment which, if confirmed by some other authority, would be definitive; or</leg:p>
+   <leg:p>(b) who is one of a body of persons, which body of persons is empowered by law to give such a judgment.</leg:p>
+   <leg:p>Illustrations: (a) Omitted. (b) A Magistrate exercising jurisdiction in respect of a charge on which he has power to sentence to fine or imprisonment with or without appeal, is a Judge. (c) Repealed. (d) Omitted.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="20"><leg:title>"Court of Justice".</leg:title><leg:body><leg:p>The words "Court of Justice" denote a Judge who is empowered by law to act judicially alone, or a body of Judges which is empowered by law to act judicially as a body, when such Judge or body of Judges is acting judicially. [Illustration omitted.]</leg:p></leg:body></leg:section>
+  <leg:section number="21"><leg:title>"Public servant".</leg:title><leg:body>
+   <leg:p>The words "public servant" denote a person falling under any of the descriptions hereinafter following, namely:—</leg:p>
+   <leg:p>First: Omitted.</leg:p>
+   <leg:p>Second: Every Commissioned Officer in the Military, Naval or Air Forces of Pakistan while serving under the Federal Government or any Provincial Government.</leg:p>
+   <leg:p>Third: Every Judge.</leg:p>
+   <leg:p>Fourth: Every officer of a Court of Justice whose duty it is, as such officer, to investigate or report on any matter of law or fact, or to make, authenticate, or keep any document, or to take charge or dispose of any property, or to execute any judicial process, or to administer any oath, or to interpret, or to preserve order in the Court; and every person specially authorized by a Court of Justice to perform any of such duties.</leg:p>
+   <leg:p>Fifth: Every juryman, assessor, or member of a panchayat assisting a Court of Justice or public servant.</leg:p>
+   <leg:p>Sixth: Every arbitrator or other person to whom any cause or matter has been referred for decision or report by any Court of Justice, or by any other competent public authority.</leg:p>
+   <leg:p>Seventh: Every person who holds any office by virtue of which he is empowered to place or keep any person in confinement.</leg:p>
+   <leg:p>Eighth: Every officer of the Government whose duty it is, as such officer, to prevent offences, to give information of offences, to bring offenders to justice, or to protect the public health, safety or convenience.</leg:p>
+   <leg:p>Ninth: Every officer whose duty it is, as such officer, to take, receive, keep or expend any property on behalf of the Government, or to make any survey, assessment or contract on behalf of the Government, or to execute any revenue process, or to investigate, or to report, on any matter affecting the pecuniary interests of the Government, or to make, authenticate or keep any document relating to the pecuniary interests of the Government, or to prevent the infraction of any law for the protection of the pecuniary interests of the Government, and every officer in the service or pay of the Government or remunerated by fees or commission for the performance of any public duty.</leg:p>
+   <leg:p>Tenth: Every officer whose duty it is, as such officer, to take, receive, keep or expend any property, to make any survey or assessment or to levy any rate or tax for any secular common purpose of any village, town or district, or to make, authenticate or keep any document for the ascertaining of the rights of the people of any village, town or district.</leg:p>
+   <leg:p>Eleventh: Every person who holds any office in virtue of which he is empowered to prepare, publish, maintain or revise an electoral roll or to conduct an election or part of an election.</leg:p>
+   <leg:p>Illustration: A Municipal Commissioner is a public servant.</leg:p>
+   <leg:p>Explanation 1: Persons falling under any of the above descriptions are public servants, whether appointed by the Government or not.</leg:p>
+   <leg:p>Explanation 2: Wherever the words "public servant" occur, they shall be understood of every person who is in actual possession of the situation of a public servant, whatever legal defect there may be in his right to hold that situation.</leg:p>
+   <leg:p>Explanation 3: The word "election" denotes an election for the purpose of selecting members of any legislative, municipal or other public authority, of whatever character, the method of selection to which is by, or under, any law prescribed as by election.</leg:p>
+  </leg:body></leg:section>
+ </leg:chapter>
+ <leg:editorialNote>Batch covers Chapter II sections 6–21. Omitted and repealed section markers and illustrations are retained. Superscript source-note anchors and full amendment footnotes are not yet encoded. Text is machine-assisted from the searchable secondary transcription and must be collated against the official source PDF and Gazette amendments. This staging XML is not CLML and is not approved for legal reliance.</leg:editorialNote>
+</leg:legislationBatch>
