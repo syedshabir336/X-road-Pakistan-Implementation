@@ -255,3 +255,19 @@ def test_evidence_upload_boundary_fails_before_storage_if_audit_unavailable():
                         evidence_key="evidence-3")
     assert not storage.quarantine
     assert not storage.clean
+
+
+def test_evidence_upload_boundary_fails_closed_on_malformed_principal_roles():
+    storage = MemoryStorage()
+    audit = RecordingAudit()
+    boundary = EvidenceUploadBoundary(
+        EvidenceIntakeService(storage, Scanner(), enabled=True),
+        StrictEvidenceUploadAuthorizer(), audit
+    )
+    malformed = applicant_principal(roles=None)
+    with pytest.raises(EvidenceUploadDenied):
+        boundary.intake([b"%PDF-1.7 synthetic"], principal=malformed,
+                        media_type="application/pdf", filename="sample.pdf",
+                        evidence_key="evidence-malformed")
+    assert not storage.quarantine
+    assert not audit.events

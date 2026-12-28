@@ -162,7 +162,10 @@ class StrictEvidenceUploadAuthorizer:
     """Default policy: owning applicant or Balochistan Registrar with explicit scope."""
 
     def authorize(self, principal: EvidenceUploadPrincipal) -> bool:
-        if not principal.actor_id or not principal.application_id:
+        if (not isinstance(principal.actor_id, str) or not principal.actor_id.strip()
+                or not isinstance(principal.application_id, str) or not principal.application_id.strip()
+                or not isinstance(principal.roles, (tuple, list))
+                or any(not isinstance(role, str) for role in principal.roles)):
             return False
         roles = set(principal.roles)
         is_owner = (
