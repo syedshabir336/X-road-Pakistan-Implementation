@@ -97,3 +97,19 @@ Both carry official-PDF and secondary-transcription provenance and are marked ma
 - `data/ppc-batches/chapter-03-sections-053-075.xml` — Chapter III, sections 53–75, including explicit omitted/repealed states for sections 56, 58–59 and 61–62, and the omitted clause in section 75.
 - This batch is machine-transcribed from the searchable secondary edition and remains unreviewed. The wording/illustrations in sections 69 and 71 are explicitly condensed or normalized and must be replaced by verbatim, source-checked text. Footnote apparatus and Gazette amendment history remain outstanding.
 - The staging schema allows an explicit status on section records so omitted/repealed provisions can be represented without inventing operative text. This schema change does not make the text legally verified.
+
+
+## PPC Chapter IV transcription batch
+
+- `data/ppc-batches/chapter-04-sections-076-106.xml` — Chapter IV, General Exceptions, sections 76–106.
+- The batch carries the official Ministry PDF and searchable secondary transcription as separate provenance sources. The working text was compared against the official PDF's Chapter IV pages (PDF pages 44–52); it remains machine-transcribed and unreviewed, not a verified consolidation or statement of current law.
+- The batch retains the available illustrations (including both illustrations in section 76 and the full lettered illustrations in sections 81, 92 and 98), explanations, provisos and enumerated subparagraphs. It records no omitted or repealed numbered section within sections 76–106 because none is marked as such in the consulted editions.
+- Superscript amendment/source-note anchors and their full footnote apparatus are not yet encoded as structured nodes; these require a separate footnote and Gazette-collation pass. The official source is marked **Under Review** by the Ministry, and territorial applicability and amendment completeness are not established.
+- The staging XSD now supports labelled `proviso` elements. CI validates the Chapter IV XML against that interim schema; this validates structure only, not textual accuracy or legal status.
+
+Validate the Chapter IV batch from the repository root with:
+
+```sh
+xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd \
+  apps/federal/pakistan-code/data/ppc-batches/chapter-04-sections-076-106.xml
+```
