@@ -1,7 +1,10 @@
+import json
+import logging
 import os
+import time
 import uuid
 from datetime import datetime, timezone
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -19,6 +22,36 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 app = FastAPI(title="Islamabad Police Citizen and Officer API", version="0.2.0",
               description="Agency-local complaint intake and administrative workflow. Not an FIR registration or legal determination.")
+
+
+logger = logging.getLogger("islamabad_police.api")
+
+
+@app.middleware("http")
+async def request_context_and_safe_access_log(request: Request, call_next):
+    # Always mint the identifier server-side; never trust a caller-supplied value.
+    request_id = str(uuid.uuid4())
+    request.state.request_id = request_id
+    started = time.perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        response.headers["X-Request-ID"] = request_id
+        return response
+    finally:
+        route = request.scope.get("route")
+        route_template = getattr(route, "path", None) or "unmatched"
+        # Do not log query strings, request/response bodies, identity claims or headers.
+        logger.info(json.dumps({
+            "event": "http_request",
+            "request_id": request_id,
+            "method": request.method,
+            "route": route_template,
+            "status_code": status_code,
+            "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+        }, separators=(",", ":"), sort_keys=True))
+
 
 def get_db():
     db = SessionLocal()
