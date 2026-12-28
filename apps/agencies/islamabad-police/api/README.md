@@ -28,7 +28,7 @@ Use readiness for traffic admission and liveness for process supervision. These 
 
 ## Automated security tests
 
-`python -m pytest -q` includes complaint idempotency replay/conflict/scope tests and signed RS256 token tests using an ephemeral test keypair. The suite verifies a valid token and rejects tampered signatures, expired tokens, wrong issuer/audience, wrong agency, malformed identity/scope claims and unconfigured OIDC. The JWKS lookup is stubbed in these unit tests; deployment against the agency-approved identity provider and its live JWKS endpoint remains a separate integration/security acceptance step.
+`python -m pytest -q` includes complaint idempotency replay/conflict/citizen-scope/key-validation/hashed-storage tests and signed RS256 token tests using an ephemeral test keypair. The suite verifies a valid token and rejects tampered signatures, expired tokens, wrong issuer/audience, wrong agency, malformed identity/scope claims and unconfigured OIDC. The JWKS lookup is stubbed in these unit tests; deployment against the agency-approved identity provider and its live JWKS endpoint remains a separate integration/security acceptance step.
 
 ## Local run
 
