@@ -147,3 +147,36 @@ def test_access_log_is_structured_and_excludes_query_and_identity_data(client, c
     assert entry["status_code"] == 200
     assert "do-not-log" not in caplog.text
     assert "identity-secret-marker" not in caplog.text
+
+
+def test_complaint_submission_idempotency_returns_original_result(client):
+    payload = {"category": "GENERAL", "description": "Synthetic retry-safe complaint"}
+    headers = {"Idempotency-Key": "citizen-retry-key-0001"}
+    first = client.post("/api/v1/citizen/complaints", json=payload, headers=headers)
+    retry = client.post("/api/v1/citizen/complaints", json=payload, headers=headers)
+    assert first.status_code == retry.status_code == 201
+    assert retry.json()["complaint_id"] == first.json()["complaint_id"]
+    assert len(client.get("/api/v1/citizen/complaints").json()) == 1
+
+
+def test_idempotency_key_cannot_be_reused_for_different_payload(client):
+    headers = {"Idempotency-Key": "citizen-retry-key-0002"}
+    first = client.post("/api/v1/citizen/complaints", json={
+        "category": "GENERAL", "description": "Synthetic original request body"
+    }, headers=headers)
+    conflict = client.post("/api/v1/citizen/complaints", json={
+        "category": "TRAFFIC", "description": "Different synthetic request body"
+    }, headers=headers)
+    assert first.status_code == 201
+    assert conflict.status_code == 409
+    assert len(client.get("/api/v1/citizen/complaints").json()) == 1
+
+
+def test_idempotency_keys_are_scoped_to_authenticated_citizen(client):
+    headers = {"Idempotency-Key": "citizen-retry-key-0003"}
+    payload = {"category": "GENERAL", "description": "Synthetic scoped retry request"}
+    first = client.post("/api/v1/citizen/complaints", json=payload, headers=headers)
+    client.principal.update(subject="citizen-2")
+    second = client.post("/api/v1/citizen/complaints", json=payload, headers=headers)
+    assert first.status_code == second.status_code == 201
+    assert first.json()["complaint_id"] != second.json()["complaint_id"]
