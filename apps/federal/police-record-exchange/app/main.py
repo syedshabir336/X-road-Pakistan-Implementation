@@ -14,6 +14,7 @@ from typing import Literal
 
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from jwt import PyJWKClient
 
@@ -169,6 +170,13 @@ def require_xroad(x_road_client: str = Header(alias="X-Road-Client"),
 @app.on_event("startup")
 def startup():
     init_db()
+
+
+@app.get("/review", include_in_schema=False)
+def review_dashboard():
+    """Serve the source-agency review UI from this service."""
+    dashboard = Path(__file__).resolve().parent.parent / "dashboard" / "index.html"
+    return FileResponse(dashboard, media_type="text/html")
 
 
 @app.get("/health/ready")
