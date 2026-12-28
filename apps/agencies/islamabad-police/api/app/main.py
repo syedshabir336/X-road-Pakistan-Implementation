@@ -90,14 +90,18 @@ def assign_complaint(complaint_id: str, payload: AssignmentChange,
     item = db.get(Complaint, complaint_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Complaint not found.")
-    previous = item.assigned_unit
+    scopes = principal.get("org_units", [])
+    previous_unit = item.assigned_unit
+    if previous_unit is not None and previous_unit not in scopes:
+        raise HTTPException(status_code=404, detail="Complaint not found.")
+    previous_status = item.status
     item.assigned_unit = payload.unit
     if item.status == "RECEIVED":
         item.status = "ASSIGNED"
     item.updated_at = datetime.now(timezone.utc)
     _event(db, item.complaint_id, principal["subject"], "UNIT_ASSIGNED",
-           from_status="RECEIVED" if previous is None else item.status,
-           to_status=item.status, note=payload.note or f"Assigned to {payload.unit}")
+           from_status=previous_status, to_status=item.status,
+           note=payload.note or f"Assigned from {previous_unit or 'unassigned'} to {payload.unit}")
     db.commit()
     db.refresh(item)
     return item
