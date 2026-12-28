@@ -141,7 +141,7 @@ def actor_context(authorization: str | None = Header(default=None), x_demo_actor
     if DEMO:
         if x_demo_actor not in {"demo-requesting-officer", "demo-source-officer"}:
             raise HTTPException(401, "Synthetic demo actor required.")
-        return {"sub": x_demo_actor, "agency": AGENCY, "roles": ["POLICE_OFFICER", "DISCLOSURE_OFFICER"]}
+        return {"sub": x_demo_actor, "agency": AGENCY if x_demo_actor == "demo-source-officer" else "NCCIA", "roles": ["POLICE_OFFICER", "DISCLOSURE_OFFICER"]}
     if not (_jwks and OIDC_ISSUER and authorization and authorization.startswith("Bearer ")):
         raise HTTPException(503, "Verified OIDC identity is not configured; request denied.")
     try:
@@ -187,8 +187,8 @@ def request_disclosure(fir_reference: str, body: DisclosureRequest,
     officer = actor.get("sub")
     if not isinstance(officer, str) or not officer or body.requesting_officer_ref != officer:
         raise HTTPException(403, "Requesting officer must match the authenticated human identity.")
-    if body.issuing_agency != AGENCY or body.issuing_agency == client:
-        raise HTTPException(403, "Source agency and requesting X-Road client do not match policy.")
+    if body.issuing_agency != AGENCY or actor.get("agency") not in AGENCIES or actor.get("agency") == AGENCY:
+        raise HTTPException(403, "Only an authenticated officer of a distinct requesting agency may request this source record.")
     with connect() as db:
         existing = db.execute("SELECT * FROM disclosure_requests WHERE idempotency_key=?", (idempotency_key,)).fetchone()
         if existing:
