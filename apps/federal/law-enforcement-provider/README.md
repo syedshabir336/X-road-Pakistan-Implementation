@@ -1,0 +1,50 @@
+# Agency-local law-enforcement X-Road provider
+
+This is a shared implementation package deployed as **separate agency services**. Each deployment must have its own database, OIDC audience, X-Road member/subsystem, ingress and consumer allow-list.
+
+## Supported deployment profiles
+
+| Agency deployment | Profile | Agency code |
+|---|---|---|
+| FIA | `fia` | `FIA` |
+| NCCIA | `nccia` | `NCCIA` |
+| Islamabad Police | `police` | `ISLAMABAD_POLICE` |
+| Punjab Police | `police` | `PUNJAB_POLICE` |
+| Sindh Police | `police` | `SINDH_POLICE` |
+| KP Police | `police` | `KP_POLICE` |
+| Balochistan Police | `police` | `BALOCHISTAN_POLICE` |
+
+The profile controls the domain record categories. Deployments are not a shared database: never point two agency instances at the same database.
+
+## Local synthetic run
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+LAW_ENFORCEMENT_AGENCY=FIA \
+LAW_ENFORCEMENT_PROFILE=fia \
+LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO=true \
+LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP='{"NCCIA-TEST-SUBSYSTEM":"NCCIA"}' \
+uvicorn app.main:app --reload
+pytest -q
+```
+
+Synthetic mode seeds one fictional record and one explicit source-approved disclosure grant. Never enable synthetic demo mode in staging or production.
+
+## X-Road integration
+
+Publish `/xroad/openapi.json` from the agency's provider Security Server as an OpenAPI 3 REST service. Register the service under that agency's subsystem and grant consumer subsystem ACLs through the Security Server. The service expects the trusted ingress to inject `X-Road-Client` and the locally governed `X-Road-Purpose` header, stripping any caller-supplied copies. The API must not be directly exposed to the public Internet.
+
+The request requires a signed-in, active, appointed officer (OIDC claims), a case reference, legal-authority reference, purpose, and requested fields. The source agency must have an active grant for that exact record, consumer agency and purpose. The application returns only source-approved fields and writes a digest-chained audit event. A production deployment still needs WORM/independently administered audit retention.
+
+## Security boundaries and known limitations
+
+- Exact opaque record-reference lookup only. No name, CNIC, biometric, fuzzy, bulk, or person-wide search.
+- Synthetic fixtures only. The code rejects non-synthetic records in this increment.
+- No live FIA, NCCIA, police, immigration, court, NADRA or provincial database adapters.
+- The legal-authority reference is recorded but **not independently verified** against a court or statutory source.
+- Source grants are seeded only for synthetic demo data; production grant issuance must be implemented behind agency governance and approval.
+- Officer provisioning, MFA/revocation, privacy impact assessment, retention/correction, sealed/juvenile/protected records, penetration testing and operational acceptance remain release gates.
+- Do not enter real personal, criminal, investigative, immigration, evidence or court data.
+
+This is a development increment, not a government-approved or production-ready service.

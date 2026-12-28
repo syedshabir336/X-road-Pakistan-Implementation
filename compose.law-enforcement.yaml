@@ -1,0 +1,302 @@
+# Optional overlay: seven isolated synthetic law-enforcement provider instances.
+# Run: docker compose -f compose.yaml -f compose.law-enforcement.yaml --profile law-enforcement up --build
+# Synthetic demo mode is intentionally explicit. Do not expose these containers publicly.
+services:
+  fia-services:
+    profiles: ["law-enforcement"]
+    build: ./apps/federal/law-enforcement-provider
+    environment:
+      LAW_ENFORCEMENT_AGENCY: FIA
+      LAW_ENFORCEMENT_PROFILE: fia
+      LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/fia.db
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${FIA_XROAD_CLIENT_AGENCY_MAP:-}
+    volumes: [fia-law-enforcement-data:/data]
+    networks: [xroad-network]
+    restart: unless-stopped
+
+  nccia-services:
+    profiles: ["law-enforcement"]
+    build: ./apps/federal/law-enforcement-provider
+    environment:
+      LAW_ENFORCEMENT_AGENCY: NCCIA
+      LAW_ENFORCEMENT_PROFILE: nccia
+      LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/nccia.db
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${NCCIA_XROAD_CLIENT_AGENCY_MAP:-}
+    volumes: [nccia-law-enforcement-data:/data]
+    networks: [xroad-network]
+    restart: unless-stopped
+
+  islamabad-police-services:
+    profiles: ["law-enforcement"]
+    build: ./apps/federal/law-enforcement-provider
+    environment:
+      LAW_ENFORCEMENT_AGENCY: ISLAMABAD_POLICE
+      LAW_ENFORCEMENT_PROFILE: police
+      LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/islamabad-police.db
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${ISLAMABAD_POLICE_XROAD_CLIENT_AGENCY_MAP:-}
+    volumes: [islamabad-police-law-enforcement-data:/data]
+    networks: [xroad-network]
+    restart: unless-stopped
+
+  punjab-police-services:
+    profiles: ["law-enforcement"]
+    build: ./apps/federal/law-enforcement-provider
+    environment:
+      LAW_ENFORCEMENT_AGENCY: PUNJAB_POLICE
+      LAW_ENFORCEMENT_PROFILE: police
+      LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/punjab-police.db
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${PUNJAB_POLICE_XROAD_CLIENT_AGENCY_MAP:-}
+    volumes: [punjab-police-law-enforcement-data:/data]
+    networks: [xroad-network]
+    restart: unless-stopped
+
+  sindh-police-services:
+    profiles: ["law-enforcement"]
+    build: ./apps/federal/law-enforcement-provider
+    environment:
+      LAW_ENFORCEMENT_AGENCY: SINDH_POLICE
+      LAW_ENFORCEMENT_PROFILE: police
+      LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/sindh-police.db
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${SINDH_POLICE_XROAD_CLIENT_AGENCY_MAP:-}
+    volumes: [sindh-police-law-enforcement-data:/data]
+    networks: [xroad-network]
+    restart: unless-stopped
+
+  kp-police-services:
+    profiles: ["law-enforcement"]
+    build: ./apps/federal/law-enforcement-provider
+    environment:
+      LAW_ENFORCEMENT_AGENCY: KP_POLICE
+      LAW_ENFORCEMENT_PROFILE: police
+      LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/kp-police.db
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${KP_POLICE_XROAD_CLIENT_AGENCY_MAP:-}
+    volumes: [kp-police-law-enforcement-data:/data]
+    networks: [xroad-network]
+    restart: unless-stopped
+
+  balochistan-police-services:
+    profiles: ["law-enforcement"]
+    build: ./apps/federal/law-enforcement-provider
+    environment:
+      LAW_ENFORCEMENT_AGENCY: BALOCHISTAN_POLICE
+      LAW_ENFORCEMENT_PROFILE: police
+      LAW_ENFORCEMENT_DATABASE_URL: sqlite:////data/balochistan-police.db
+      LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO: ${LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO:-true}
+      LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP: ${BALOCHISTAN_POLICE_XROAD_CLIENT_AGENCY_MAP:-}
+    volumes: [balochistan-police-law-enforcement-data:/data]
+    networks: [xroad-network]
+    restart: unless-stopped
+
+  # One dedicated X-Road Security Server per agency. Member/subsystem registration,
+  # trust-anchor installation, certificates and service ACLs remain manual onboarding steps.
+  fia-ss:
+    image: niis/xroad-security-server-sidecar:7.8.3
+    profiles: ["law-enforcement"]
+    container_name: pakgov-xroad-fia-ss
+    hostname: fia-ss
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:6000:4000"
+      - "127.0.0.1:6080:8080"
+      - "127.0.0.1:6443:8443"
+    volumes:
+      - fia-ss-db-data:/var/lib/postgresql/16/main
+      - fia-ss-conf-data:/etc/xroad
+      - fia-ss-archive-data:/var/lib/xroad
+    networks: [xroad-network]
+    depends_on:
+      cs:
+        condition: service_started
+      ca:
+        condition: service_started
+      fia-services:
+        condition: service_started
+    restart: unless-stopped
+
+  nccia-ss:
+    image: niis/xroad-security-server-sidecar:7.8.3
+    profiles: ["law-enforcement"]
+    container_name: pakgov-xroad-nccia-ss
+    hostname: nccia-ss
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:6100:4000"
+      - "127.0.0.1:6180:8080"
+      - "127.0.0.1:6543:8443"
+    volumes:
+      - nccia-ss-db-data:/var/lib/postgresql/16/main
+      - nccia-ss-conf-data:/etc/xroad
+      - nccia-ss-archive-data:/var/lib/xroad
+    networks: [xroad-network]
+    depends_on:
+      cs:
+        condition: service_started
+      ca:
+        condition: service_started
+      nccia-services:
+        condition: service_started
+    restart: unless-stopped
+
+  islamabad-police-ss:
+    image: niis/xroad-security-server-sidecar:7.8.3
+    profiles: ["law-enforcement"]
+    container_name: pakgov-xroad-islamabad-police-ss
+    hostname: islamabad-police-ss
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:6200:4000"
+      - "127.0.0.1:6280:8080"
+      - "127.0.0.1:6643:8443"
+    volumes:
+      - islamabad-police-ss-db-data:/var/lib/postgresql/16/main
+      - islamabad-police-ss-conf-data:/etc/xroad
+      - islamabad-police-ss-archive-data:/var/lib/xroad
+    networks: [xroad-network]
+    depends_on:
+      cs:
+        condition: service_started
+      ca:
+        condition: service_started
+      islamabad-police-services:
+        condition: service_started
+    restart: unless-stopped
+
+  punjab-police-ss:
+    image: niis/xroad-security-server-sidecar:7.8.3
+    profiles: ["law-enforcement"]
+    container_name: pakgov-xroad-punjab-police-ss
+    hostname: punjab-police-ss
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:6300:4000"
+      - "127.0.0.1:6380:8080"
+      - "127.0.0.1:6743:8443"
+    volumes:
+      - punjab-police-ss-db-data:/var/lib/postgresql/16/main
+      - punjab-police-ss-conf-data:/etc/xroad
+      - punjab-police-ss-archive-data:/var/lib/xroad
+    networks: [xroad-network]
+    depends_on:
+      cs:
+        condition: service_started
+      ca:
+        condition: service_started
+      punjab-police-services:
+        condition: service_started
+    restart: unless-stopped
+
+  sindh-police-ss:
+    image: niis/xroad-security-server-sidecar:7.8.3
+    profiles: ["law-enforcement"]
+    container_name: pakgov-xroad-sindh-police-ss
+    hostname: sindh-police-ss
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:6400:4000"
+      - "127.0.0.1:6480:8080"
+      - "127.0.0.1:6843:8443"
+    volumes:
+      - sindh-police-ss-db-data:/var/lib/postgresql/16/main
+      - sindh-police-ss-conf-data:/etc/xroad
+      - sindh-police-ss-archive-data:/var/lib/xroad
+    networks: [xroad-network]
+    depends_on:
+      cs:
+        condition: service_started
+      ca:
+        condition: service_started
+      sindh-police-services:
+        condition: service_started
+    restart: unless-stopped
+
+  kp-police-ss:
+    image: niis/xroad-security-server-sidecar:7.8.3
+    profiles: ["law-enforcement"]
+    container_name: pakgov-xroad-kp-police-ss
+    hostname: kp-police-ss
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:6500:4000"
+      - "127.0.0.1:6580:8080"
+      - "127.0.0.1:6943:8443"
+    volumes:
+      - kp-police-ss-db-data:/var/lib/postgresql/16/main
+      - kp-police-ss-conf-data:/etc/xroad
+      - kp-police-ss-archive-data:/var/lib/xroad
+    networks: [xroad-network]
+    depends_on:
+      cs:
+        condition: service_started
+      ca:
+        condition: service_started
+      kp-police-services:
+        condition: service_started
+    restart: unless-stopped
+
+  balochistan-police-ss:
+    image: niis/xroad-security-server-sidecar:7.8.3
+    profiles: ["law-enforcement"]
+    container_name: pakgov-xroad-balochistan-police-ss
+    hostname: balochistan-police-ss
+    environment:
+      XROAD_TOKEN_PIN: ${XROAD_TOKEN_PIN:-123456xrd!}
+    ports:
+      - "127.0.0.1:6600:4000"
+      - "127.0.0.1:6680:8080"
+      - "127.0.0.1:7043:8443"
+    volumes:
+      - balochistan-police-ss-db-data:/var/lib/postgresql/16/main
+      - balochistan-police-ss-conf-data:/etc/xroad
+      - balochistan-police-ss-archive-data:/var/lib/xroad
+    networks: [xroad-network]
+    depends_on:
+      cs:
+        condition: service_started
+      ca:
+        condition: service_started
+      balochistan-police-services:
+        condition: service_started
+    restart: unless-stopped
+
+
+volumes:
+  fia-law-enforcement-data:
+  nccia-law-enforcement-data:
+  islamabad-police-law-enforcement-data:
+  punjab-police-law-enforcement-data:
+  sindh-police-law-enforcement-data:
+  kp-police-law-enforcement-data:
+  balochistan-police-law-enforcement-data:
+  fia-ss-db-data:
+  fia-ss-conf-data:
+  fia-ss-archive-data:
+  nccia-ss-db-data:
+  nccia-ss-conf-data:
+  nccia-ss-archive-data:
+  islamabad-police-ss-db-data:
+  islamabad-police-ss-conf-data:
+  islamabad-police-ss-archive-data:
+  punjab-police-ss-db-data:
+  punjab-police-ss-conf-data:
+  punjab-police-ss-archive-data:
+  sindh-police-ss-db-data:
+  sindh-police-ss-conf-data:
+  sindh-police-ss-archive-data:
+  kp-police-ss-db-data:
+  kp-police-ss-conf-data:
+  kp-police-ss-archive-data:
+  balochistan-police-ss-db-data:
+  balochistan-police-ss-conf-data:
+  balochistan-police-ss-archive-data:
