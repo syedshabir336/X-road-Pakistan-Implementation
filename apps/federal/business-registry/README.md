@@ -101,3 +101,8 @@ A minimal authority workspace is served at:
 The workspace lists the Registrar queue by workflow state, opens an application record, starts review, records a reasoned correction request, and submits a Registrar-attributed register/reject decision. It uses the existing API routes; server-side OIDC role and Balochistan authority-scope checks remain the security boundary. The page token is held in memory only. The UI route itself is public static content and grants no API access.
 
 This remains a synthetic pilot shell, not a production Registrar login or case-management deployment. Use fictional records only. The competent Registrar alone makes statutory decisions and supplies any official registration number. Production requires authority-approved OIDC sign-in, MFA and session controls, audited role provisioning, security/accessibility testing, operational approval, and document intake/storage controls.
+
+
+## Production security baseline and evidence-intake design
+
+See `docs/business-registry-production-security-baseline.md` for the staged controls and acceptance gates covering identity, authority provisioning, evidence upload, malware quarantine, retention, audit integrity, operations, and launch approval. This is a requirements baseline, not a claim that these production controls have been implemented. The current partnership workflow still accepts evidence metadata only; it has no binary upload or document-storage service.
