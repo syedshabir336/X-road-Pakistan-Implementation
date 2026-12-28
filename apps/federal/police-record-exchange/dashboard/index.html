@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Source-agency disclosure review</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#17212b;background:#f4f6f8}body{max-width:1050px;margin:2rem auto;padding:0 1rem}
+header,.panel,.request{background:white;border:1px solid #d9e0e6;border-radius:12px;padding:1rem;margin:1rem 0}
+h1{font-size:1.6rem}label{display:block;font-weight:600;margin:.6rem 0 .25rem}
+input,textarea,button{font:inherit;padding:.6rem;border:1px solid #aab6c2;border-radius:7px;max-width:100%}
+input[type=password],textarea{width:min(100%,650px)}button{cursor:pointer;background:#173f5f;color:white;border:0;margin:.3rem .3rem .3rem 0}
+button.secondary{background:#46535f}.muted{color:#52616d}.fields{display:flex;gap:.8rem;flex-wrap:wrap}.fields label{font-weight:400}
+.notice{border-left:4px solid #b7791f;padding:.6rem;background:#fff8e8}.status{font-weight:650}
+</style>
+</head>
+<body>
+<header><h1>Source-agency disclosure review</h1>
+<p>Review requests addressed to this agency. The queue is limited to pending requests; decisions are recorded by the agency API.</p>
+<p class="notice">Use only through the agency's authenticated X-Road gateway. This interface is not an identity provider and does not replace source-officer authorization.</p>
+<label for="token">OIDC access token</label><input id="token" type="password" autocomplete="off" placeholder="Paste short-lived access token">
+<button id="refresh">Load pending requests</button><span id="status" class="status" role="status"></span>
+</header>
+<main id="queue" aria-live="polite"></main>
+<script>
+const queue=document.querySelector('#queue'), status=document.querySelector('#status');
+const token=()=>document.querySelector('#token').value.trim();
+const headers=()=>({'Authorization':'Bearer '+token(),'Content-Type':'application/json'});
+async function load(){
+ if(!token()){status.textContent=' Enter an access token.';return;}
+ status.textContent=' Loading…';queue.replaceChildren();
+ try{
+  const r=await fetch('/api/v1/police-records/source-review-queue',{headers:headers()});
+  if(!r.ok)throw new Error('Queue request failed ('+r.status+').');
+  const data=await r.json();status.textContent=data.items.length+' pending request(s).';
+  if(!data.items.length){queue.textContent='No pending requests.';return;}
+  for(const item of data.items){
+   const card=document.createElement('section');card.className='request';
+   const h=document.createElement('h2');h.textContent='Request '+item.request_id;card.append(h);
+   const details=document.createElement('p');
+   details.textContent='FIR: '+item.fir_reference+' · Requesting agency: '+item.requester_agency+' · Case reference: '+item.agency_case_ref+' · Purpose: '+item.purpose;
+   card.append(details);
+   const legal=document.createElement('p');legal.textContent='Legal authority: '+item.legal_authority_ref+' · Submitted: '+item.created_at;card.append(legal);
+   const reason=document.createElement('p');reason.textContent='Reason: '+item.reason;card.append(reason);
+   const fields=document.createElement('div');fields.className='fields';
+   const title=document.createElement('strong');title.textContent='Requested fields';card.append(title);
+   for(const field of item.requested_fields){
+    const label=document.createElement('label'), cb=document.createElement('input');
+    cb.type='checkbox';cb.value=field;cb.checked=true;label.append(cb,document.createTextNode(' '+field));fields.append(label);
+   }card.append(fields);
+   const why=document.createElement('label');why.textContent='Decision rationale (minimum 20 characters)';
+   const rationale=document.createElement('textarea');rationale.rows=3;rationale.placeholder='Explain the lawful basis for this decision';why.append(rationale);card.append(why);
+   const decide=async choice=>{
+    const selected=[...fields.querySelectorAll('input:checked')].map(x=>x.value);
+    const body={decision:choice,source_officer_ref:'',reason:rationale.value,approved_fields:selected};
+    const officer=prompt('Enter the authenticated source officer reference (must match your token subject):');
+    if(!officer)return;body.source_officer_ref=officer;
+    if(body.reason.trim().length<20){alert('Provide at least 20 characters of rationale.');return;}
+    if(choice!=='DENY'&&!selected.length){alert('Select at least one field.');return;}
+    if(!confirm('Record '+choice.toLowerCase()+' for this disclosure request?'))return;
+    try{
+     const res=await fetch('/api/v1/police-records/disclosure-requests/'+encodeURIComponent(item.request_id)+'/decision',{method:'POST',headers:headers(),body:JSON.stringify(body)});
+     const result=await res.json();if(!res.ok)throw new Error(result.detail||'Decision failed');
+     alert('Decision recorded: '+result.status);load();
+    }catch(e){alert(e.message);}
+   };
+   const approve=document.createElement('button');approve.textContent='Approve selected fields';approve.onclick=()=>decide(fields.querySelectorAll('input:checked').length===item.requested_fields.length?'APPROVE':'PARTIAL');
+   const deny=document.createElement('button');deny.className='secondary';deny.textContent='Deny request';deny.onclick=()=>decide('DENY');
+   card.append(approve,deny);queue.append(card);
+  }
+ }catch(e){status.textContent=e.message;}
+}
+document.querySelector('#refresh').addEventListener('click',load);
+</script>
+</body></html>
