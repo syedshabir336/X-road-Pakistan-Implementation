@@ -122,6 +122,17 @@ schemaModules/xhtml.xsd
 schemaModules/xml.xsd
 ```
 
+## Confirmed first-hop dependency edges
+
+A source inspection at the pinned commit confirms these first-hop edges for the selected top-level schema:
+
+- `schema/legislation.xsd` includes `schema/schemaLegislationCore.xsd`.
+- `schema/schemaLegislationCore.xsd` includes `schema/schemaLegislationIncludes.xsd`, `schema/schemaLegislationMain.xsd`, `schema/schemaLegislationExplanatoryNotes.xsd`, `schema/schemaLegislationCommon.xsd`, and `schemaModules/schemaCommonNonEdit.xsd`.
+- The same core schema imports `schemaModules/errors.xsd` and `schema/schemaLegislationMetadata.xsd`.
+- The first-hop files themselves reference further modules. For example, `schemaLegislationIncludes.xsd` references the legislation type, attribute, EU, structure, semantics, content, amendment, form, citation and preliminary modules, plus shared modules for inline content, lists, formulae, figures, tables, resources, notes and related structures. `schemaLegislationMetadata.xsd` references metadata-EU, common, Dublin Core, Atom, namespace and government-error modules.
+
+This confirms that the primary schema is a multi-file graph, not a standalone XSD. It is **not** a complete recursive closure: every nested include/import must still be resolved against the pinned tree, and each reachable file still needs its own notice and redistribution decision. The 105-file candidate list above remains an inventory, not a claim that all files are required.
+
 ## Dependency and rights review findings
 
 1. **CLML is UK-specific.** The upstream README describes the schema as intended for UK legislation. Keep the upstream namespace and schema unchanged; use the Pakistan companion profile as a separate metadata contract.
