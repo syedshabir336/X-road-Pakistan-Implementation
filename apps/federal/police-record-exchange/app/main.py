@@ -235,6 +235,26 @@ def get_status(request_id: str, client: str = Depends(require_xroad), actor: dic
         return result
 
 
+@app.get("/api/v1/police-records/source-review-queue")
+def source_review_queue(client: str = Depends(require_xroad), actor: dict = Depends(actor_context)):
+    """List pending requests for the authenticated source-agency disclosure team."""
+    if (actor.get("agency") != AGENCY or "DISCLOSURE_OFFICER" not in actor.get("roles", [])
+            or XROAD_CLIENT_AGENCY_MAP[client] != AGENCY):
+        raise HTTPException(403, "Source-agency disclosure officer role required.")
+    with connect() as db:
+        rows = db.execute("""SELECT request_id, requester_agency, requester_officer,
+            agency_case_ref, fir_reference, purpose, legal_authority_ref,
+            requested_fields, requested_record_classes, reason, created_at
+            FROM disclosure_requests WHERE source_agency=? AND state='PENDING_SOURCE_REVIEW'
+            ORDER BY created_at ASC LIMIT 100""", (AGENCY,)).fetchall()
+        return {"agency": AGENCY, "status": "PENDING_SOURCE_REVIEW",
+                "items": [{**dict(row),
+                    "requested_fields": json.loads(row["requested_fields"]),
+                    "requested_record_classes": json.loads(row["requested_record_classes"])}
+                    for row in rows],
+                "data_classification": "SYNTHETIC"}
+
+
 @app.post("/api/v1/police-records/disclosure-requests/{request_id}/decision")
 def decide(request_id: str, body: Decision, client: str = Depends(require_xroad),
            actor: dict = Depends(actor_context)):
