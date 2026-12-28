@@ -240,6 +240,9 @@ def get_status(request_id: str, client: str = Depends(require_xroad), actor: dic
                       "warrant_status": record["warrant_status"], "court_disposition": record["court_disposition"]}
             result["disclosure"] = {k: values[k] for k in sorted(allowed) if k in values}
             result["legal_disclaimer"] = "AN_FIR_OR_ALLEGATION_IS_NOT_PROOF_OF_GUILT"
+            # Every delivery/read of approved fields is separately attributable.
+            audit(db, actor["sub"], "APPROVED_DISCLOSURE_RETRIEVED", request_id, allowed)
+            db.commit()
         return result
 
 
@@ -287,9 +290,11 @@ def decide(request_id: str, body: Decision, client: str = Depends(require_xroad)
         if body.decision == "APPROVE" and approved != requested:
             raise HTTPException(422, "APPROVE must approve the complete requested field set; use PARTIAL.")
         state = {"APPROVE": "APPROVED", "PARTIAL": "PARTIALLY_APPROVED", "DENY": "DENIED"}[body.decision]
-        db.execute("""UPDATE disclosure_requests SET state=?,decision_officer=?,decision_reason=?,approved_fields=?,decided_at=?
+        updated = db.execute("""UPDATE disclosure_requests SET state=?,decision_officer=?,decision_reason=?,approved_fields=?,decided_at=?
           WHERE request_id=? AND state='PENDING_SOURCE_REVIEW'""",
           (state, actor["sub"], body.reason, json.dumps(sorted(approved)), now(), request_id))
+        if updated.rowcount != 1:
+            raise HTTPException(409, "Disclosure request was decided by another officer; refresh the review queue.")
         audit(db, actor["sub"], "DISCLOSURE_" + body.decision, request_id, approved)
         db.commit()
     return {"request_id": request_id, "status": state, "approved_fields": sorted(approved), "data_classification": "SYNTHETIC"}
