@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pk:InstrumentRecord xmlns:pk="urn:pakistan-code:profile:1.0" profileVersion="1.0">
+  <pk:PlatformId>PK-FED-ACT-1860-XLV</pk:PlatformId>
+  <pk:OfficialTitle>Pakistan Penal Code, 1860</pk:OfficialTitle>
+  <pk:Jurisdiction>federal</pk:Jurisdiction>
+  <pk:InstrumentClass>act</pk:InstrumentClass>
+  <pk:IssuingAuthority>Ministry of Law and Justice, Government of Pakistan</pk:IssuingAuthority>
+  <pk:AssentOrMakingDate>1860-10-06</pk:AssentOrMakingDate>
+  <pk:TerritorialExtent>Pakistan (as described in the source text; territorial application and historical extensions require legal review)</pk:TerritorialExtent>
+  <pk:Manifestation kind="other">
+    <pk:Language>en</pk:Language>
+    <pk:SourceUri>https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf</pk:SourceUri>
+  </pk:Manifestation>
+  <pk:Lifecycle status="unverified" verified="false"/>
+  <pk:EditorialNote>Catalogue metadata transcribed from the Ministry of Law and Justice Pakistan Code listing, which identifies Act No. XLV of 1860 and promulgation date 6 October 1860. The Ministry's document page labels the instrument Under Review and states that the website content is for information purposes; users should refer to relevant Gazette notifications where in doubt. This XML is a companion metadata record only, not a CLML document, not a full-text conversion, not a verified current consolidation, and not legal advice. No Gazette citation, commencement verification, amendment-by-amendment history, or source-file checksum is asserted.</pk:EditorialNote>
+</pk:InstrumentRecord>
