@@ -26,7 +26,7 @@ DATABASE_URL = os.getenv("LAW_ENFORCEMENT_DATABASE_URL", "sqlite:///./law_enforc
 OIDC_ISSUER = os.getenv("LAW_ENFORCEMENT_OIDC_ISSUER", "")
 OIDC_AUDIENCE = os.getenv("LAW_ENFORCEMENT_OIDC_AUDIENCE", "pakistan-law-enforcement-xroad")
 OIDC_JWKS_URL = os.getenv("LAW_ENFORCEMENT_OIDC_JWKS_URL", "")
-CLIENT_MAP = json.loads(os.getenv("LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP", "{}"))
+CLIENT_MAP = json.loads(os.getenv("LAW_ENFORCEMENT_XROAD_CLIENT_AGENCY_MAP") or "{}")
 DEMO = os.getenv("LAW_ENFORCEMENT_ALLOW_SYNTHETIC_DEMO", "false").lower() == "true"
 ALLOWED_PURPOSES = {
     "RELATED_INVESTIGATION", "COURT_ORDER_COMPLIANCE",
@@ -160,11 +160,12 @@ def append_audit(db: Session, actor: str, consumer: str, record_ref: str,
                  purpose: str, legal_ref: str, case_ref: str, fields: list[str]) -> None:
     previous = db.scalar(select(AuditEvent).order_by(AuditEvent.sequence.desc()).limit(1))
     previous_digest = previous.digest if previous else "GENESIS"
+    occurred_at = now()
     event = {
         "event_id": str(uuid.uuid4()), "actor": actor, "consumer_agency": consumer,
         "action": "APPROVED_RECORD_DISCLOSURE", "record_ref": record_ref,
         "purpose": purpose, "legal_authority_ref": legal_ref, "agency_case_ref": case_ref,
-        "field_scope": sorted(fields), "occurred_at": now().isoformat(),
+        "field_scope": sorted(fields), "occurred_at": occurred_at.isoformat(),
         "previous_digest": previous_digest,
     }
     digest = hashlib.sha256(json.dumps(event, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -172,7 +173,7 @@ def append_audit(db: Session, actor: str, consumer: str, record_ref: str,
         event_id=event["event_id"], actor=actor, consumer_agency=consumer,
         action=event["action"], record_ref=record_ref, purpose=purpose,
         legal_authority_ref=legal_ref, agency_case_ref=case_ref, field_scope=json.dumps(event["field_scope"]),
-        occurred_at=now(), previous_digest=previous_digest, digest=digest,
+        occurred_at=occurred_at, previous_digest=previous_digest, digest=digest,
     ))
     db.flush()
 
