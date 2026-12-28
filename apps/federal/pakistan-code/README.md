@@ -31,7 +31,7 @@ From the repository root, install `xmllint` (provided by the `libxml2-utils` pac
 sh apps/federal/pakistan-code/schemas/validate-fixtures.sh
 ```
 
-The fixture set includes fictional federal, Sindh and Balochistan records and one deliberately invalid jurisdiction. It tests the Pakistan companion metadata XSD, not CLML XML.
+The fixture set includes fictional records for all eight configured jurisdictions (federal, ICT, Punjab, Sindh, Khyber Pakhtunkhwa, Balochistan, Gilgit-Baltistan and Azad Jammu and Kashmir) and one deliberately invalid jurisdiction. It tests the Pakistan companion metadata XSD, not CLML XML.
 
 ## Suggested local preview
 
