@@ -1,13 +1,13 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.auth import current_principal
 from app.main import app, get_db
-from app.models import Base
+from app.models import Base, ComplaintIdempotency
 
 @pytest.fixture()
 def client():
@@ -25,6 +25,7 @@ def client():
     app.dependency_overrides[current_principal] = lambda: principal
     with TestClient(app) as test_client:
         test_client.principal = principal
+        test_client.session_factory = TestingSession
         yield test_client
     app.dependency_overrides.clear()
     Base.metadata.drop_all(engine)
@@ -180,3 +181,27 @@ def test_idempotency_keys_are_scoped_to_authenticated_citizen(client):
     second = client.post("/api/v1/citizen/complaints", json=payload, headers=headers)
     assert first.status_code == second.status_code == 201
     assert first.json()["complaint_id"] != second.json()["complaint_id"]
+
+
+def test_idempotency_key_is_validated_and_only_hash_is_persisted(client):
+    malformed = client.post(
+        "/api/v1/citizen/complaints",
+        json={"category": "GENERAL", "description": "Synthetic malformed key test"},
+        headers={"Idempotency-Key": "too-short"},
+    )
+    assert malformed.status_code == 422
+
+    raw_key = "citizen-retry-key-secret-0004"
+    response = client.post(
+        "/api/v1/citizen/complaints",
+        json={"category": "GENERAL", "description": "Synthetic hashed key test"},
+        headers={"Idempotency-Key": raw_key},
+    )
+    assert response.status_code == 201
+    with client.session_factory() as db:
+        record = db.scalar(select(ComplaintIdempotency))
+        assert record is not None
+        assert record.key_hash != raw_key
+        assert len(record.key_hash) == 64
+        assert record.payload_hash != raw_key
+
