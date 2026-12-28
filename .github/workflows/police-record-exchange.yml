@@ -1,6 +1,7 @@
 name: Police record exchange service tests
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
