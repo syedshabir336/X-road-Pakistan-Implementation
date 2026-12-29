@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pk:InstrumentRecord xmlns:pk="urn:pakistan-code:profile:1.0" profileVersion="1.0">
+  <pk:PlatformId>PK-FED-DEMO-0001</pk:PlatformId>
+  <pk:OfficialTitle>Demonstration Federal Instrument Alpha</pk:OfficialTitle>
+  <pk:Jurisdiction>federal</pk:Jurisdiction>
+  <pk:InstrumentClass>act</pk:InstrumentClass>
+  <pk:IssuingAuthority>Demonstration authority — not a real publisher</pk:IssuingAuthority>
+  <pk:GazetteCitation>
+    <pk:GazetteName>Fictional Gazette (test fixture only)</pk:GazetteName>
+    <pk:IssueNumber>DEMO-001</pk:IssueNumber>
+    <pk:PublicationDate>2024-01-01</pk:PublicationDate>
+  </pk:GazetteCitation>
+  <pk:Manifestation kind="gazette-scan">
+    <pk:Language>en</pk:Language>
+    <pk:SourceUri>https://example.invalid/fixtures/federal-demo.pdf</pk:SourceUri>
+  </pk:Manifestation>
+  <pk:Lifecycle status="unverified" verified="false"/>
+  <pk:EditorialNote>Fictional conformance fixture; not legislation and not a legal-status assertion.</pk:EditorialNote>
+</pk:InstrumentRecord>

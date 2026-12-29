@@ -1,0 +1,91 @@
+name: pakistan-code-portal
+on:
+  pull_request:
+    paths:
+      - "apps/federal/pakistan-code/**"
+      - ".github/workflows/pakistan-code-portal.yml"
+  push:
+    paths:
+      - "apps/federal/pakistan-code/**"
+      - ".github/workflows/pakistan-code-portal.yml"
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install offline XML schema validator
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libxml2-utils
+      - name: Check prototype JavaScript syntax
+        run: node --check apps/federal/pakistan-code/portal/app.js
+      - name: Check PPC extraction utility and staging schemas
+        run: |
+          python -m py_compile apps/federal/pakistan-code/tools/extract_ppc_source.py
+          xmllint --noout apps/federal/pakistan-code/schemas/source-extraction.xsd
+          xmllint --noout apps/federal/pakistan-code/schemas/legislation-staging.xsd
+          xmllint --noout apps/federal/pakistan-code/schemas/clml-package-manifest.xsd
+      - name: Validate Pakistan profile and CLML package fixtures
+        run: sh apps/federal/pakistan-code/schemas/validate-fixtures.sh
+      - name: Validate PPC Chapter I batch 1
+        run: |
+          xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd \
+            apps/federal/pakistan-code/data/ppc-batches/chapter-01-sections-001-005.xml
+      - name: Validate PPC Chapter II batches
+        run: |
+          for batch in apps/federal/pakistan-code/data/ppc-batches/chapter-02-sections-006-021.xml apps/federal/pakistan-code/data/ppc-batches/chapter-02-sections-022-052A.xml; do
+            xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd "$batch"
+          done
+      - name: Validate PPC Chapter III batch
+        run: |
+          xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd \
+            apps/federal/pakistan-code/data/ppc-batches/chapter-03-sections-053-075.xml
+      - name: Validate PPC Chapter IV batch
+        run: |
+          xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd \
+            apps/federal/pakistan-code/data/ppc-batches/chapter-04-sections-076-106.xml
+      - name: Validate PPC Chapter V batch
+        run: |
+          xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd \
+            apps/federal/pakistan-code/data/ppc-batches/chapter-05-sections-107-120.xml
+      - name: Validate PPC Chapter VI batch
+        run: |
+          xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd \
+            apps/federal/pakistan-code/data/ppc-batches/chapter-06-sections-121-130.xml
+      - name: Validate PPC Chapter VII batch
+        run: |
+          xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-07-sections-131-140.xml
+      - name: Validate PPC Chapter VIII batch
+        run: |
+          xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-08-sections-141-160.xml
+      - name: Validate PPC Chapter IX batch
+        run: |
+          xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-09-sections-161-171.xml
+      - name: Validate PPC Chapter IXA batch
+        run: |
+          xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-09a-sections-171A-171J.xml
+      - name: Validate PPC Chapter X sections 172-175 batch
+        run: xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-10-sections-172-175.xml
+      - name: Validate PPC Chapter X sections 176-180 batch
+        run: xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-10-sections-176-180.xml
+      - name: Validate PPC Chapter X sections 181-185 batch
+        run: xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-10-sections-181-185.xml
+      - name: Validate PPC Chapter X sections 186-190 batch
+        run: xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-10-sections-186-190.xml
+      - name: Validate PPC Chapter XI sections 191-195 batch
+        run: xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-11-sections-191-195.xml
+      - name: Validate PPC Chapter XI sections 196-200 batch
+        run: xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-11-sections-196-200.xml
+      - name: Validate PPC Chapter XI sections 201-205 batch
+        run: xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-11-sections-201-205.xml
+      - name: Verify required non-authoritative notice
+        run: |
+          grep -q "not an official source" apps/federal/pakistan-code/README.md
+          grep -q "Other sample catalogue entries and all jurisdiction XML fixtures remain fictional" apps/federal/pakistan-code/README.md
+          grep -q "DEMO DATA" apps/federal/pakistan-code/portal/app.js
+          grep -q "does not validate CLML" apps/federal/pakistan-code/schemas/README.md

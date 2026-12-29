@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:pk="urn:pakistan-code:profile:1.0"
+           targetNamespace="urn:pakistan-code:profile:1.0"
+           elementFormDefault="qualified" attributeFormDefault="unqualified">
+  <xs:annotation>
+    <xs:documentation>
+      Pakistan Code companion metadata profile. This schema does not replace or
+      extend the CLML document grammar and does not establish legal validity.
+    </xs:documentation>
+  </xs:annotation>
+  <xs:simpleType name="Jurisdiction">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="federal"/>
+      <xs:enumeration value="islamabad-capital-territory"/>
+      <xs:enumeration value="punjab"/>
+      <xs:enumeration value="sindh"/>
+      <xs:enumeration value="khyber-pakhtunkhwa"/>
+      <xs:enumeration value="balochistan"/>
+      <xs:enumeration value="gilgit-baltistan"/>
+      <xs:enumeration value="azad-jammu-and-kashmir"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="InstrumentClass">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="constitution"/>
+      <xs:enumeration value="act"/>
+      <xs:enumeration value="ordinance"/>
+      <xs:enumeration value="rules"/>
+      <xs:enumeration value="regulations"/>
+      <xs:enumeration value="order"/>
+      <xs:enumeration value="notification"/>
+      <xs:enumeration value="by-law"/>
+      <xs:enumeration value="other"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="LifecycleStatus">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="unknown"/>
+      <xs:enumeration value="unverified"/>
+      <xs:enumeration value="prospective"/>
+      <xs:enumeration value="in-force"/>
+      <xs:enumeration value="partly-in-force"/>
+      <xs:enumeration value="repealed"/>
+      <xs:enumeration value="expired"/>
+      <xs:enumeration value="suspended"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="LanguageCode">
+    <xs:restriction base="xs:language"/>
+  </xs:simpleType>
+  <xs:simpleType name="CommencementMechanism">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="on-assent"/>
+      <xs:enumeration value="appointed-day"/>
+      <xs:enumeration value="notification"/>
+      <xs:enumeration value="staggered"/>
+      <xs:enumeration value="retrospective"/>
+      <xs:enumeration value="unknown"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="AmendmentOperation">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="insert"/>
+      <xs:enumeration value="substitute"/>
+      <xs:enumeration value="repeal"/>
+      <xs:enumeration value="omit"/>
+      <xs:enumeration value="renumber"/>
+      <xs:enumeration value="amend"/>
+      <xs:enumeration value="commence"/>
+      <xs:enumeration value="suspend"/>
+      <xs:enumeration value="revive"/>
+      <xs:enumeration value="unknown"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:element name="InstrumentRecord">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="PlatformId" type="xs:token"/>
+        <xs:element name="OfficialTitle" type="xs:string"/>
+        <xs:element name="Jurisdiction" type="pk:Jurisdiction"/>
+        <xs:element name="InstrumentClass" type="pk:InstrumentClass"/>
+        <xs:element name="IssuingAuthority" type="xs:string"/>
+        <xs:element name="GazetteCitation" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="GazetteName" type="xs:string"/>
+              <xs:element name="Part" type="xs:string" minOccurs="0"/>
+              <xs:element name="Section" type="xs:string" minOccurs="0"/>
+              <xs:element name="IssueNumber" type="xs:string" minOccurs="0"/>
+              <xs:element name="PublicationDate" type="xs:date"/>
+              <xs:element name="PageReference" type="xs:string" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="AssentOrMakingDate" type="xs:date" minOccurs="0"/>
+        <xs:element name="CommencementDate" type="xs:date" minOccurs="0"/>
+        <xs:element name="Commencement" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="EffectiveDate" type="xs:date" minOccurs="0"/>
+              <xs:element name="AppointingAuthority" type="xs:string" minOccurs="0"/>
+              <xs:element name="GazetteEvidence" type="xs:anyURI" minOccurs="0"/>
+              <xs:element name="TerritorialScope" type="xs:string" minOccurs="0"/>
+              <xs:element name="ProvisionScope" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+            <xs:attribute name="mechanism" type="pk:CommencementMechanism" use="required"/>
+            <xs:attribute name="verified" type="xs:boolean" use="required"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="AmendmentHistory" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="AmendmentEvent" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="AmendingInstrumentId" type="xs:token"/>
+                    <xs:element name="GazetteCitation" type="xs:string" minOccurs="0"/>
+                    <xs:element name="PublicationDate" type="xs:date" minOccurs="0"/>
+                    <xs:element name="EffectiveDate" type="xs:date" minOccurs="0"/>
+                    <xs:element name="TargetProvision" type="xs:string" maxOccurs="unbounded"/>
+                    <xs:element name="EvidenceUri" type="xs:anyURI" minOccurs="0"/>
+                    <xs:element name="EditorialNote" type="xs:string" minOccurs="0"/>
+                  </xs:sequence>
+                  <xs:attribute name="operation" type="pk:AmendmentOperation" use="required"/>
+                  <xs:attribute name="verified" type="xs:boolean" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="CLMLMapping" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="CLMLDocumentUri" type="xs:anyURI"/>
+              <xs:element name="SchemaVersion" type="xs:token" fixed="2.6"/>
+              <xs:element name="ProvisionMapping" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="pakistanProvisionId" type="xs:token" use="required"/>
+                  <xs:attribute name="clmlEId" type="xs:token" use="required"/>
+                  <xs:attribute name="mappingStatus" use="required">
+                    <xs:simpleType><xs:restriction base="xs:token">
+                      <xs:enumeration value="proposed"/>
+                      <xs:enumeration value="reviewed"/>
+                      <xs:enumeration value="rejected"/>
+                    </xs:restriction></xs:simpleType>
+                  </xs:attribute>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="verified" type="xs:boolean" use="required"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="TerritorialExtent" type="xs:string" minOccurs="0"/>
+        <xs:element name="Manifestation" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Language" type="pk:LanguageCode"/>
+              <xs:element name="SourceUri" type="xs:anyURI"/>
+              <xs:element name="Sha256" minOccurs="0">
+                <xs:simpleType><xs:restriction base="xs:token"><xs:pattern value="[A-Fa-f0-9]{64}"/></xs:restriction></xs:simpleType>
+              </xs:element>
+              <xs:element name="RetrievedAt" type="xs:dateTime" minOccurs="0"/>
+            </xs:sequence>
+            <xs:attribute name="kind" use="required">
+              <xs:simpleType><xs:restriction base="xs:token">
+                <xs:enumeration value="gazette-scan"/>
+                <xs:enumeration value="official-html"/>
+                <xs:enumeration value="official-xml"/>
+                <xs:enumeration value="official-translation"/>
+                <xs:enumeration value="other"/>
+              </xs:restriction></xs:simpleType>
+            </xs:attribute>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="Lifecycle" minOccurs="0">
+          <xs:complexType>
+            <xs:attribute name="status" type="pk:LifecycleStatus" use="required"/>
+            <xs:attribute name="verified" type="xs:boolean" use="required"/>
+            <xs:attribute name="asAt" type="xs:date" use="optional"/>
+            <xs:attribute name="reviewReference" type="xs:string" use="optional"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="EditorialNote" type="xs:string" minOccurs="0"/>
+      </xs:sequence>
+      <xs:attribute name="profileVersion" type="xs:string" use="required" fixed="1.0"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

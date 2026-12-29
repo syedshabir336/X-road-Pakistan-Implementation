@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pk:InstrumentRecord xmlns:pk="urn:pakistan-code:profile:1.0" profileVersion="1.0">
+  <pk:PlatformId>SYNTHETIC-PAK-CLML-MAP-001</pk:PlatformId>
+  <pk:OfficialTitle>Synthetic Demonstration Act</pk:OfficialTitle>
+  <pk:Jurisdiction>federal</pk:Jurisdiction>
+  <pk:InstrumentClass>act</pk:InstrumentClass>
+  <pk:IssuingAuthority>National Assembly of Pakistan (synthetic record)</pk:IssuingAuthority>
+  <pk:AssentOrMakingDate>2020-01-01</pk:AssentOrMakingDate>
+  <pk:Commencement mechanism="notification" verified="false">
+    <pk:AppointingAuthority>Federal Government (synthetic example)</pk:AppointingAuthority>
+    <pk:GazetteEvidence>https://example.invalid/gazette/commencement</pk:GazetteEvidence>
+    <pk:ProvisionScope>section-1</pk:ProvisionScope>
+    <pk:ProvisionScope>section-2</pk:ProvisionScope>
+  </pk:Commencement>
+  <pk:AmendmentHistory>
+    <pk:AmendmentEvent operation="substitute" verified="false">
+      <pk:AmendingInstrumentId>SYNTHETIC-AMENDMENT-2021</pk:AmendingInstrumentId>
+      <pk:PublicationDate>2021-03-01</pk:PublicationDate>
+      <pk:EffectiveDate>2021-04-01</pk:EffectiveDate>
+      <pk:TargetProvision>section-2</pk:TargetProvision>
+      <pk:EvidenceUri>https://example.invalid/gazette/amendment</pk:EvidenceUri>
+      <pk:EditorialNote>Illustrative only; no real enactment or legal effect is represented.</pk:EditorialNote>
+    </pk:AmendmentEvent>
+  </pk:AmendmentHistory>
+  <pk:CLMLMapping verified="false">
+    <pk:CLMLDocumentUri>https://example.invalid/clml/synthetic-act.xml</pk:CLMLDocumentUri>
+    <pk:SchemaVersion>2.6</pk:SchemaVersion>
+    <pk:ProvisionMapping pakistanProvisionId="section-2" clmlEId="sec_2" mappingStatus="proposed"/>
+  </pk:CLMLMapping>
+  <pk:Manifestation kind="official-xml">
+    <pk:Language>en</pk:Language>
+    <pk:SourceUri>https://example.invalid/synthetic-act.xml</pk:SourceUri>
+  </pk:Manifestation>
+  <pk:Lifecycle status="unverified" verified="false"/>
+</pk:InstrumentRecord>

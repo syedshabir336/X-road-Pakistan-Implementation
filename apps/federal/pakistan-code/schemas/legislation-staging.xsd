@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+           targetNamespace="urn:pakistan-code:legislation-staging:0.1"
+           elementFormDefault="qualified">
+  <xs:element name="legislationBatch">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="provenance">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="officialSource">
+                <xs:complexType>
+                  <xs:attribute name="uri" type="xs:anyURI" use="required"/>
+                  <xs:attribute name="sourceEditionLabel" type="xs:string"/>
+                  <xs:attribute name="role" type="xs:token" use="required"/>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="transcriptionSource">
+                <xs:complexType>
+                  <xs:attribute name="uri" type="xs:anyURI" use="required"/>
+                  <xs:attribute name="retrieved" type="xs:date" use="required"/>
+                  <xs:attribute name="role" type="xs:token" use="required"/>
+                  <xs:attribute name="warning" type="xs:string" use="required"/>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="verification" type="xs:string"/>
+              <xs:element name="sourceNotes" minOccurs="0">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="sourceNote" maxOccurs="unbounded">
+                      <xs:complexType mixed="true">
+                        <xs:attribute name="id" type="xs:token" use="required"/>
+                        <xs:attribute name="marker" type="xs:token" use="required"/>
+                        <xs:attribute name="source" type="xs:token" use="required"/>
+                        <xs:attribute name="page" type="xs:positiveInteger"/>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="chapter">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="section" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="title" type="xs:string"/>
+                    <xs:element name="body">
+                      <xs:complexType>
+                        <xs:choice minOccurs="0" maxOccurs="unbounded">
+                          <xs:element name="p" type="xs:string"/>
+                          <xs:element name="subparagraph">
+                            <xs:complexType mixed="true">
+                              <xs:attribute name="number" type="xs:token" use="required"/>
+                              <xs:attribute name="status" type="xs:token"/>
+                              <xs:attribute name="sourceNote" type="xs:token"/>
+                            </xs:complexType>
+                          </xs:element>
+                          <xs:element name="explanation" type="xs:string"/>
+                          <xs:element name="exception" type="xs:string"/>
+                          <xs:element name="repeal" type="xs:string"/>
+                          <xs:element name="proviso">
+                            <xs:complexType mixed="true">
+                              <xs:attribute name="label" type="xs:token" use="required"/>
+                            </xs:complexType>
+                          </xs:element>
+                          <xs:element name="illustrations">
+                            <xs:complexType>
+                              <xs:sequence>
+                                <xs:element name="illustration" maxOccurs="unbounded">
+                                  <xs:complexType mixed="true">
+                                    <xs:attribute name="label" type="xs:token" use="required"/>
+                                    <xs:attribute name="status" type="xs:token"/>
+                                    <xs:attribute name="sourceNote" type="xs:token"/>
+                                  </xs:complexType>
+                                </xs:element>
+                              </xs:sequence>
+                            </xs:complexType>
+                          </xs:element>
+                        </xs:choice>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                  <xs:attribute name="number" type="xs:token" use="required"/>
+                  <xs:attribute name="status" type="xs:token"/>
+                  <xs:attribute name="sourceNote" type="xs:token"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="number" type="xs:token" use="required"/>
+            <xs:attribute name="title" type="xs:string" use="required"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="editorialNote" type="xs:string"/>
+      </xs:sequence>
+      <xs:attribute name="instrument" type="xs:token" use="required"/>
+      <xs:attribute name="batch" type="xs:token" use="required"/>
+      <xs:attribute name="status" type="xs:token" use="required"/>
+      <xs:attribute name="semantic-status" type="xs:token" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

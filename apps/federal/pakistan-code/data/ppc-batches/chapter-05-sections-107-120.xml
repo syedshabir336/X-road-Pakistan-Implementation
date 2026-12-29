@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+ instrument="PK-FED-ACT-1860-XLV" batch="PPC-CH05-107-120"
+ status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
+ <leg:provenance>
+  <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Printed document date 2025-11-30; Ministry listing Under Review" role="official-reference"/>
+  <leg:transcriptionSource uri="https://law.legum.pk/Penal-Code/" retrieved="2026-12-29" role="searchable-secondary-transcription" warning="This digital edition is undergoing a provision-by-provision review; other transcription, amendment and territorial differences may remain."/>
+  <leg:verification>Working text transcribed from the searchable secondary edition and checked against Chapter V in the official Ministry PDF (PDF pages 52–59). This is a source comparison, not independent legal verification, Gazette amendment verification, or proof of current law. The official PDF's amendment/source-note apparatus identified within this chapter is represented in the structured sourceNotes below. Historical amendment notes are reproduced as source annotations and are not independently verified against Gazette copies. Differences in typography, punctuation and lineation remain subject to editorial review.</leg:verification>
+  <leg:sourceNotes>
+   <leg:sourceNote id="v108a-1" marker="1" source="officialSource" page="54">This section was added by the Indian Penal Code Amdt. Act, 1898 (4 of 1898), s. 3.</leg:sourceNote>
+   <leg:sourceNote id="v108a-2" marker="2" source="officialSource" page="54">Subs. by the Central Laws (Statute Reform) Ordinance, 1960 (21 of 1960), s. 3 and 2nd Sch. (w.e.f. 14th October, 1955), for “the Provinces and the Capital of the Federation” which had been subs. by A.O., 1949, Articles 3(2) and 4, for “British India”.</leg:sourceNote>
+   <leg:sourceNote id="v109-3" marker="3" source="officialSource" page="55">Subs. by the Criminal Law (Amdt.) Act, 1997 (II of 1997), s. 6 for “full-stop”.</leg:sourceNote>
+   <leg:sourceNote id="v109-4" marker="4" source="officialSource" page="55">Proviso added ibid.</leg:sourceNote>
+   <leg:sourceNote id="v1972-1" marker="1" source="officialSource" page="57">Subs. by the Law Reforms Ordinance, 1972 (12 of 1972), s. 2 and Sch., for “transportation for life”.</leg:sourceNote>
+  </leg:sourceNotes>
+ </leg:provenance>
+ <leg:chapter number="V" title="OF ABETMENT">
+  <leg:section number="107">
+   <leg:title>Abetment of a thing.</leg:title>
+   <leg:body>
+    <leg:p>A person abets the doing of a thing, who—</leg:p>
+    <leg:subparagraph number="First">Instigates any person to do that thing; or,</leg:subparagraph>
+    <leg:subparagraph number="Secondly">Engages with one or more other person or persons in any conspiracy for the doing of that thing, if an act or illegal omission takes place in pursuance of that conspiracy, and in order to the doing of that thing; or</leg:subparagraph>
+    <leg:subparagraph number="Thirdly">Intentionally aids, by any act or illegal omission, the doing of that thing.</leg:subparagraph>
+    <leg:explanation>Explanation 1. A person who, by willful misrepresentation, or by willful concealment of a material fact which he is bound to disclose, voluntarily causes or procures, or attempts to cause or procure, a thing to be done, is said to instigate the doing of that thing.</leg:explanation>
+    <leg:illustrations><leg:illustration label="Illustration">A, a public officer, is authorized by a warrant from a Court of Justice to apprehend Z. B, knowing that fact and also that C is not Z, willfully represents to A that C is Z, and thereby intentionally causes A to apprehend C. Here B abets by instigation the apprehension of C.</leg:illustration></leg:illustrations>
+    <leg:explanation>Explanation 2. Whoever, either prior to or at the time of the commission of an act, does anything in order to facilitate the commission of that act, and thereby facilitates the commission thereof, is said to aid the doing of that act.</leg:explanation>
+   </leg:body>
+  </leg:section>
+  <leg:section number="108">
+   <leg:title>Abettor.</leg:title>
+   <leg:body>
+    <leg:p>A person abets an offence, who abets either the commission of an offence, or the commission of an act which would be an offence, if committed by a person capable by law of committing an offence with the same intention or knowledge as that of the abettor.</leg:p>
+    <leg:explanation>Explanation 1. The abetment of the illegal omission of an act may amount to an offence although the abettor may not himself be bound to do that act.</leg:explanation>
+    <leg:explanation>Explanation 2. To constitute the offence of abetment it is not necessary that the act abetted should be committed, or that the effect requisite to constitute the offence should be caused.</leg:explanation>
+    <leg:illustrations>
+     <leg:illustration label="(a)">A instigates B to murder C. B refuses to do so. A is guilty of abetting B to commit murder.</leg:illustration>
+     <leg:illustration label="(b)">A instigates B to murder D. B in pursuance of the instigation stabs D. D recovers from the wound. A is guilty of instigating B to commit murder.</leg:illustration>
+    </leg:illustrations>
+    <leg:explanation>Explanation 3. It is not necessary that the person abetted should be capable by law of committing an offence, or that he should have the same guilty intention or knowledge as that of the abettor, or any guilty intention or knowledge.</leg:explanation>
+    <leg:illustrations>
+     <leg:illustration label="(a)">A, with a guilty intention, abets a child or a lunatic to commit an act which would be an offence, if committed by a person capable by law of committing an offence, and having the same intention as A. Here A, whether the act be committed or not, is guilty of abetting an offence.</leg:illustration>
+     <leg:illustration label="(b)">A, with the intention of murdering Z, instigates B, a child under seven years of age, to do an act which causes Z's death. B, in consequence of the abetment, does the act in the absence of A and thereby causes Z's death. Here, though B was not capable by law of committing an offence, A is liable to be punished in the same manner as if B had been capable by law of committing an offence, and had committed murder, and he is therefore subject to the punishment of death.</leg:illustration>
+     <leg:illustration label="(c)">A instigates B to set fire to a dwelling-house. B, in consequence of the unsoundness of his mind, being incapable of knowing the nature of the act, or that he is doing what is wrong or contrary to law, sets fire to the house in consequence of A's instigation. B has committed no offence, but A is guilty of abetting the offence of setting fire to a dwelling-house, and is liable to the punishment provided for that offence.</leg:illustration>
+     <leg:illustration label="(d)">A intending to cause a theft to be committed, instigates B to take property belonging to Z out of Z's possession. A induces B to believe that the property belongs to A. B takes the property out of Z's possession, in good faith, believing it to be A's property. B, acting under this misconception, does not take dishonestly, and therefore does not commit theft. But A is guilty of abetting theft, and is liable to the same punishment as if B had committed theft.</leg:illustration>
+    </leg:illustrations>
+    <leg:explanation>Explanation 4. The abetment of an offence being an offence, the abetment of such an abetment is also an offence.</leg:explanation>
+    <leg:illustrations><leg:illustration label="Illustration">A instigates B to instigate C to murder Z. B accordingly instigates C to murder Z, and C commits that offence in consequence of B's instigation. B is liable to be punished for his offence with the punishment for murder; and, as A instigated B to commit the offence, A is also liable to the same punishment.</leg:illustration></leg:illustrations>
+    <leg:explanation>Explanation 5. It is not necessary to the commission of the offence of abetment by conspiracy that the abettor should concert the offence with the person who commits it. It is sufficient if he engages in the conspiracy in pursuance of which the offence is committed.</leg:explanation>
+    <leg:illustrations><leg:illustration label="Illustration">A concerts with B a plan for poisoning Z. It is agreed that A shall administer the poison. B then explains the plan to C mentioning that a third person is to administer the poison, but without mentioning A's name. C agrees to procure the poison, and procures and delivers it to B for the purpose of its being used in the manner explained. A administers the poison; Z dies in consequence. Here, though A and C have not conspired together, yet C has been engaged in the conspiracy in pursuance of which Z has been murdered. C has, therefore, committed the offence defined in this section and is liable to the punishment for murder.</leg:illustration></leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="108A" sourceNote="v108a-1 v108a-2">
+   <leg:title>Abetment in Pakistan of offences outside it.</leg:title>
+   <leg:body>
+    <leg:p>A person abets an offence within the meaning of this Code who, in Pakistan, abets the commission of any act without and beyond Pakistan which would constitute an offence if committed in Pakistan.</leg:p>
+    <leg:illustrations><leg:illustration label="Illustration">A, in Pakistan, instigates B, a foreigner in Goa, to commit a murder in Goa. A is guilty of abetting murder.</leg:illustration></leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="109" sourceNote="v109-3 v109-4">
+   <leg:title>Punishment of abetment if the act abetted is committed in consequence and where no express provision is made for its punishment.</leg:title>
+   <leg:body>
+    <leg:p>Whoever abets any offence shall, if the act abetted is committed in consequence of the abetment, and no express provision is made by this Code for the punishment of such abetment, be punished with the punishment provided for the offence:</leg:p>
+    <leg:proviso label="Provided">That, except in case of Ikrah-i-Tam (اکراہ تام), the abettor of an offence referred to in Chapter XVI shall be liable to punishment of ta’zir specified for such offence including death.</leg:proviso>
+    <leg:explanation>Explanation. An act or offence is said to be committed in consequence of abetment, when it is committed in consequence of the instigation, or in pursuance of the conspiracy, or with the aid which constitutes the abetment.</leg:explanation>
+    <leg:illustrations>
+     <leg:illustration label="(a)">A offers a bribe to B, a public servant, as a reward for showing A some favour in the exercise of B's official functions. B accepts the bribe. A has abetted the offence defined in section 161.</leg:illustration>
+     <leg:illustration label="(b)">A instigates B to give false evidence. B, in consequence of the instigation commits that offence. A is guilty of abetting that offence, and is liable to the same punishment as B.</leg:illustration>
+     <leg:illustration label="(c)">A and B conspire to poison Z. A, in pursuance of the conspiracy, procures the poison and delivers it to B in order that he may administer it to Z. B, in pursuance of the conspiracy, administers the poison to Z in A's absence and thereby causes Z's death. Here B is guilty of murder. A is guilty of abetting that offence by conspiracy, and is liable to the punishment for murder.</leg:illustration>
+    </leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="110">
+   <leg:title>Punishment of abetment if person abetted does act with different intention from that of abettor.</leg:title>
+   <leg:body><leg:p>Whoever abets the commission of an offence shall, if the person abetted does the act with a different intention or knowledge from that of the abettor, be punished with the punishment provided for the offence which would have been committed if the act had been done with the intention or knowledge of the abettor and with no other.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="111">
+   <leg:title>Liability of abettor when one act abetted and different act done.</leg:title>
+   <leg:body>
+    <leg:p>When an act is abetted and a different act is done, the abettor is liable for the act done, in the same manner and to the same extent as if he had directly abetted it:</leg:p>
+    <leg:proviso label="Provided">That the act done was a probable consequence of the abetment, and was committed under the influence of the instigation, or with the aid or in pursuance of the conspiracy which constituted the abetment.</leg:proviso>
+    <leg:illustrations>
+     <leg:illustration label="(a)">A instigates a child to put poison into the food of Z, and gives him poison for that purpose. The child, in consequence of the instigation, by mistake puts the poison into the food of Y, which is by the side of that of Z. Here if the child was acting under the influence of A's instigation, and the act done was under the circumstances a probable consequence of the abetment, A is liable in the same manner and to the same extent as if he had instigated the child to put the poison into the food of Y.</leg:illustration>
+     <leg:illustration label="(b)">A instigates B to burn Z's house. B sets fire to the house and at the same time commits theft of property there. A, though guilty of abetting the burning of the house, is not guilty of abetting the theft; for the theft was a distinct act, and not a probable consequence of the burning.</leg:illustration>
+     <leg:illustration label="(c)">A instigates B and C to break into an inhabited house at midnight for the purpose of robbery, and provides them with arms for that purpose. B and C break into the house, and being resisted by Z, one of the inmates, murder Z. Here, if that murder was the probable consequence of the abetment, A is liable to the punishment provided for murder.</leg:illustration>
+    </leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="112">
+   <leg:title>Abettor when liable to cumulative punishment for act abetted and for act done.</leg:title>
+   <leg:body>
+    <leg:p>If the act for which the abettor is liable under the last preceding section is committed in addition to the act abetted, and constitutes a distinct offence, the abettor is liable to punishment for each of the offences.</leg:p>
+    <leg:illustrations><leg:illustration label="Illustration">A instigates B to resist by force a distress made by a public servant. B, in consequence, resists that distress. In offering the resistance, B voluntarily causes grievous hurt to the officer executing the distress. As B has committed both the offence of resisting the distress, and the offence of voluntarily causing grievous hurt, B is liable to punishment for both these offences; and, if A knew that B was likely voluntarily to cause grievous hurt in resisting the distress A will also be liable to punishment for each of the offences.</leg:illustration></leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="113">
+   <leg:title>Liability of abettor for an effect caused by the act abetted different from that intended by the abettor.</leg:title>
+   <leg:body>
+    <leg:p>When an act is abetted with the intention on the part of the abettor of causing a particular effect, and an act for which the abettor is liable in consequence of the abetment, causes a different effect from that intended by the abettor, the abettor is liable for the effect caused, in the same manner and to the same extent as if he had abetted the act with the intention of causing that effect, provided he knew that the act abetted was likely to cause that effect.</leg:p>
+    <leg:illustrations><leg:illustration label="Illustration">A instigates B to cause grievous hurt to Z. B, in consequence of the instigation, causes grievous hurt to Z. Z dies in consequence. Here, if A knew that the grievous hurt abetted was likely to cause death, A is liable to be punished with the punishment provided for murder.</leg:illustration></leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="114">
+   <leg:title>Abettor present when offence is committed.</leg:title>
+   <leg:body><leg:p>Whenever any person, who if absent would be liable to be punished as an abettor, is present when the act or offence for which he would be punishable in consequence of the abetment is committed, he shall be deemed to have committed such act or offence.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="115" sourceNote="v1972-1">
+   <leg:title>Abetment of offence punishable with death or imprisonment for life if offence not committed; if act causing harm be done in consequence.</leg:title>
+   <leg:body>
+    <leg:p>Whoever abets the commission of an offence punishable with death or imprisonment for life, shall, if that offence be not committed in consequence of the abetment, and no express provision is made by this Code for the punishment of such abetment, be punished with imprisonment of either description for a term which may extend to seven years, and shall also be liable to fine;</leg:p>
+    <leg:subparagraph number="If act causing harm be done in consequence">And if any act for which the abettor is liable in consequence of the abetment, and which causes hurt to any person, is done, the abettor shall be liable to imprisonment of either description for a term which may extend to fourteen years, and shall also be liable to fine.</leg:subparagraph>
+    <leg:illustrations><leg:illustration label="Illustration">A instigates B to murder Z. The offence is not committed. If B had murdered Z, he would have been subject to the punishment of death or imprisonment for life. Therefore A is liable to imprisonment for a term which may extend to seven years and also to a fine; and, if any hurt be done to Z in consequence of the abetment, he will be liable to imprisonment for a term which may extend to fourteen years, and to fine.</leg:illustration></leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="116">
+   <leg:title>Abetment of offence punishable with imprisonment if offence be not committed; if abettor or person abetted be a public servant whose duty it is to prevent offence.</leg:title>
+   <leg:body>
+    <leg:p>Whoever abets an offence punishable with imprisonment shall, if that offence be not committed in consequence of the abetment, and no express provision is made by this Code for the punishment of such abetment, be punished with imprisonment of any description provided for that offence for a term which may extend to one-fourth part of the longest term provided for that offence; or with such fine as is provided for that offence, or with both;</leg:p>
+    <leg:subparagraph number="If abettor or person abetted be a public servant whose duty it is to prevent offence">And if the abettor or the person abetted is a public servant, whose duty it is to prevent the commission of such offence, the abettor shall be punished with imprisonment of any description provided for that offence, for a term which may extend to one-half of the longest term provided for that offence, or with such fine as is provided for the offence, or with both.</leg:subparagraph>
+    <leg:illustrations>
+     <leg:illustration label="(a)">A offers a bribe to B, a public servant, as a reward for showing A some favour in the exercise of B's official functions. B refuses to accept the bribe. A is punishable under this section.</leg:illustration>
+     <leg:illustration label="(b)">A instigates B to give false evidence. Here, if B does not give false evidence, A has nevertheless committed the offence defined in this section, and is punishable accordingly.</leg:illustration>
+     <leg:illustration label="(c)">A, a police-officer, whose duty it is to prevent robbery, abets the commission of robbery. Here, though the robbery be not committed, A is liable to one-half of the longest term of imprisonment provided for that offence, and also to fine.</leg:illustration>
+     <leg:illustration label="(d)">B abets the commission of a robbery by A, a police-officer, whose duty it is to prevent that offence. Here, though the robbery be not committed, B is liable to one-half of the longest term of imprisonment provided for the offence of robbery, and also to fine.</leg:illustration>
+    </leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="117">
+   <leg:title>Abetting commission of offence by the public or by more than ten persons.</leg:title>
+   <leg:body>
+    <leg:p>Whoever abets the commission of an offence by the public generally or by any number or class of persons exceeding ten, shall be punished with imprisonment of either description for a term which may extend to three years, or with fine, or with both.</leg:p>
+    <leg:illustrations><leg:illustration label="Illustration">A affixes in a public place a placard instigating a sect consisting of more than ten members to meet at a certain time and place, for the purpose of attacking the members of an adverse sect, while engaged in a procession. A has committed the offence defined in this section.</leg:illustration></leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="118" sourceNote="v1972-1">
+   <leg:title>Concealing design to commit offence punishable with death or imprisonment for life; if offence be committed; if offence be not committed.</leg:title>
+   <leg:body>
+    <leg:p>Whoever intending to facilitate or knowing it to be likely that he will thereby facilitate the commission of an offence punishable with death or imprisonment for life, voluntarily conceals, by any act or illegal omission, the existence of a design to commit such offence or makes any representation which he knows to be false respecting such design,</leg:p>
+    <leg:subparagraph number="If offence be committed">Shall, if that offence be committed, be punished with imprisonment of either description for a term which may extend to seven years,</leg:subparagraph>
+    <leg:subparagraph number="If offence be not committed">Or, if the offence be not committed, with imprisonment of either description for a term which may extend to three years; and in either case shall also be liable to fine.</leg:subparagraph>
+    <leg:illustrations><leg:illustration label="Illustration">A, knowing that dacoity is about to be committed at B, falsely informs the Magistrate that a dacoity is about to be committed at C, a place in an opposite direction, and thereby misleads the Magistrate with intent to facilitate the commission of the offence. The dacoity is committed at B in pursuance of the design. A is punishable under this section.</leg:illustration></leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="119" sourceNote="v1972-1">
+   <leg:title>Public servant concealing design to commit offence which it is his duty to prevent; if offence be committed; if offence be punishable with death, etc.; if offence be not committed.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, being a public servant intending to facilitate or knowing it to be likely that he will thereby facilitate the commission of an offence which it is his duty as such public servant to prevent, voluntarily conceals, by any act or illegal omission, the existence of a design to commit such offence, or makes any representation which he knows to be false respecting such design,</leg:p>
+    <leg:subparagraph number="If offence be committed">Shall, if the offence be committed, be punished with imprisonment of any description provided for the offence, for a term which may extend to one-half of the longest term of such imprisonment, or with such fine as is provided for that offence, or with both;</leg:subparagraph>
+    <leg:subparagraph number="If offence be punishable with death, etc.">Or if the offence be punishable with death or imprisonment for life, with imprisonment of either description for a term which may extend to ten years;</leg:subparagraph>
+    <leg:subparagraph number="If offence be not committed">Or, if the offence be not committed, shall be punished with imprisonment of any description provided for the offence for a term which may extend to one-fourth part of the longest term of such imprisonment or with such fine as is provided for the offence, or with both.</leg:subparagraph>
+    <leg:illustrations><leg:illustration label="Illustration">A, an officer of police, being legally bound to give information of all designs to commit robbery which may come to his knowledge, and knowing that B designs to commit robbery, omits to give such information, with intent to facilitate the commission of that offence. Here A has by an illegal omission concealed the existence of B's design, and is liable to punishment according to the provision of this section.</leg:illustration></leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="120">
+   <leg:title>Concealing design to commit offence punishable with imprisonment; if offence be committed; if offence be not committed.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, intending to facilitate or knowing it to be likely that he will thereby facilitate the commission of an offence punishable with imprisonment, voluntarily conceals, by any act or illegal omission, the existence of a design to commit such offence, or makes any representation which he knows to be false respecting such design,</leg:p>
+    <leg:subparagraph number="If offence be committed">Shall, if the offence be committed, be punished with imprisonment of the description provided for the offence, for a term which may extend to one-fourth,</leg:subparagraph>
+    <leg:subparagraph number="If offence be not committed">And, if the offence be not committed, to one-eighth, of the longest term of such imprisonment, or with such fine as is provided for the offence, or with both.</leg:subparagraph>
+   </leg:body>
+  </leg:section>
+ </leg:chapter>
+ <leg:editorialNote>Chapter V, sections 107–120, including section 108A. The batch includes the explanations, provisos, illustrations and conditional subparagraphs found in the consulted official PDF pages 52–59. The official PDF source notes for section 108A, section 109 and the Law Reforms Ordinance, 1972 substitution are represented as structured sourceNotes and linked to the relevant sections. No omitted or repealed numbered section was marked in the consulted Chapter V text. This is an interim machine-transcribed staging batch, not CLML, not a verified consolidation and not a statement of current law. The Ministry catalogue marks the Act Under Review; Gazette, commencement and territorial applicability verification remain outstanding.</leg:editorialNote>
+</leg:legislationBatch>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pk:InstrumentRecord xmlns:pk="urn:pakistan-code:profile:1.0" profileVersion="1.0">
+  <pk:PlatformId>PK-KP-DEMO-0001</pk:PlatformId>
+  <pk:OfficialTitle>Demonstration Khyber Pakhtunkhwa Instrument Zeta</pk:OfficialTitle>
+  <pk:Jurisdiction>khyber-pakhtunkhwa</pk:Jurisdiction>
+  <pk:InstrumentClass>ordinance</pk:InstrumentClass>
+  <pk:IssuingAuthority>Demonstration Khyber Pakhtunkhwa authority — fictional test fixture</pk:IssuingAuthority>
+  <pk:Manifestation kind="official-html">
+    <pk:Language>en</pk:Language>
+    <pk:SourceUri>https://example.invalid/fixtures/khyber-pakhtunkhwa-synthetic.xml</pk:SourceUri>
+  </pk:Manifestation>
+  <pk:Lifecycle status="unverified" verified="false"/>
+  <pk:EditorialNote>Fictional conformance fixture only; not legislation or official government data.</pk:EditorialNote>
+</pk:InstrumentRecord>

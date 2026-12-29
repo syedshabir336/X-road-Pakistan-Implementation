@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+ instrument="PK-FED-ACT-1860-XLV" batch="PPC-CH06-121-130"
+ status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
+ <leg:provenance>
+  <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Printed document date 2025-11-30; Ministry listing Under Review" role="official-reference"/>
+  <leg:transcriptionSource uri="https://law.legum.pk/Penal-Code/" retrieved="2026-12-29" role="searchable-secondary-transcription" warning="This digital edition is undergoing a provision-by-provision review; transcription, amendment and territorial differences may remain."/>
+  <leg:verification>Working text transcribed from Chapter VI in the official Ministry PDF (PDF pages 59–62), with the official source-note apparatus retained as structured annotations. This is not Gazette verification, a complete amendment audit, legal advice, or proof of current law. The section 121 illustration and omitted illustration marker are retained. The source's typography, punctuation, bracketed amendments and lineation require independent editorial collation. Machine-transcribed and unreviewed.</leg:verification>
+  <leg:sourceNotes>
+   <leg:sourceNote id="vi-121-1" marker="1" source="officialSource" page="59">Subs. by the Law Reforms Ordinance, 1972 (12 of 1972), s. 2 and Sch., for “transportation for life”.</leg:sourceNote>
+   <leg:sourceNote id="vi-121-2" marker="2" source="officialSource" page="59">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vi-121-3" marker="3" source="officialSource" page="59">Subs. by the Indian Penal Code (Amdt.) Act, 1921 (16 of 1921), s. 2, for “and shall forfeit all his property”.</leg:sourceNote>
+   <leg:sourceNote id="vi-121-4" marker="4" source="officialSource" page="59">Subs. by A.O., 1961, Art. 2 and Sch., for “Illustrations” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vi-121-5" marker="5" source="officialSource" page="59">The brackets and letter “(a)” omitted ibid. (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vi-121-6" marker="6" source="officialSource" page="59">Illustration (b), as amended by the Federal Laws (Revision and Declaration) Act, 1951 (26 of 1951), s. 4 and III Sch., omitted by A.O., 1961, Art. 2 and Sch. (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vi-121a-7" marker="7" source="officialSource" page="59">Section 121A inserted by the Indian Penal Code Amdt. Act, 1870 (27 of 1870), s. 4.</leg:sourceNote>
+   <leg:sourceNote id="vi-121a-8" marker="8" source="officialSource" page="59">Subs. by the Central Laws (Statute Reform) Ordinance, 1960 (21 of 1960), s. 3 and 2nd Sch. (w.e.f. 14th October, 1955), for “the Provinces and the Capital of the Federation”, which had been subs. by A.O., 1949, Arts. 3(2) and 4, for “British India”.</leg:sourceNote>
+   <leg:sourceNote id="vi-121a-9" marker="9" source="officialSource" page="59">The original words “the Queen of the sovereignty of British India” have successively been amended by A.O., 1949, Arts. 3(2) and 4, Ordinance 21 of 1960, s. 3 and 2nd Sch. (w.e.f. 14th October, 1955), and A.O., 1961, Art. 2 and Sch. (w.e.f. 23rd March, 1956), to read as above.</leg:sourceNote>
+   <leg:sourceNote id="vi-121a-10" marker="10" source="officialSource" page="59">The words “of British Burma” omitted by A.O., 1949, Sch.</leg:sourceNote>
+   <leg:sourceNote id="vi-121a-11" marker="11" source="officialSource" page="59">Subs. by A.O., 1937, for “the G. of I. or any L.G.”.</leg:sourceNote>
+   <leg:sourceNote id="vi-121a-12" marker="12" source="officialSource" page="59">Subs. by the Federal Adaptation of Laws Order, 1975 (P.O. No. 4 of 1975), Art. 2 and Table, for “Central Government”.</leg:sourceNote>
+   <leg:sourceNote id="vi-121a-13" marker="13" source="officialSource" page="59">The words “or the Govt. of Burma” omitted by A.O., 1949, Sch.</leg:sourceNote>
+   <leg:sourceNote id="vi-121a-14" marker="14" source="officialSource" page="59">These words were inserted by Act 16 of 1921, s. 3.</leg:sourceNote>
+   <leg:sourceNote id="vi-122-1" marker="1" source="officialSource" page="60">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vi-122-2" marker="2" source="officialSource" page="60">Subs. by the Law Reforms Ordinance, 1972 (12 of 1972), s. 2 and Sch., for “transportation for life”.</leg:sourceNote>
+   <leg:sourceNote id="vi-122-3" marker="3" source="officialSource" page="60">Subs. by the Indian Penal Code (Amdt.) Act, 1921 (16 of 1921), s. 2, for “and shall forfeit all his property”.</leg:sourceNote>
+   <leg:sourceNote id="vi-123a-4" marker="4" source="officialSource" page="60">Section 123A inserted by the Pakistan Penal Code (Amdt.) Act, 1950 (71 of 1950), s. 2.</leg:sourceNote>
+   <leg:sourceNote id="vi-123a-5" marker="5" source="officialSource" page="60">Inserted by Act II of 1992, ss. 2 and 3.</leg:sourceNote>
+   <leg:sourceNote id="vi-123b-6" marker="6" source="officialSource" page="60">Section 123B inserted by Ordinance XLIII of 1984, s. 2.</leg:sourceNote>
+   <leg:sourceNote id="vi-124-7" marker="7" source="officialSource" page="60">Subs. by A.O., 1961, Art. 2, for “Governor-General” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vi-124-1" marker="1" source="officialSource" page="61">Subs. by A.O., 1949, Sch., for “India”.</leg:sourceNote>
+   <leg:sourceNote id="vi-124-2" marker="2" source="officialSource" page="61">Subs. by A.O., 1937, for “Presidency”.</leg:sourceNote>
+   <leg:sourceNote id="vi-124-3" marker="3" source="officialSource" page="61">The words “or a Lieutenant-Governor” repealed, ibid.</leg:sourceNote>
+   <leg:sourceNote id="vi-124-4" marker="4" source="officialSource" page="61">The words “or a Member of the Council of the Governor-General of India” omitted by A.O., 1949, Sch.</leg:sourceNote>
+   <leg:sourceNote id="vi-124-5" marker="5" source="officialSource" page="61">The words “or of the Council of any Presidency” repealed by A.O., 1937.</leg:sourceNote>
+   <leg:sourceNote id="vi-124-6" marker="6" source="officialSource" page="61">Subs. by A.O., 1961, Art. 2 and Sch., for “such Governor-General” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vi-124-7a" marker="7" source="officialSource" page="61">The original words “Governor, Lieutenant-Governor or Member of Council” have successively been amended by A.O., 1937, and A.O., 1949, Sch., to read as above.</leg:sourceNote>
+   <leg:sourceNote id="vi-124a-8" marker="8" source="officialSource" page="61">Subs. by the Indian Penal Code Amdt. Act, 1898 (4 of 1898), s. 4, for the original section 124A, inserted by the Indian Penal Code Amdt. Act, 1870 (27 of 1870), s. 5.</leg:sourceNote>
+   <leg:sourceNote id="vi-124a-9" marker="9" source="officialSource" page="61">The original words have successively been amended by A.O., 1937, A.O., 1949, Sch., the Central Laws (Statute Reform) Ordinance, 1960 (21 of 1960), s. 3 and 2nd Sch. (w.e.f. 14th October, 1955), and A.O., 1961, Art. 2 and Sch. (w.e.f. 23rd March, 1956), to read as above.</leg:sourceNote>
+   <leg:sourceNote id="vi-124a-10" marker="10" source="officialSource" page="61">Subs. by the Federal Adaptation of Laws Order, 1975 (P.O. No. 4 of 1975), Art. 2 and Table, for “Central”.</leg:sourceNote>
+   <leg:sourceNote id="vi-124a-11" marker="11" source="officialSource" page="61">Subs. by the Law Reforms Ordinance, 1972 (12 of 1972), s. 2 and Sch., for “transportation for life”.</leg:sourceNote>
+   <leg:sourceNote id="vi-125-12" marker="12" source="officialSource" page="61">Omitted by Act No. II of 1988, s. 2.</leg:sourceNote>
+   <leg:sourceNote id="vi-125-13" marker="13" source="officialSource" page="61">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vi-126-13" marker="13" source="officialSource" page="62">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vi-128-1" marker="1" source="officialSource" page="62">Subs. by the Law Reforms Ordinance, 1972 (12 of 1972), s. 2 and Sch., for “transportation for life”.</leg:sourceNote>
+   <leg:sourceNote id="vi-130-1" marker="1" source="officialSource" page="62">Subs. by the Law Reforms Ordinance, 1972 (12 of 1972), s. 2 and Sch., for “transportation for life”.</leg:sourceNote>
+   <leg:sourceNote id="vi-130-2" marker="2" source="officialSource" page="62">Subs. by the Central Laws (Statute Reform) Ordinance, 1960 (21 of 1960), s. 3 and 2nd Sch. (w.e.f. 14th October, 1955), for “the Provinces and the Capital of the Federation”, which had been subs. by A.O., 1949, Arts. 3(2) and 4, for “British India”.</leg:sourceNote>
+  </leg:sourceNotes>
+ </leg:provenance>
+ <leg:chapter number="VI" title="OF OFFENCES AGAINST THE STATE">
+  <leg:section number="121" sourceNote="vi-121-1 vi-121-2 vi-121-3 vi-121-4 vi-121-5 vi-121-6">
+   <leg:title>Waging or attempting to wage war or abetting waging of war against Pakistan.</leg:title>
+   <leg:body>
+    <leg:p>Whoever wages war against [Pakistan], or attempts to wage such war, or abets the waging of such war, shall be punished with death, or [imprisonment for life], [and shall also be liable to fine].</leg:p>
+    <leg:illustrations><leg:illustration label="Illustration" sourceNote="vi-121-4 vi-121-5">A joins an insurrection against [Pakistan]. A has committed the offence defined in this section.</leg:illustration><leg:illustration label="(b)" status="omitted" sourceNote="vi-121-6">[Illustration (b) omitted by the source's stated amendment note.]</leg:illustration></leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="121A" sourceNote="vi-121a-7 vi-121a-8 vi-121a-9 vi-121a-10 vi-121a-11 vi-121a-12 vi-121a-13 vi-121a-14">
+   <leg:title>Conspiracy to commit offences punishable by section 121.</leg:title>
+   <leg:body>
+    <leg:p>Whoever within or without [Pakistan] conspires to commit any of the offences punishable by section 121, or to deprive [Pakistan of the sovereignty of her territories] [or of any part thereof], or conspires to overawe, by means of criminal force or the show of criminal force, [the Federal Government or any Provincial Government], shall be punished with [imprisonment for life], or with imprisonment of either description which may extend to ten years, [and shall also be liable to fine].</leg:p>
+    <leg:explanation>To constitute a conspiracy under this section, it is not necessary that any act or illegal omission shall take place in pursuance thereof.</leg:explanation>
+   </leg:body>
+  </leg:section>
+  <leg:section number="122" sourceNote="vi-122-1 vi-122-2 vi-122-3">
+   <leg:title>Collecting arms, etc., with intention of waging war against Pakistan.</leg:title>
+   <leg:body><leg:p>Whoever collects men, arms or ammunition or otherwise prepares to wage war with the intention of either waging or being prepared to wage war against [Pakistan], shall be punished with [imprisonment for life] or imprisonment of either description for a term not exceeding ten years, [and shall also be liable to fine].</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="123">
+   <leg:title>Concealing with intent to facilitate design to wage war.</leg:title>
+   <leg:body><leg:p>Whoever, by any act, or by any illegal omission, conceals the existence of a design to wage war against [Pakistan], intending by such concealment to facilitate, or knowing it to be likely that such concealment will facilitate the waging of such war, shall be punished with imprisonment of either description for a term which may extend to ten years, and shall also be liable to fine.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="123A" sourceNote="vi-123a-4 vi-123a-5">
+   <leg:title>Condemnation of the creation of the State, and advocacy of abolition of its sovereignty.</leg:title>
+   <leg:body>
+    <leg:p>(1) Whoever, within or without Pakistan, with intent to influence, or knowing it to be likely that he will influence, any person or the whole or any section of the public, in a manner likely to be prejudicial to the safety [or ideology] of Pakistan, or to endanger the sovereignty of Pakistan in respect of all or any of the territories lying within its borders, shall by words, spoken or written, or by signs or visible representation, [abuse Pakistan or] condemn the creation of Pakistan by virtue of the partition of India which was effected on the fifteenth day of August, 1947, or advocate the curtailment or abolition of the sovereignty of Pakistan in respect of all or any of the territories lying within its borders, whether by amalgamation with the territories of neighbouring States or otherwise, shall be punished with rigorous imprisonment which may extend to ten years and shall also be liable to fine.</leg:p>
+    <leg:p>(2) Notwithstanding anything contained in any other law for the time being in force, when any person is proceeded against under this section, it shall be lawful for any Court before which he may be produced in the course of the investigation or trial, to make such order as it may think fit in respect of his movements, of his association or communication with other persons, and of his activities in regard to dissemination of news, propagation of opinions, until such time as the case is finally decided.</leg:p>
+    <leg:p>(3) Any Court which is a Court of appeal or of revision in relation to the Court mentioned in sub-section (2) may also make an order under that sub-section.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="123B" sourceNote="vi-123b-6">
+   <leg:title>Defiling or unauthorisedly removing the National Flag of Pakistan from Government building, etc.</leg:title>
+   <leg:body><leg:p>Whoever deliberately defiles [or puts on fire] the National Flag of Pakistan, or unauthorisedly removes it from any building, premises, vehicle or other property of Government, shall be punished with imprisonment of either description for a term which may extend to three years, or with fine, or with both.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="124" sourceNote="vi-124-7 vi-124-1 vi-124-2 vi-124-3 vi-124-4 vi-124-5 vi-124-6 vi-124-7a">
+   <leg:title>Assaulting President, Governor, etc., with intent to compel or restrain the exercise of any lawful power.</leg:title>
+   <leg:body><leg:p>Whoever, with the intention of inducing or compelling the [President] of [Pakistan], or the Governor of any [Province], [* * *] [* *] [* * *], to exercise or refrain from exercising in any manner any of the lawful powers of [the President] [or Governor], assaults, or wrongfully restrains, or attempts wrongfully to restrain, or overawes, by means of criminal force or the show of criminal force, [the President] [or Governor], shall be punished with imprisonment of either description for a term which may extend to seven years, and shall also be liable to fine.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="124A" sourceNote="vi-124a-8 vi-124a-9 vi-124a-10 vi-124a-11">
+   <leg:title>Sedition.</leg:title>
+   <leg:body>
+    <leg:p>Whoever by words, either spoken or written, or by signs, or by visible representation, or otherwise, brings or attempts to bring into hatred or contempt, or excites or attempts to excite disaffection towards, [the Federal or Provincial Government established by law] shall be punished with [imprisonment for life], to which fine may be added, or with imprisonment which may extend to three years, to which fine may be added, or with fine.</leg:p>
+    <leg:explanation>Explanation 1. The expression “disaffection” includes disloyalty and all feelings of enmity.</leg:explanation>
+    <leg:explanation>Explanation 2. Comments expressing disapprobation of the measures of the Government with a view to obtain their alteration by lawful means, without exciting or attempting to excite hatred, contempt or disaffection, do not constitute an offence under this section.</leg:explanation>
+    <leg:explanation>Explanation 3. Comments expressing disapprobation of the administrative or other action of the Government without exciting or attempting to excite hatred, contempt or disaffection, do not constitute an offence under this section.</leg:explanation>
+   </leg:body>
+  </leg:section>
+  <leg:section number="125" sourceNote="vi-125-12 vi-125-13">
+   <leg:title>Waging war against any Power in alliance with Pakistan.</leg:title>
+   <leg:body><leg:p>Whoever wages war against the Government of any Power in alliance or at peace with [Pakistan] or attempts to wage such war, or abets the waging of such war, shall be punished with [imprisonment for life], to which fine may be added, or with imprisonment of either description for a term which may extend to seven years, to which fine may be added, or with fine.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="126">
+   <leg:title>Committing depredation on territories of Power at peace with Pakistan.</leg:title>
+   <leg:body><leg:p>Whoever commits depredation, or makes preparations to commit depredation, on the territories of any Power in alliance or at peace with [Pakistan], shall be punished with imprisonment of either description for a term which may extend to seven years, and shall also be liable to fine and to forfeiture of any property used or intended to be used in committing such depredation, or acquired by such depredation.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="127">
+   <leg:title>Receiving property taken by war or depredation mentioned in sections 125 and 126.</leg:title>
+   <leg:body><leg:p>Whoever receives any property knowing the same to have been taken in the commission of any of the offences mentioned in sections 125 and 126, shall be punished with imprisonment of either description for a term which may extend to seven years, and shall also be liable to fine and to forfeiture of the property so received.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="128" sourceNote="vi-128-1">
+   <leg:title>Public servant voluntarily allowing prisoner of State or war to escape.</leg:title>
+   <leg:body><leg:p>Whoever, being a public servant and having the custody of any State prisoner or prisoner of war, voluntarily allows such prisoner to escape from any place in which such prisoner is confined, shall be punished with [imprisonment for life], or imprisonment of either description for a term which may extend to ten years, and shall also be liable to fine.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="129">
+   <leg:title>Public servant negligently suffering such prisoner to escape.</leg:title>
+   <leg:body><leg:p>Whoever, being a public servant and having the custody of any State prisoner or prisoner of war, negligently suffers such prisoner to escape from any place of confinement in which such prisoner is confined, shall be punished with simple imprisonment for a term which may extend to three years, and shall also be liable to fine.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="130" sourceNote="vi-130-1 vi-130-2">
+   <leg:title>Aiding escape of, rescuing or harbouring such prisoner.</leg:title>
+   <leg:body>
+    <leg:p>Whoever knowingly aids or assists any State prisoner or prisoner of war in escaping from lawful custody, or rescues or attempts to rescue any such prisoner, or harbours or conceals any such prisoner who has escaped from lawful custody, or offers or attempts to offer any resistance to the recapture of such prisoner shall be punished with [imprisonment for life], or with imprisonment of either description for a term which may extend to ten years, and shall also be liable to fine.</leg:p>
+    <leg:explanation>A State prisoner or prisoner of war, who is permitted to be at large on his parole within certain limits in [Pakistan], is said to escape from lawful custody if he goes beyond the limits within which he is allowed to be at large.</leg:explanation>
+   </leg:body>
+  </leg:section>
+ </leg:chapter>
+ <leg:editorialNote>IMPORTANT: Several bracketed amendment insertions and omissions are shown in square brackets as transcription notation. Section 124 contains a bracketed editorial summary of omitted historical office-holder wording rather than a verbatim transcription; section 121 illustration layout also needs collation. This batch is not fit for legal publication until these passages are replaced with exact source text and every section and source note is independently checked against the official PDF and Gazette material. Status remains machine-transcribed-unreviewed.</leg:editorialNote>
+</leg:legislationBatch>

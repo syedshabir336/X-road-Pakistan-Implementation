@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pk:InstrumentRecord xmlns:pk="urn:pakistan-code:profile:1.0" profileVersion="1.0">
+  <pk:PlatformId>PK-BA-DEMO-0001</pk:PlatformId>
+  <pk:OfficialTitle>Demonstration Balochistan Notification Gamma</pk:OfficialTitle>
+  <pk:Jurisdiction>balochistan</pk:Jurisdiction>
+  <pk:InstrumentClass>notification</pk:InstrumentClass>
+  <pk:IssuingAuthority>Demonstration provincial authority — not a real publisher</pk:IssuingAuthority>
+  <pk:GazetteCitation>
+    <pk:GazetteName>Fictional Provincial Gazette (test fixture only)</pk:GazetteName>
+    <pk:PublicationDate>2024-02-01</pk:PublicationDate>
+  </pk:GazetteCitation>
+  <pk:Manifestation kind="official-html">
+    <pk:Language>en</pk:Language>
+    <pk:SourceUri>https://example.invalid/fixtures/balochistan-demo.html</pk:SourceUri>
+  </pk:Manifestation>
+  <pk:Lifecycle status="unverified" verified="false"/>
+  <pk:EditorialNote>Fictional conformance fixture; no government source is connected.</pk:EditorialNote>
+</pk:InstrumentRecord>

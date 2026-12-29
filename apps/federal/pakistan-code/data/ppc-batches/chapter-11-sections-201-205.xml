@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+ instrument="PK-FED-ACT-1860-XLV" batch="PPC-CH11-201-205"
+ status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
+ <leg:provenance>
+  <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Printed document date 2025-11-30; Ministry listing Under Review" role="official-reference"/>
+  <leg:transcriptionSource uri="https://www.pakistancode.gov.pk/pdffiles/administratoracbdabf2b79c8956d6ea4804fcceb92d%281%29.pdf" retrieved="2026-12-29" role="searchable-secondary-transcription" warning="Secondary searchable transcription; amendment status, punctuation, territorial application and current legal effect require verification against official Gazette instruments."/>
+  <leg:verification>Working transcription of Chapter XI sections 201–205, cross-read against the official Ministry PDF pages 83–84 and a separately searchable Pakistan Code PDF transcription. Section 201's three punishment bands and illustration are retained. Section 203's explanation and its historical amendment notes are retained. Visual page-image review, Gazette-level collation and legal review remain outstanding. Machine-transcribed and unreviewed; not an authoritative consolidated text or proof of current law.</leg:verification>
+  <leg:sourceNotes>
+   <leg:sourceNote id="ppc201-fn1" marker="1" source="official-pdf" page="83">In section 201, “imprisonment for life” substituted by the Law Reforms Ordinance, 1972 (12 of 1972), section 2 and Schedule, for “Transportation”.</leg:sourceNote>
+   <leg:sourceNote id="ppc201-fn2" marker="2" source="official-pdf" page="83">In section 201, “imprisonment for life” substituted by the Law Reforms Ordinance, 1972 (12 of 1972), section 2 and Schedule, for “transportation for life”.</leg:sourceNote>
+   <leg:sourceNote id="ppc203-fn3" marker="3" source="official-pdf" page="83">The Explanation in section 203 was inserted by the Indian Criminal Law Amendment Act, 1894 (3 of 1894), section 7.</leg:sourceNote>
+   <leg:sourceNote id="ppc203-fn4" marker="4" source="official-pdf" page="83">“Pakistan” substituted by the Central Laws (Statute Reform) Ordinance, 1960 (21 of 1960), section 3 and Second Schedule (with effect from 14 October 1955), for “the Provinces and the Capital of the Federation”, which had been substituted by Adaptation of Laws Order, 1949, Articles 3(2) and 4, for “British India”.</leg:sourceNote>
+  </leg:sourceNotes>
+ </leg:provenance>
+ <leg:chapter number="XI" title="OF FALSE EVIDENCE AND OFFENCES AGAINST PUBLIC JUSTICE">
+  <leg:section number="201">
+   <leg:title>Causing disappearance of evidence of offence, or giving false information to screen offender.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, knowing or having reason to believe that an offence has been committed, causes any evidence of the commission of that offence to disappear, with the intention of screening the offender from legal punishment, or with that intention gives any information respecting the offence which he knows or believes to be false,</leg:p>
+    <leg:subparagraph number="if-a-capital-offence" sourceNote="ppc201-fn1">if a capital offence: shall, if the offence which he knows or believes to have been committed is punishable with death, be punished with imprisonment of either description for a term which may extend to seven years, and shall also be liable to fine;</leg:subparagraph>
+    <leg:subparagraph number="if-punishable-with-life" sourceNote="ppc201-fn2">if punishable with imprisonment for life; and if the offence is punishable with imprisonment for life, or with imprisonment which may extend to ten years, shall be punished with imprisonment of either description for a term which may extend to three years, and shall also be liable to fine;</leg:subparagraph>
+    <leg:subparagraph number="if-punishable-under-ten-years">if punishable with less than ten years' imprisonment: and if the offence is punishable with imprisonment for any term not extending to ten years, shall be punished with imprisonment of the description provided for the offence, for a term which may extend to one-fourth part of the longest term of the imprisonment provided for the offence, or with fine, or with both.</leg:subparagraph>
+    <leg:illustrations>
+     <leg:illustration label="A">A, knowing that B has murdered Z, assists B to hide the body with the intention of screening B from punishment. A is liable to imprisonment of either description for seven years, and also to fine.</leg:illustration>
+    </leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="202">
+   <leg:title>Intentional omission to give information of offence by person bound to inform.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, knowing or having reason to believe that an offence has been committed, intentionally omits to give any information respecting that offence which he is legally bound to give, shall be punished with imprisonment of either description for a term which may extend to six months, or with fine, or with both.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="203">
+   <leg:title>Giving false information respecting an offence committed.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, knowing or having reason to believe that an offence has been committed, gives any information respecting that offence which he knows or believes to be false, shall be punished with imprisonment of either description for a term which may extend to two years, or with fine, or with both.</leg:p>
+    <leg:explanation>In sections 201 and 202 and in this section the word “offence” includes any act committed at any place out of Pakistan, which, if committed in Pakistan, would be punishable under any of the following sections, namely, 302, 304, 382, 392, 393, 394, 395, 396, 397, 398, 399, 402, 435, 436, 449, 450, 457, 458, 459 and 460.</leg:explanation>
+   </leg:body>
+  </leg:section>
+  <leg:section number="204">
+   <leg:title>Destruction of document to prevent its production as evidence.</leg:title>
+   <leg:body>
+    <leg:p>Whoever secretes or destroys any document which he may be lawfully compelled to produce as evidence in a Court of Justice, or in any proceeding lawfully held before a public servant, as such, or obliterates or renders illegible the whole or any part of such document with the intention of preventing the same from being produced or used as evidence before such Court or public servant as aforesaid, or after he shall have been lawfully summoned or required to produce the same for that purpose, shall be punished with imprisonment of either description for a term which may extend to two years, or with fine, or with both.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="205">
+   <leg:title>False personation for purpose of act or proceeding in suit or prosecution.</leg:title>
+   <leg:body>
+    <leg:p>Whoever falsely personates another, and in such assumed character makes any admission or statement, or confesses judgment, or causes any process to be issued or becomes bail or security, or does any other act in any suit or criminal prosecution, shall be punished with imprisonment of either description for a term which may extend to three years, or with fine, or with both.</leg:p>
+   </leg:body>
+  </leg:section>
+ </leg:chapter>
+ <leg:editorialNote>This batch covers Chapter XI sections 201–205 only. The three penalty bands in section 201 are structured as subparagraphs to preserve their sequence. The official PDF contains an awkward repeated/fragmentary heading formulation around the section 201 penalty bands; the transcription retains the printed words rather than silently modernizing the law. Historical notes are attached to the relevant provisions in provenance. Visual page-image review and Gazette collation remain outstanding. Machine transcription and schema validation do not establish accuracy, amendment completeness, commencement, territorial application or current legal effect.</leg:editorialNote>
+</leg:legislationBatch>

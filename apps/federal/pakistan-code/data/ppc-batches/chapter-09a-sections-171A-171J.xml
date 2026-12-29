@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+ instrument="PK-FED-ACT-1860-XLV" batch="PPC-CH09A-171A-171J"
+ status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
+ <leg:provenance>
+  <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Printed document date 2025-11-30; Ministry listing Under Review" role="official-reference"/>
+  <leg:transcriptionSource uri="https://law.legum.pk/Penal-Code/" retrieved="2026-12-29" role="searchable-secondary-transcription" warning="This digital edition is undergoing a provision-by-provision review; transcription, amendment and territorial differences may remain."/>
+  <leg:verification>Working transcription of Chapter IXA, sections 171A–171J, cross-read against the official Ministry PDF (PDF pages 72–74). The official PDF prints amendment brackets, superscript source-note markers and historical monetary amounts. This is not Gazette verification, a complete amendment audit, legal advice or proof of current law. Machine-transcribed and unreviewed; collate all words, punctuation, brackets, footnotes and section status against the official PDF page images and Gazette instruments before legal use.</leg:verification>
+  <leg:sourceNotes>
+   <leg:sourceNote id="ixa-171h-1" marker="1" source="officialSource" page="73">Substituted by Ordinance No. 86 of 2002, section 2 and Schedule I; the printed note identifies the former amount as “five hundred rupees”.</leg:sourceNote>
+   <leg:sourceNote id="ixa-171ja-1" marker="1" source="officialSource" page="73">Section 171J added by Ordinance LIV of 1984, section 2.</leg:sourceNote>
+  </leg:sourceNotes>
+ </leg:provenance>
+ <leg:chapter number="IXA" title="OF OFFENCES RELATING TO ELECTIONS">
+  <leg:section number="171A"><leg:title>“Candidates” “Electoral right” defined.</leg:title><leg:body>
+   <leg:p>For the purposes of this Chapter—</leg:p>
+   <leg:subparagraph number="(a)">“candidate” means a person who has been nominated as a candidate at any election and includes a person who, when an election is in contemplation, holds himself out as a prospective candidate thereat; provided that he is subsequently nominated as a candidate at such election;</leg:subparagraph>
+   <leg:subparagraph number="(b)">“electoral right” means the right of a person to stand, or not to stand as, or to withdraw from being, a candidate or to vote or refrain from voting at an election.</leg:subparagraph>
+  </leg:body></leg:section>
+  <leg:section number="171B"><leg:title>Bribery.</leg:title><leg:body>
+   <leg:p>(1) Whoever—</leg:p>
+   <leg:subparagraph number="(i)">gives a gratification to any person with the object of inducing him or any other person to exercise any electoral right or of rewarding any person for having exercised any such right; or</leg:subparagraph>
+   <leg:subparagraph number="(ii)">accepts either for himself or for any other person any gratification as a reward for exercising any such right or for inducing or attempting to induce any other person, to exercise any such right,</leg:subparagraph>
+   <leg:p>commits the offence of bribery:</leg:p>
+   <leg:proviso label="exception">A declaration of public policy or a promise of public action shall not be an offence under this section.</leg:proviso>
+   <leg:p>(2) A person who offers, or agrees to give, or offers or attempts to procure, a gratification shall be deemed to give a gratification.</leg:p>
+   <leg:p>(3) A person who obtains or agrees to accept or attempts to obtain a gratification shall be deemed to accept a gratification, and a person who accepts a gratification as a motive for doing what he does not intend to do, or as a reward for doing what he has not done, shall be deemed to have accepted the gratification as a reward.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="171C"><leg:title>Undue influence at elections.</leg:title><leg:body>
+   <leg:p>(1) Whoever voluntarily interferes or attempts to interfere with the free exercise of any electoral right commits the offence of undue influence at an election.</leg:p>
+   <leg:p>(2) Without prejudice to the generality of the provisions of sub-section (1), whoever—</leg:p>
+   <leg:subparagraph number="(a)">threatens any candidate or voter, or any person in whom a candidate or voter is interested, with injury of any kind, or</leg:subparagraph>
+   <leg:subparagraph number="(b)">induces or attempts to induce a candidate or voter to believe that he or any person in whom he is interested will become or will be rendered an object of Divine displeasure or of spiritual censure,</leg:subparagraph>
+   <leg:p>shall be deemed to interfere with the free exercise of the electoral right of such candidate or voter, within the meaning of sub-section (1).</leg:p>
+   <leg:p>(3) A declaration of public policy or a promise of public action, or the mere exercise of a legal right without intent to interfere with an electoral right, shall not be deemed to be interference within the meaning of this section.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="171D"><leg:title>Personation at elections.</leg:title><leg:body><leg:p>Whoever at an election applies for a voting paper or votes in the name of any other person, whether living or dead, or in a fictitious name, or who having voted once at such election applies at the same election for a voting paper in his own name, and whoever abets, procures or attempts to procure the voting by any person in any such way, commits the offence of personation at an election.</leg:p></leg:body></leg:section>
+  <leg:section number="171E"><leg:title>Punishment for bribery.</leg:title><leg:body>
+   <leg:p>Whoever commits the offence of bribery shall be punished with imprisonment of either description for a term which may extend to one year, or with fine, or with both:</leg:p>
+   <leg:proviso label="treating">Bribery by treating shall be punished with fine only.</leg:proviso>
+   <leg:explanation>“Treating” means that form of bribery where the gratification consists in food, drink, entertainment, or provision.</leg:explanation>
+  </leg:body></leg:section>
+  <leg:section number="171F"><leg:title>Punishment for undue influence or personation at an election.</leg:title><leg:body><leg:p>Whoever commits the offence of undue influence or personation at an election shall be punished with imprisonment of either description for a term which may extend to one year, or with fine, or with both.</leg:p></leg:body></leg:section>
+  <leg:section number="171G"><leg:title>False statement in connection with an election.</leg:title><leg:body><leg:p>Whoever with intent to affect the result of an election makes or publishes any statement purporting to be a statement of fact which is false and which he either knows or believes to be false or does not believe to be true, in relation to the personal character or conduct of any candidate shall be punished with fine.</leg:p></leg:body></leg:section>
+  <leg:section number="171H" sourceNote="ixa-171h-1"><leg:title>Illegal payments in connection with an election.</leg:title><leg:body>
+   <leg:p>Whoever without the general or special authority in writing of a candidate incurs or authorizes expenses on account of the holding of any public meeting, or upon any advertisement, circular or publication, or in any other way whatsoever for the purpose of promoting or procuring the election of such candidate, shall be punished with fine which may extend to [one thousand five hundred rupees]:</leg:p>
+   <leg:proviso label="retrospective-approval">If any person having incurred any such expenses not exceeding the amount of ten rupees without authority obtains within ten days from the date on which such expenses were incurred the approval in writing of the candidate he shall be deemed to have incurred such expenses with the authority of the candidate.</leg:proviso>
+  </leg:body></leg:section>
+  <leg:section number="171I"><leg:title>Failure to keep election accounts.</leg:title><leg:body><leg:p>Whoever being required by any law for the time being in force or any rule having the force of law to keep accounts of expenses incurred at or in connection with an election fails to keep such accounts shall be punished with fine which may extend to five hundred rupees.</leg:p></leg:body></leg:section>
+  <leg:section number="171J" sourceNote="ixa-171ja-1"><leg:title>Inducing any person not to participate in any election or referendum, etc.</leg:title><leg:body><leg:p>Whoever by words, either spoken or written, or by visible representation, induces or, directly or indirectly, persuades or instigates, any person not to participate in, or to boycott, any election or referendum, or not to exercise his right of vote thereat, shall be punishable with imprisonment of either description for a term which may extend to three years, or with fine which may extend to five lac rupees, or with both.</leg:p></leg:body></leg:section>
+ </leg:chapter>
+ <leg:editorialNote>The Chapter IXA text spans PDF pages 72–74. The source contains bracketed amendment text and historical monetary amounts; these are reproduced as visible in the consulted PDF and must not be interpreted as a verified current penalty schedule. Section 171H's amount carries an amendment note; section 171J is printed as an inserted provision. Footnote markers, bracket boundaries and exact punctuation require visual page-image collation. All provisions remain machine-transcribed-unreviewed and are not a consolidated or authoritative legal text.</leg:editorialNote>
+</leg:legislationBatch>

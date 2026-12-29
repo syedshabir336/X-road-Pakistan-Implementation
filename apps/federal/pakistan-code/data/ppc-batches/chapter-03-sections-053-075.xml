@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+ instrument="PK-FED-ACT-1860-XLV" batch="PPC-CH03-053-075"
+ status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
+ <leg:provenance>
+  <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Last Amended on 2017-02-16" role="official-reference"/>
+  <leg:transcriptionSource uri="https://law.legum.pk/Penal-Code/" retrieved="2026-12-28" role="searchable-secondary-transcription" warning="This digital edition is undergoing a provision-by-provision review; other transcription, amendment and territorial differences may remain."/>
+  <leg:verification>Not independently checked line-by-line against the official PDF or Gazette amendments. Not a verified consolidation and not a statement of current law. Secondary transcription is used as the working text; official source and Gazette comparison remains outstanding.</leg:verification>
+ </leg:provenance>
+ <leg:chapter number="III" title="OF PUNISHMENTS">
+  <leg:section number="53"><leg:title>Punishments.</leg:title><leg:body>
+   <leg:p>The punishments to which offenders are liable under the provisions of this Code are,—</leg:p>
+   <leg:p>Firstly, Qisas;</leg:p><leg:p>Secondly, Diyat;</leg:p><leg:p>Thirdly, Arsh;</leg:p><leg:p>Fourthly, Daman;</leg:p><leg:p>Fifthly, Ta’zir;</leg:p><leg:p>Sixthly, Death;</leg:p><leg:p>Seventhly, Imprisonment for life;</leg:p><leg:p>Eighthly, Imprisonment which is of two descriptions, namely:— (i) Rigorous, i.e., with hard labour; (ii) Simple;</leg:p><leg:p>Ninthly, Forfeiture of property;</leg:p><leg:p>Tenthly, Fine.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="54"><leg:title>Commutation of sentence of death.</leg:title><leg:body>
+   <leg:p>In every case in which sentence of death shall have been passed, the Federal Government or the Provincial Government of the Province within which the offender shall have been sentenced may, without the consent of the offender, commute the punishment for any other punishment provided by this Code:</leg:p>
+   <leg:p>Provided that, in a case in which sentence of death shall have been passed against an offender convicted for an offence of qatl, such sentence shall not be commuted without the consent of the heirs of the victim.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="55"><leg:title>Commutation of sentence of imprisonment for life.</leg:title><leg:body>
+   <leg:p>In every case in which sentence of imprisonment for life shall have been passed, the Provincial Government of the Province within which the offender shall have been sentenced may, without the consent of the offender, commute the punishment for imprisonment of either description for a term not exceeding fourteen years:</leg:p>
+   <leg:p>Provided that, in a case in which sentence of imprisonment for life shall have been passed against an offender convicted for an offence punishable under Chapter XVI, such punishment shall not be commuted without the consent of the victim or, as the case may be, of his heirs:</leg:p>
+   <leg:p>Provided further that in a case in which the sentence of imprisonment for life has been passed against an offender convicted for an offence punishable under sections 354A, 376, 376A, 377 or 377B, or where the principle of fasad-fil-arz is attracted, such punishment shall not be commuted.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="55-A"><leg:title>Saving for President’s prerogative.</leg:title><leg:body>
+   <leg:p>Nothing in section fifty-four or section fifty-five shall derogate from the right of the President to grant pardons, reprieves, respites or remissions of punishment:</leg:p>
+   <leg:p>Provided that such right shall not, without the consent of the victim or, as the case may be, of the heirs of the victim, be exercised for any sentence awarded under Chapter XVI.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="56" status="omitted"><leg:title>Omitted.</leg:title><leg:body/></leg:section>
+  <leg:section number="57"><leg:title>Fractions of terms of punishment.</leg:title><leg:body>
+   <leg:p>In calculating fractions of terms of punishment, imprisonment for life shall be reckoned as equivalent to imprisonment for twenty-five years.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="58" status="omitted"><leg:title>Omitted.</leg:title><leg:body/></leg:section>
+  <leg:section number="59" status="omitted"><leg:title>Omitted.</leg:title><leg:body/></leg:section>
+  <leg:section number="60"><leg:title>Sentence may be (in certain cases of imprisonment) wholly or partly rigorous or simple.</leg:title><leg:body>
+   <leg:p>In every case in which an offender is punishable with imprisonment which may be of either description, it shall be competent to the Court which sentences such offender to direct in the sentence that such imprisonment shall be wholly rigorous, or that such imprisonment shall be wholly simple, or that any part of such imprisonment shall be rigorous and the rest simple.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="61" status="repealed"><leg:title>Repealed.</leg:title><leg:body/></leg:section>
+  <leg:section number="62" status="repealed"><leg:title>Repealed.</leg:title><leg:body/></leg:section>
+  <leg:section number="63"><leg:title>Amount of fine.</leg:title><leg:body>
+   <leg:p>Where no sum is expressed to which a fine may extend, the amount of fine to which the offender is liable is unlimited, but shall not be excessive.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="64"><leg:title>Sentence of imprisonment for non-payment of fine.</leg:title><leg:body>
+   <leg:p>In every case of an offence punishable with imprisonment as well as fine, in which the offender is sentenced to a fine, whether with or without imprisonment, and in every case of an offence punishable with imprisonment or fine, or with fine only, in which the offender is sentenced to a fine, it shall be competent to the Court which sentences such offender to direct by the sentence that, in default of payment of the fine, the offender shall suffer imprisonment for a certain term, which imprisonment shall be in excess of any other imprisonment to which he may have been sentenced or to which he may be liable under a commutation of a sentence.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="65"><leg:title>Limit to imprisonment for non-payment of fine when imprisonment and fine awardable.</leg:title><leg:body>
+   <leg:p>The term for which the Court directs the offender to be imprisoned in default of payment of a fine shall not exceed one-fourth of the term of imprisonment which is the maximum fixed for the offence, if the offence be punishable with imprisonment as well as fine.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="66"><leg:title>Description of imprisonment for non-payment of fine.</leg:title><leg:body>
+   <leg:p>The imprisonment which the Court imposes in default of payment of a fine may be of any description to which the offender might have been sentenced for the offence.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="67"><leg:title>Imprisonment for non-payment of fine when offence punishable with fine only.</leg:title><leg:body>
+   <leg:p>If the offence be punishable with fine only, the imprisonment which the Court imposes in default of payment of the fine shall be simple, and the term for which the Court directs the offender to be imprisoned, in default of payment of fine, shall not exceed the following scale, that is to say, for any term not exceeding two months when the amount of the fine shall not exceed fifty rupees, and for any term not exceeding four months when the amount shall not exceed one hundred rupees, and for any term not exceeding six months in any other case.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="68"><leg:title>Imprisonment to terminate on payment of fine.</leg:title><leg:body>
+   <leg:p>The imprisonment which is imposed in default of payment of a fine shall terminate whenever that fine is either paid or levied by process of law.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="69"><leg:title>Termination of imprisonment on payment of proportional part of fine.</leg:title><leg:body>
+   <leg:p>If, before the expiration of the term of imprisonment fixed in default of payment, such a proportion of the fine be paid or levied that the term of imprisonment suffered in default of payment is not less than proportional to the part of the fine still unpaid, the imprisonment shall terminate.</leg:p>
+   <leg:p>Illustration: A is sentenced to a fine of one hundred rupees and to four months’ imprisonment in default of payment. If seventy-five rupees are paid or levied before the expiration of one month, A is discharged after that month; if paid at or after that time while A remains imprisoned, A is immediately discharged. If fifty rupees are paid or levied before the expiration of two months, A is discharged after two months; if paid at or after that time while A remains imprisoned, A is immediately discharged.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="70"><leg:title>Fine leviable within six years, or during imprisonment; Death not to discharge property from liability.</leg:title><leg:body>
+   <leg:p>The fine, or any part thereof which remains unpaid, may be levied at any time within six years after the passing of the sentence, and if, under the sentence, the offender be liable to imprisonment for a longer period than six years, then at any time previous to the expiration of that period; and the death of the offender does not discharge from the liability any property which would, after his death, be legally liable for his debts.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="71"><leg:title>Limit of punishment of offence made up of several offences.</leg:title><leg:body>
+   <leg:p>Where anything which is an offence is made up of parts, any of which parts is itself an offence, the offender shall not be punished with the punishment of more than one of such his offences, unless it be so expressly provided.</leg:p>
+   <leg:p>Where anything is an offence falling within two or more separate definitions of any law in force for the time being by which offences are defined or punished, or where several acts, of which one or more than one would by itself or themselves constitute an offence, constitute, when combined, a different offence, the offender shall not be punished with a more severe punishment than the Court which tries him could award for any one of such offences.</leg:p>
+   <leg:p>Illustrations (a) and (b) are reproduced in the source transcription as examples concerning multiple blows in one beating and a separate blow struck at an intervening person.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="72"><leg:title>Punishment of person guilty of one of several offences, the judgment stating that it is doubtful of which.</leg:title><leg:body>
+   <leg:p>In all cases in which judgment is given that a person is guilty of one of several offences specified in the judgment, but that it is doubtful of which of these offences he is guilty, the offender shall be punished for the offence for which the lowest punishment is provided if the same punishment is not provided for all.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="73"><leg:title>Solitary confinement.</leg:title><leg:body>
+   <leg:p>Whenever any person is convicted of an offence for which under this Code the Court has power to sentence him to rigorous imprisonment, the Court may, by its sentence, order that the offender shall be kept in solitary confinement for any portion or portions of the imprisonment to which he is sentenced, not exceeding three months in the whole, according to the following scale, that is to say:</leg:p>
+   <leg:p>a time not exceeding one month if the term of imprisonment shall not exceed six months;</leg:p>
+   <leg:p>a time not exceeding two months if the term of imprisonment shall exceed six months and shall not exceed one year;</leg:p>
+   <leg:p>a time not exceeding three months if the term of imprisonment shall exceed one year.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="74"><leg:title>Limit of solitary confinement.</leg:title><leg:body>
+   <leg:p>In executing a sentence of solitary confinement, such confinement shall in no case exceed fourteen days at a time, with intervals between the periods of solitary confinement of not less duration than such periods, and when the imprisonment awarded shall exceed three months, the solitary confinement shall not exceed seven days in any one month of the whole imprisonment awarded, with intervals between the periods of solitary confinement of not less duration than such periods.</leg:p>
+  </leg:body></leg:section>
+  <leg:section number="75"><leg:title>Enhanced punishment for certain offences under Chapter XII or Chapter XVII after previous conviction.</leg:title><leg:body>
+   <leg:p>Whoever, having been convicted—</leg:p>
+   <leg:subparagraph number="(a)">by a Court in Pakistan of an offence punishable under Chapter XII or Chapter XVII of this Code with imprisonment of either description for a term of three years or upwards, or</leg:subparagraph>
+   <leg:subparagraph number="(b)" status="omitted" sourceNote="26">Omitted.</leg:subparagraph>
+   <leg:p>shall be guilty of any offence punishable under either of those Chapters with like imprisonment for the like term, shall be subject for every such subsequent offence to imprisonment for life, or to imprisonment of either description for a term which may extend to ten years.</leg:p>
+  </leg:body></leg:section>
+ </leg:chapter>
+ <leg:editorialNote>Chapter III sections 53–75, working text taken from a searchable secondary transcription and not independently collated line-by-line against the official PDF or Gazette. Sections 56, 58 and 59 are marked omitted; sections 61 and 62 repealed; section 75(b) omitted. The wording and illustration texts in sections 69 and 71 have been lightly normalized/condensed in this staging batch and require verbatim source collation. Superscript source-note anchors and full amendment footnotes are not encoded. This interim XML is not CLML, is not a verified consolidation, and must not be relied on as authoritative law.</leg:editorialNote>
+</leg:legislationBatch>

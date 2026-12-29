@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pk:InstrumentRecord xmlns:pk="urn:pakistan-code:profile:1.0" profileVersion="1.0">
+  <pk:PlatformId>PK-INVALID-DEMO-0001</pk:PlatformId>
+  <pk:OfficialTitle>Invalid fixture</pk:OfficialTitle>
+  <pk:Jurisdiction>made-up-jurisdiction</pk:Jurisdiction>
+  <pk:InstrumentClass>act</pk:InstrumentClass>
+  <pk:IssuingAuthority>Test only</pk:IssuingAuthority>
+  <pk:Manifestation kind="official-html">
+    <pk:Language>en</pk:Language>
+    <pk:SourceUri>https://example.invalid/invalid</pk:SourceUri>
+  </pk:Manifestation>
+</pk:InstrumentRecord>

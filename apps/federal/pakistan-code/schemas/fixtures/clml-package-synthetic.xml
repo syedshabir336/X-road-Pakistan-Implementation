@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CLMLPackage xmlns="urn:pakistan-code:clml-package:1.0"
+             profileVersion="1.0"
+             platformId="SYNTHETIC-PAK-CLML-0001">
+  <CLMLDocument uri="https://example.invalid/synthetic-pakistan-instrument.xml"
+                namespace="http://www.legislation.gov.uk/namespaces/legislation"
+                schemaVersion="2.6"/>
+  <PakistanMetadata>https://example.invalid/synthetic-pakistan-metadata.xml</PakistanMetadata>
+  <Validation state="not-validated"
+              notes="Synthetic package fixture only; the referenced document is not present and no CLML validation is claimed."/>
+</CLMLPackage>

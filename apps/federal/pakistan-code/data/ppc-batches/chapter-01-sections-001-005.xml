@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+                      instrument="PK-FED-ACT-1860-XLV"
+                      batch="PPC-CH01-001-005"
+                      status="machine-transcribed-unreviewed"
+                      semantic-status="staging-structure-only">
+  <leg:provenance>
+    <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf"
+                        sourceEditionLabel="Last Amended on 2017-02-16"
+                        role="official-reference"/>
+    <leg:transcriptionSource uri="https://law.legum.pk/Penal-Code/"
+                             retrieved="2026-12-28"
+                             role="searchable-secondary-transcription"
+                             warning="Provision-by-provision review is ongoing; verify against official Gazette and authoritative source."/>
+    <leg:verification>Not independently checked against Gazette notifications; not a verified consolidation and not a statement of current law.</leg:verification>
+  </leg:provenance>
+  <leg:chapter number="I" title="INTRODUCTION">
+    <leg:section number="1">
+      <leg:title>Title and extent of operation of the Code.</leg:title>
+      <leg:body>
+        <leg:p>This Act shall be called the Pakistan Penal Code, and shall take effect throughout Pakistan.</leg:p>
+      </leg:body>
+    </leg:section>
+    <leg:section number="2">
+      <leg:title>Punishment of offences committed within Pakistan.</leg:title>
+      <leg:body>
+        <leg:p>Every person shall be liable to punishment under this Code and not otherwise for every act or omission contrary to the provisions thereof, of which he shall be guilty within Pakistan.</leg:p>
+      </leg:body>
+    </leg:section>
+    <leg:section number="3">
+      <leg:title>Punishment of offences committed beyond, but which by law may be tried within Pakistan.</leg:title>
+      <leg:body>
+        <leg:p>Any person liable, by any Pakistan Law, to be tried for an offence committed beyond Pakistan shall be dealt with according to the provisions of this Code for any act committed beyond Pakistan in the same manner as if such act had been committed within Pakistan.</leg:p>
+      </leg:body>
+    </leg:section>
+    <leg:section number="4">
+      <leg:title>Extension of Code to extra-territorial offences.</leg:title>
+      <leg:body>
+        <leg:p>The provisions of this Code apply also to any offence committed by:-</leg:p>
+        <leg:subparagraph number="(1)" sourceNote="1">any citizen of Pakistan or any person in the service of Pakistan in any place without and beyond Pakistan;</leg:subparagraph>
+        <leg:subparagraph number="(2)" status="omitted" sourceNote="2"/>
+        <leg:subparagraph number="(3)" status="omitted" sourceNote="4"/>
+        <leg:subparagraph number="(4)" sourceNote="4a">any person on any ship or aircraft registered in Pakistan wherever it may be.</leg:subparagraph>
+        <leg:explanation>In this section the word "offence" includes every act committed outside Pakistan which, if committed in Pakistan, would be punishable under this Code.</leg:explanation>
+        <leg:illustrations>
+          <leg:illustration label="(a)" sourceNote="4b">A, a Pakistan subject, commits a murder in Uganda. He can be tried and convicted of murder in any place in Pakistan in which he may be found.</leg:illustration>
+          <leg:illustration label="(b)" status="omitted" sourceNote="5"/>
+          <leg:illustration label="(c)" sourceNote="6">C, a foreigner who is in the service of Pakistan commits a murder in London. He can be tried and convicted of murder at any place in Pakistan in which he may be found.</leg:illustration>
+          <leg:illustration label="(d)" sourceNote="6a">D, a British subject living in Junagadh, instigates E to commit a murder in Lahore. D is guilty of abetting murder.</leg:illustration>
+        </leg:illustrations>
+      </leg:body>
+    </leg:section>
+    <leg:section number="5">
+      <leg:title>Certain laws not to be affected by this Act.</leg:title>
+      <leg:body>
+        <leg:p>Nothing in this Act is intended to repeal, vary, suspend or affect any of the provisions of any Act for punishing mutiny and desertion of officers, soldiers, sailors or airmen in the service of the State or of any special or local law.</leg:p>
+      </leg:body>
+    </leg:section>
+  </leg:chapter>
+  <leg:editorialNote>Batch 1 covers Chapter I, sections 1–5 only. Superscript footnote references have been retained as sourceNote attributes, but footnote text is not yet transcribed. Text and punctuation are a machine-assisted transcription from the searchable secondary page and must be collated against the official PDF and Gazette amendments. This staging XML is not CLML and is not approved for legal reliance.</leg:editorialNote>
+</leg:legislationBatch>

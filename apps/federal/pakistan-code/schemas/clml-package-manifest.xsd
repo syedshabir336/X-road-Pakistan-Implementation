@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:pk="urn:pakistan-code:clml-package:1.0"
+           targetNamespace="urn:pakistan-code:clml-package:1.0"
+           elementFormDefault="qualified">
+  <xs:annotation>
+    <xs:documentation>
+      Pakistan CLML package manifest. This sidecar links a CLML 2.6 document
+      to the Pakistan companion metadata record without modifying the upstream
+      CLML namespace or grammar. It does not validate the referenced CLML file.
+    </xs:documentation>
+  </xs:annotation>
+  <xs:simpleType name="ValidationState">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="not-validated"/>
+      <xs:enumeration value="schema-validated"/>
+      <xs:enumeration value="editorially-reviewed"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:element name="CLMLPackage">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="CLMLDocument">
+          <xs:complexType>
+            <xs:attribute name="uri" type="xs:anyURI" use="required"/>
+            <xs:attribute name="namespace" type="xs:anyURI" use="required" fixed="http://www.legislation.gov.uk/namespaces/legislation"/>
+            <xs:attribute name="schemaVersion" type="xs:token" use="required" fixed="2.6"/>
+            <xs:attribute name="sha256">
+              <xs:simpleType><xs:restriction base="xs:token"><xs:pattern value="[A-Fa-f0-9]{64}"/></xs:restriction></xs:simpleType>
+            </xs:attribute>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="PakistanMetadata" type="xs:anyURI"/>
+        <xs:element name="Validation">
+          <xs:complexType>
+            <xs:attribute name="state" type="pk:ValidationState" use="required"/>
+            <xs:attribute name="validatedAt" type="xs:dateTime"/>
+            <xs:attribute name="validator" type="xs:string"/>
+            <xs:attribute name="notes" type="xs:string"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="profileVersion" type="xs:token" use="required" fixed="1.0"/>
+      <xs:attribute name="platformId" type="xs:token" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
