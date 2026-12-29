@@ -60,6 +60,9 @@ jobs:
       - name: Validate PPC Chapter VII batch
         run: |
           xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-07-sections-131-140.xml
+      - name: Validate PPC Chapter VIII batch
+        run: |
+          xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-08-sections-141-160.xml
       - name: Verify required non-authoritative notice
         run: |
           grep -q "not an official source" apps/federal/pakistan-code/README.md
