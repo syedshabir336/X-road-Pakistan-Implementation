@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+ instrument="PK-FED-ACT-1860-XLV" batch="PPC-CH11-191-195"
+ status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
+ <leg:provenance>
+  <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Printed document date 2025-11-30; Ministry listing Under Review" role="official-reference"/>
+  <leg:transcriptionSource uri="https://pakistani.org/pakistan/legislation/1860/actXLVof1860.html" retrieved="2026-12-29" role="searchable-secondary-transcription" warning="Secondary transcription; amendment status, punctuation, territorial application and current legal effect require verification against official Gazette instruments."/>
+  <leg:verification>Working transcription of Chapter XI, sections 191–195, cross-read against the official Ministry PDF pages 80–81 and searchable secondary material. Explanations and illustrations are represented separately where the staging schema permits. Section 193 retains the source's three explanations and its illustration; the omitted historical illustration is recorded in the source-note apparatus. Section 194 retains the two distinct consequences described in the official text. Section 194–195 historical amendment footnotes concerning the wording for capital offences and transportation/life imprisonment are recorded as source notes. Gazette-level collation, visual page-image review and legal review remain outstanding. Machine-transcribed and unreviewed; not an authoritative consolidated text or proof of current law.</leg:verification>
+  <leg:sourceNotes>
+   <leg:sourceNote id="xi-193-1" marker="1" source="officialSource" page="81">Section 193 Explanation 1: the words “or before a Military Court of Request” were repealed by the Cantonments Act, 1889; the later Cantonments Acts are identified in the official PDF footnote.</leg:sourceNote>
+   <leg:sourceNote id="xi-193-2" marker="2" source="officialSource" page="81">Section 193: an illustration was omitted by the Federal Laws (Revision and Declaration) Ordinance, 1981, section 3 and Second Schedule.</leg:sourceNote>
+   <leg:sourceNote id="xi-194-1" marker="1" source="officialSource" page="81">Section 194: the original words “by this Code” were successively amended by Act 27 of 1870, section 7; Act 9 of 1890, section 149; and Adaptation of Laws Order, 1949, Schedule, to read as printed.</leg:sourceNote>
+   <leg:sourceNote id="xi-194-2" marker="2" source="officialSource" page="81">Section 194: “imprisonment for life” substituted by the Law Reforms Ordinance, 1972 (XII of 1972), section 2 and Schedule, for “transportation for life”.</leg:sourceNote>
+   <leg:sourceNote id="xi-195-1" marker="1" source="officialSource" page="81">Section 195: the original words “by this Code” were successively amended by Act 27 of 1870, section 7; Act 9 of 1890, section 149; and Adaptation of Laws Order, 1949, Schedule, to read as printed.</leg:sourceNote>
+   <leg:sourceNote id="xi-195-2" marker="2" source="officialSource" page="81">Section 195: “imprisonment for life” substituted by the Law Reforms Ordinance, 1972 (XII of 1972), section 2 and Schedule, for “transportation”.</leg:sourceNote>
+   <leg:sourceNote id="xi-195-3" marker="3" source="officialSource" page="81">Section 195: “imprisonment for life or for a term of seven years or upwards” substituted by the Law Reforms Ordinance, 1972 (XII of 1972), section 2, for “transportation or imprisonment”.</leg:sourceNote>
+   <leg:sourceNote id="xi-195-4" marker="4" source="officialSource" page="81">Section 195 illustration: “such imprisonment for life” substituted by the Law Reforms Ordinance, 1972 (XII of 1972), section 2 and Schedule, for “such transportation”.</leg:sourceNote>
+  </leg:sourceNotes>
+ </leg:provenance>
+ <leg:chapter number="XI" title="OF FALSE EVIDENCE AND OFFENCES AGAINST PUBLIC JUSTICE">
+  <leg:section number="191">
+   <leg:title>Giving false evidence.</leg:title>
+   <leg:body>
+    <leg:p>Whoever being legally bound by an oath or by an express provision of law to state the truth, or being bound by law to make a declaration upon any subject, makes any statement which is false, and which he either knows or believes to be false or does not believe to be true, is said to give false evidence.</leg:p>
+    <leg:explanation>Explanation 1.— A statement is within the meaning of this section, whether it is made verbally or otherwise.</leg:explanation>
+    <leg:explanation>Explanation 2.— A false statement as to the belief of the person attesting is within the meaning of this section, and a person may be guilty of giving false evidence by stating that he believes a thing which he does not believe, as well as by stating that he knows a thing which he does not know.</leg:explanation>
+    <leg:illustrations>
+     <leg:illustration label="a">A, in support of a just claim which B has against Z for one thousand rupees, falsely swears on a trial that he heard Z admit the justice of B’s claim. A has given false evidence.</leg:illustration>
+     <leg:illustration label="b">A, being bound by an oath to state the truth, states that he believes a certain signature to be the handwriting of Z, when he does not believe it to be the handwriting of Z. Here A states that which he knows to be false, and therefore gives false evidence.</leg:illustration>
+     <leg:illustration label="c">A, knowing the general character of Z’s handwriting, states that he believes a certain signature to be the handwriting of Z; A in good faith believing it to be so. Here A’s statement is merely as to his belief, and is true as to his belief, and therefore, although the signature may not be the handwriting of Z. A has not given false evidence.</leg:illustration>
+     <leg:illustration label="d">A, being bound by an oath to state the truth, states that he knows that Z was at a particular place on a particular day, not knowing anything upon the subject. A gives false evidence whether Z was at the place on the day named or not.</leg:illustration>
+     <leg:illustration label="e">A, an interpreter or translator, gives or certifies as a true interpretation or translation of a statement or document, which he is bound by oath to interpret or translate truly, that which is not and which he does not believe to be a true interpretation or translation. A has given false evidence.</leg:illustration>
+    </leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="192">
+   <leg:title>Fabricating false evidence.</leg:title>
+   <leg:body>
+    <leg:p>Whoever causes any circumstance to exist or makes any false entry in any book or record, or makes any document containing a false statement, intending that such circumstance, false entry or false statement may appear in evidence in a judicial proceeding, or in a proceeding taken by law before a public servant as such, or before an arbitrator, and that such circumstance, false entry or false statement, so appearing in evidence, may cause any person who in such proceeding is to form an opinion upon the evidence, to entertain an erroneous opinion touching any point material to the result of such proceeding, is said “to fabricate false evidence”.</leg:p>
+    <leg:illustrations>
+     <leg:illustration label="a">A puts jewels into a box belonging to Z, with the intention that they may be found in that box, and that this circumstance may cause Z to be convicted of theft. A has fabricated false evidence.</leg:illustration>
+     <leg:illustration label="b">A makes a false entry in his shop-book for the purpose of using it as corroborative evidence in a Court of Justice. A has fabricated false evidence.</leg:illustration>
+     <leg:illustration label="c">A, with the intention of causing Z to be convicted of a criminal conspiracy, writes a letter in imitation of Z’s handwriting, purporting to be addressed to an accomplice in such criminal conspiracy, and puts the letter in a place which he knows that the officers of the Police are likely to search. A has fabricated false evidence.</leg:illustration>
+    </leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="193" sourceNote="xi-193-1 xi-193-2">
+   <leg:title>Punishment for false evidence.</leg:title>
+   <leg:body>
+    <leg:p>Whoever intentionally gives false evidence in any stage of a judicial proceeding, or fabricates false evidence for the purpose of being used in any stage of a judicial proceeding, shall be punished with imprisonment of either description for a term which may extend to seven years, and shall also be liable to fine;</leg:p>
+    <leg:p>and whoever intentionally gives or fabricates false evidence in any other case, shall be punished with imprisonment of either description for a term which may extend to three years, and shall also be liable to fine.</leg:p>
+    <leg:explanation>Explanation 1.— A trial before a Court-martial is a judicial proceeding. The official source footnote records the historical deletion of the words “or before a Military Court of Request”.</leg:explanation>
+    <leg:explanation>Explanation 2.— An investigation directed by law preliminary to a proceeding before a Court of Justice, is a stage of a judicial proceeding, though that investigation may not take place before a Court of Justice.</leg:explanation>
+    <leg:explanation>Explanation 3.— An investigation directed by a Court of Justice according to law, and conducted under the authority of a Court of Justice, is a stage of a judicial proceeding, though that investigation may not take place before a Court of Justice.</leg:explanation>
+    <leg:illustrations>
+     <leg:illustration label="a">A, in an enquiry before an officer deputed by a Court of Justice to ascertain on the spot the boundaries of land, makes on oath a statement which he knows to be false. As this enquiry is a stage of a judicial proceeding, A has given false evidence.</leg:illustration>
+    </leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="194" sourceNote="xi-194-1 xi-194-2">
+   <leg:title>Giving or fabricating false evidence with intent to procure conviction of capital offence; if innocent person be thereby convicted and executed.</leg:title>
+   <leg:body>
+    <leg:p>Whoever gives or fabricates false evidence, intending thereby to cause, or knowing it to be likely that he will thereby cause, any person to be convicted of an offence which is capital by any law for the time being in force, shall be punished with imprisonment for life, or with rigorous imprisonment for a term which may extend to ten years, and shall also be liable to fine;</leg:p>
+    <leg:p>if an innocent person be convicted and executed in consequence of such false evidence, the person who gives such false evidence shall be punished either with death or the punishment hereinbefore described.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="195" sourceNote="xi-195-1 xi-195-2 xi-195-3 xi-195-4">
+   <leg:title>Giving or fabricating false evidence with intent to procure conviction of offence punishable with imprisonment for life or for a term of seven years or upwards.</leg:title>
+   <leg:body>
+    <leg:p>Whoever gives or fabricates false evidence intending thereby to cause, or knowing it to be likely that he will thereby cause, any person to be convicted of an offence which by any law for the time being in force is not capital, but punishable with imprisonment for life, or imprisonment for a term of seven years or upwards, shall be punished as a person convicted of that offence would be liable to be punished.</leg:p>
+    <leg:illustrations>
+     <leg:illustration label="a">A gives false evidence before a Court of Justice, intending thereby to cause Z to be convicted of a dacoity. The punishment of dacoity is imprisonment for life, or rigorous imprisonment for a term which may extend to ten years, with or without fine. A, therefore, is liable to such imprisonment for life or imprisonment, with or without fine.</leg:illustration>
+    </leg:illustrations>
+   </leg:body>
+  </leg:section>
+ </leg:chapter>
+ <leg:editorialNote>This batch covers Chapter XI sections 191–195 only. Sections 191–193 preserve explanations and illustrations as staging nodes. Section 193's omitted historical illustration is not recreated; its omission note is recorded in provenance. Section 194's two alternative consequences and section 195's illustration are retained. Footnote markers and amendment descriptions are transcribed from the official PDF apparatus; Gazette collation and visual review remain outstanding. Punctuation, capitalization, typographic quotation marks and XML grouping may be normalized for staging and must be checked against page images. The text is machine-transcribed and unreviewed; schema validity does not establish accuracy, amendment completeness, commencement, territorial application or current legal effect.</leg:editorialNote>
+</leg:legislationBatch>
