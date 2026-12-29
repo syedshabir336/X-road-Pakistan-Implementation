@@ -192,3 +192,12 @@ All three remain `machine-transcribed-unreviewed`. The Chapter VII staging schem
 - Section 182's substituted punishment formula is marked in the official PDF as substituted by Act No. IV of 2017, section 2. The PDF text extraction has irregular wording/spacing in that formula; the batch preserves the extracted wording with normalized line breaks and flags it for visual page-image and Gazette collation rather than silently treating an editorial repair as authoritative.
 - The Oaths Act, 1873 insertion note for section 181 and the printed 2002 monetary substitution notes for sections 182–185 are represented as structured source notes. Bracketed amounts remain historical source notation, not a verified current penalty schedule.
 - CI validates this batch against the interim staging XSD. This establishes XML structure only, not textual accuracy, amendment completeness, commencement, territorial application or current legal effect.
+
+
+## PPC Chapter X sections 186–190 transcription batch
+
+- `data/ppc-batches/chapter-10-sections-186-190.xml` stages sections 186–190, including both subsections of section 186, the two punishment clauses in section 187, and section 188's explanation and illustration.
+- The working transcription is cross-read against the official Ministry PDF and searchable secondary material. It remains machine-transcribed and unreviewed; the Ministry listing marks the source **Under Review**.
+- Section 186's 2016 amendment structure (Act XLIV of 2016, section 4) and the printed 2002 monetary substitution notes for sections 186–188 are recorded as structured source notes. Gazette collation and visual page-image review remain outstanding.
+- Bracketed monetary amounts are retained as source transcription notation, not a verified current penalty schedule. Sections 189–190 have no monetary source-note marker in the consulted extract.
+- CI validates this batch against the interim staging XSD. This establishes XML structure only, not textual accuracy, amendment completeness, commencement, territorial application or current legal effect.
