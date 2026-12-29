@@ -218,3 +218,11 @@ All three remain `machine-transcribed-unreviewed`. The Chapter VII staging schem
 - The working text is cross-read against the official Ministry PDF page 82 and a separately searchable Pakistan Code PDF transcription. Section 200's explanation concerning declarations inadmissible for informality is retained.
 - This batch is machine-transcribed and unreviewed. Visual page-image review, Gazette-level collation, amendment completeness, commencement and territorial application remain outstanding; the Ministry lists the PPC as **Under Review**.
 - CI validates the XML against the interim staging XSD. This establishes structure only, not textual accuracy or current legal effect.
+
+
+## PPC Chapter XI sections 201–205 transcription batch
+
+- `data/ppc-batches/chapter-11-sections-201-205.xml` stages sections 201–205, covering disappearance of evidence, failures to report offences, false offence information, destruction of evidence documents and false personation in proceedings.
+- Section 201's three punishment bands and illustration are retained. Section 203's explanation and historical amendment notes are recorded from the official PDF.
+- This batch is machine-transcribed and unreviewed. Visual page-image review, Gazette-level collation, amendment completeness, commencement and territorial application remain outstanding; the Ministry lists the PPC as **Under Review**.
+- CI validates the XML against the interim staging XSD. This establishes structure only, not textual accuracy or current legal effect.
