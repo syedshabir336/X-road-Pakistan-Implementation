@@ -156,5 +156,6 @@ The following additional batches are available under `data/ppc-batches/`:
 - `chapter-06-sections-121-130.xml` — Chapter VI, with amendment/source-note references and explicit editorial caveats for section 124 and section 121 illustration layout.
 - `chapter-07-sections-131-140.xml` — Chapter VII, including section 138A retained as repealed, the explanation to section 131 and the exception in section 136.
 - `chapter-08-sections-141-160.xml` — Chapter VIII, including structured common-object subparagraphs in section 141, the explanations to sections 141 and 151, and source-note references for adapted/amended text.
+- `chapter-09-sections-161-171.xml` — Chapter IX, including the definition and illustrations under section 161, inserted sections 165A–165B, and the renumbered two-part section 166.
 
 All three remain `machine-transcribed-unreviewed`. The Chapter VII staging schema now represents exception and repeal nodes explicitly. The source-note apparatus for sections 139–140 still requires Gazette-level collation; the Chapter VI section 124 text and section 121 illustration layout require verbatim source correction. XML schema validity is structural only and does not establish textual accuracy, amendment completeness, commencement or current legal effect.
