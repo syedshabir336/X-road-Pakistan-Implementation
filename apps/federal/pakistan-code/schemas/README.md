@@ -22,6 +22,13 @@ Do not copy only `schema/legislation.xsd`: it includes other CLML modules and re
 - It is a companion metadata contract. It does not redefine CLML elements, assert legal validity, or provide a Pakistan legal ontology.
 - The enumerated jurisdictions and instrument classes are controlled platform values; production onboarding requires legal/authority review and versioned governance.
 
+## CLML package manifest (Pakistan profile 1.0)
+
+- The file `clml-package-manifest.xsd` defines `urn:pakistan-code:clml-package:1.0`, a Pakistan-authored sidecar manifest. It points to a CLML 2.6 document and a Pakistan metadata record; it does not wrap, modify or extend the upstream CLML document grammar.
+- `CLMLDocument` records the upstream namespace and schema version, document URI and optional SHA-256. `PakistanMetadata` points to the companion `urn:pakistan-code:profile:1.0` record. Validation state is explicit.
+- The synthetic fixture uses example.invalid URIs and declares `not-validated`; it is not a Pakistani instrument and does not prove that the referenced document exists.
+- This manifest XSD validates package metadata only. It does **not** validate the referenced CLML XML.
+
 ## Offline conformance fixtures
 
 Run from the repository root:
@@ -30,8 +37,8 @@ Run from the repository root:
 sh apps/federal/pakistan-code/schemas/validate-fixtures.sh
 ```
 
-The script uses `xmllint` and the local XSD only. Eight clearly fictional positive fixtures cover every jurisdiction currently enumerated in the Pakistan profile (federal, ICT, Punjab, Sindh, Khyber Pakhtunkhwa, Balochistan, Gilgit-Baltistan and Azad Jammu and Kashmir); a negative fixture confirms that an unknown jurisdiction is rejected. The fixtures contain no actual law, Gazette citation, official URL or government-sourced metadata.
+The script uses `xmllint` and the local XSDs only. It also validates the synthetic CLML package manifest fixture. Eight clearly fictional positive fixtures cover every jurisdiction currently enumerated in the Pakistan profile (federal, ICT, Punjab, Sindh, Khyber Pakhtunkhwa, Balochistan, Gilgit-Baltistan and Azad Jammu and Kashmir); a negative fixture confirms that an unknown jurisdiction is rejected. The fixtures contain no actual law, Gazette citation, official URL or government-sourced metadata.
 
-**Validation boundary:** this validates only the Pakistan companion metadata profile. It does not validate CLML legislation XML. Complete CLML dependency and licence clearance, vendoring, offline CLML schema compilation, and representative CLML document fixtures remain separate milestones.
+**Validation boundary:** this validates only the Pakistan companion metadata profile. It does not validate CLML legislation XML. Complete CLML dependency and licence clearance, vendoring, offline upstream CLML schema compilation, Pakistan-specific CLML document fixtures, and semantic mapping tests remain separate milestones.
 
 See `../docs/clml-licensing-and-pakistan-profile.md` for attribution, source-rights and legal-status safeguards.
