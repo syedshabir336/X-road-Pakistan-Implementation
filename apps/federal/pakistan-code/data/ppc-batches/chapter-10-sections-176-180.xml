@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+ instrument="PK-FED-ACT-1860-XLV" batch="PPC-CH10-176-180"
+ status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
+ <leg:provenance>
+  <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Printed document date 2025-11-30; Ministry listing Under Review" role="official-reference"/>
+  <leg:transcriptionSource uri="https://pakistani.org/pakistan/legislation/1860/actXLVof1860.html" retrieved="2026-12-29" role="searchable-secondary-transcription" warning="Secondary transcription; amendments, territorial application, punctuation and current legal effect require verification against official Gazette instruments."/>
+  <leg:verification>Working transcription of Chapter X, sections 176–180, cross-read against the official Ministry PDF pages 76–77 (PDF page numbering). The official PDF includes amendment markers, bracketed insertions and historical references. The searchable secondary transcription differs in at least one monetary amount in section 176; this batch follows the official PDF wording for that passage and records the discrepancy for review. Machine-transcribed and unreviewed; collate punctuation, amendment-marker placement and all text against page images and Gazette instruments before legal use. This is not an authoritative consolidated text or proof of current law.</leg:verification>
+  <leg:sourceNotes>
+   <leg:sourceNote id="x-176-1" marker="1" source="officialSource" page="76">Monetary amounts substituted by Ordinance No. 86 of 2002, section 2 and Schedule I.</leg:sourceNote>
+   <leg:sourceNote id="x-176-2" marker="2" source="officialSource" page="76">Inserted by the Criminal Law Amendment Act, 1939 (22 of 1939), section 2.</leg:sourceNote>
+   <leg:sourceNote id="x-177-1" marker="1" source="officialSource" page="76">Monetary amount substituted by Ordinance No. 86 of 2002, section 2 and Schedule I.</leg:sourceNote>
+   <leg:sourceNote id="x-177-2" marker="1" source="officialSource" page="76">Explanation inserted by the Indian Criminal Law Amendment Act, 1894 (3 of 1894), section 5.</leg:sourceNote>
+   <leg:sourceNote id="x-177-3" marker="2" source="officialSource" page="76">Territorial wording substituted by the Central Laws (Statute Reform) Ordinance, 1960 (21 of 1960), section 3 and Second Schedule; the printed note records the earlier adaptation by A.O., 1949.</leg:sourceNote>
+   <leg:sourceNote id="x-177-4" marker="3" source="officialSource" page="76">Regulation III of 1821 of the Bengal Code, cited in illustration (b), repealed by Act 17 of 1862.</leg:sourceNote>
+   <leg:sourceNote id="x-178-1" marker="3" source="officialSource" page="77">The words “or affirmation” inserted by the Oaths Act, 1873 (10 of 1873), section 15.</leg:sourceNote>
+   <leg:sourceNote id="x-178-2" marker="4" source="officialSource" page="77">Monetary amount substituted by Ordinance No. 86 of 2002, section 2 and Schedule I.</leg:sourceNote>
+   <leg:sourceNote id="x-179-1" marker="4" source="officialSource" page="77">Monetary amount substituted by Ordinance No. 86 of 2002, section 2 and Schedule I.</leg:sourceNote>
+   <leg:sourceNote id="x-180-1" marker="4" source="officialSource" page="77">Monetary amount substituted by Ordinance No. 86 of 2002, section 2 and Schedule I.</leg:sourceNote>
+  </leg:sourceNotes>
+ </leg:provenance>
+ <leg:chapter number="X" title="OF CONTEMPTS OF THE LAWFUL AUTHORITY OF PUBLIC SERVANTS">
+  <leg:section number="176" sourceNote="x-176-1 x-176-2">
+   <leg:title>Omission to give notice or information to public servant by person legally bound to give it.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, being legally bound to give any notice or to furnish information on any subject to any public servant, as such, intentionally omits to give such notice or to furnish such information in the manner and at the time required by law, shall be punished with simple imprisonment for a term which may extend to one month, or with fine which may extend to [one thousand five hundred rupees], or with both;</leg:p>
+    <leg:p>or, if the notice or information required to be given respects the commission of an offence, or is required for the purpose of preventing the commission of an offence, or in order to the apprehension of an offender, with simple imprisonment for a term which may extend to six months, or with fine which may extend to [three thousand rupees], or with both;</leg:p>
+    <leg:p>[or, if the notice or information required to be given is required by an order passed under sub-section (1) of section 565 of the Code of Criminal Procedure, 1898 (V of 1898) with imprisonment of either description for a term which may extend to six months, or with fine which may extend to [three thousand rupees], or with both.]</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="177" sourceNote="x-177-1 x-177-2 x-177-3 x-177-4">
+   <leg:title>Furnishing false information.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, being legally bound to furnish information on any subject to any public servant, as such, furnishes, as true, information on the subject which he knows or has reason to believe to be false, shall be punished with simple imprisonment for a term which may extend to six months, or with fine which may extend to [three thousand rupees], or with both;</leg:p>
+    <leg:p>or, if the information which he is legally bound to give respects the commission of an offence, or is required for the purpose of preventing the commission of an offence, or in order to the apprehension of an offender, with imprisonment of either description for a term which may extend to two years, or with fine, or with both.</leg:p>
+    <leg:illustrations>
+     <leg:illustration label="a">A, a landholder, knowing of the commission of a murder within the limits of his estate, wilfully misinforms the Magistrate of the district that the death has occurred by accident in consequence of the bite of a snake. A is guilty of the offence defined in this section.</leg:illustration>
+     <leg:illustration label="b">A, a village watchman, knowing that a considerable body of strangers has passed through his village in order to commit dacoity in the house of Z, a wealthy merchant residing in a neighbouring place, and being bound, under clause 5, section VII, Regulation III, 1821, of the Bengal Code, to give early and punctual information of the above fact to the officer of the nearest police station, wilfully misinforms the police-officer that a body of suspicious characters passed through the village with a view to commit dacoity in a certain distant place in a different direction. Here A is guilty of the offence defined in the later part of this section.</leg:illustration>
+    </leg:illustrations>
+    <leg:explanation>In section 176 and in this section the word “offence” includes any act committed at any place out of [Pakistan], which, if committed in [Pakistan], would be punishable under any of the following sections, namely, 302, 304, 382, 392, 393, 394, 395, 396, 397, 398, 399, 402, 435, 436, 449, 450, 457, 458, 459 and 460; and the word “offender” includes any person who is alleged to have been guilty of any such act.</leg:explanation>
+   </leg:body>
+  </leg:section>
+  <leg:section number="178" sourceNote="x-178-1 x-178-2">
+   <leg:title>Refusing oath or affirmation when duly required by public servant to make it.</leg:title>
+   <leg:body>
+    <leg:p>Whoever refuses to bind himself by an oath [or affirmation] to state the truth, when required so to bind himself by a public servant legally competent to require that he shall so bind himself, shall be punished with simple imprisonment for a term which may extend to six months, or with fine which may extend to [three thousand rupees], or with both.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="179" sourceNote="x-179-1">
+   <leg:title>Refusing to answer public servant authorised to question.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, being legally bound to state the truth on any subject to any public servant, refuses to answer any question demanded of him touching that subject by such public servant in the exercise of the legal powers of such public servant, shall be punished with simple imprisonment for a term which may extend to six months, or with fine which may extend to [three thousand rupees], or with both.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="180" sourceNote="x-180-1">
+   <leg:title>Refusing to sign statement.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, refuses to sign any statement made by him, when required to sign that statement by a public servant legally competent to require that he shall sign that statement, shall be punished with simple imprisonment for a term which may extend to three months, or with fine which may extend to [one thousand five hundred rupees], or with both.</leg:p>
+   </leg:body>
+  </leg:section>
+ </leg:chapter>
+ <leg:editorialNote>This batch covers only sections 176–180. Section 177's two illustrations and shared explanation are retained. The official PDF's section 176 final paragraph shows a bracketed three-thousand-rupee amount; the searchable secondary transcription consulted displays a conflicting one-thousand-rupee amount, so the official PDF reading is used here and the discrepancy is flagged for visual and Gazette review. Amendment brackets and historical monetary amounts are source transcription, not a verified current penalty schedule. XML grouping and line breaks are editorial structure, not source typography. Textual collation, source-note placement and Gazette verification remain outstanding.</leg:editorialNote>
+</leg:legislationBatch>
