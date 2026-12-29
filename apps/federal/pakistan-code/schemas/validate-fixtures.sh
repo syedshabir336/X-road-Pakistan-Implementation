@@ -19,5 +19,6 @@ if xmllint --noout --schema "$SCHEMA" "$FIXTURES/invalid-unknown-jurisdiction.xm
   echo "Negative fixture unexpectedly passed schema validation" >&2
   exit 1
 fi
+xmllint --noout --schema "$SCHEMA" "$FIXTURES/clml-pakistan-mapping-synthetic.xml"
 xmllint --noout --schema "$CLML_PACKAGE_SCHEMA" "$FIXTURES/clml-package-synthetic.xml"
-echo "Pakistan profile and CLML package manifest validation passed (8 synthetic jurisdictions, 1 PPC metadata record, 1 rejected negative fixture, 1 synthetic CLML package)."
+echo "Pakistan profile and CLML package manifest validation passed (8 synthetic jurisdictions, 1 PPC metadata record, 1 rejected negative fixture, 1 synthetic Pakistan CLML mapping, 1 synthetic CLML package)."
