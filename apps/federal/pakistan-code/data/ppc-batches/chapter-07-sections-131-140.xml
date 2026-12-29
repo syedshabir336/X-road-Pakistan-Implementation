@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+ instrument="PK-FED-ACT-1860-XLV" batch="PPC-CH07-131-140"
+ status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
+ <leg:provenance>
+  <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Printed document date 2025-11-30; Ministry listing Under Review" role="official-reference"/>
+  <leg:verification>Working text transcribed from Chapter VII in the official Ministry PDF (PDF pages 63–64). Section 138A is represented as repealed with the printed repeal citation. Source-note markers are retained as structured annotations. This is not Gazette verification, a complete amendment audit, legal advice, or proof of current law. Machine-transcribed and unreviewed; independently collate all text, punctuation, amendment brackets and citations before legal use.</leg:verification>
+  <leg:sourceNotes>
+   <leg:sourceNote id="vii-131-1" marker="1" source="officialSource" page="63">Subs. by the Law Reforms Ordinance, 1972 (12 of 1972), s. 2 and Sch., for “transportation for life”.</leg:sourceNote>
+   <leg:sourceNote id="vii-131-2" marker="2" source="officialSource" page="63">Subs. by the Central Laws (Statute Reform) Ordinance, 1960 (21 of 1960), s. 3 and 2nd Sch. (w.e.f. 14th October, 1955), for “the Provinces and the Capital of the Federation” which had been substituted by A.O., 1949, Arts. 3(2) and 4, for “British India”.</leg:sourceNote>
+   <leg:sourceNote id="vii-131-3" marker="3" source="officialSource" page="63">Subs. by the Repealing and Amending Act, 1927 (10 of 1927), s. 2 and Sch. I, for “and Navy”.</leg:sourceNote>
+   <leg:sourceNote id="vii-131-4" marker="4" source="officialSource" page="63">Subs. by the Repealing and Amending Act, 1927 (10 of 1927), s. 2 and Sch. I, for “or sailor”.</leg:sourceNote>
+   <leg:sourceNote id="vii-131-5" marker="5" source="officialSource" page="63">Subs. ibid., for “or Navy”.</leg:sourceNote>
+   <leg:sourceNote id="vii-131-6" marker="6" source="officialSource" page="63">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vii-131-7" marker="7" source="officialSource" page="63">Explanation originally inserted by the Indian Penal Code Amdt. Act, 1870 (27 of 1870) and subsequently amended by Act 10 of 1927, 35 of 1934, and Ord. 21 of 1960, have been substituted by the Federal Laws (Revision and Declaration) Ordinance, 1981 (27 of 1981), s. 3 and II Sch., to read as above.</leg:sourceNote>
+   <leg:sourceNote id="vii-132-1" marker="1" source="officialSource" page="63">Subs. by the Repealing and Amending Act, 1927 (10 of 1927), s. 2 and Sch. I, for “or sailor”.</leg:sourceNote>
+   <leg:sourceNote id="vii-132-2" marker="2" source="officialSource" page="63">Subs. ibid., for “or Navy”.</leg:sourceNote>
+   <leg:sourceNote id="vii-132-3" marker="3" source="officialSource" page="63">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vii-132-4" marker="4" source="officialSource" page="63">Subs. by the Law Reforms Ordinance, 1972 (12 of 1972), s. 2 and Sch., for “Transportation for life”.</leg:sourceNote>
+   <leg:sourceNote id="vii-133-1" marker="1" source="officialSource" page="63">Subs. by the Repealing and Amending Act, 1927 (10 of 1927), s. 2 and Sch. I, for “or sailor”.</leg:sourceNote>
+   <leg:sourceNote id="vii-133-2" marker="2" source="officialSource" page="63">Subs. ibid., for “or Navy”.</leg:sourceNote>
+   <leg:sourceNote id="vii-133-3" marker="3" source="officialSource" page="63">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vii-134-1" marker="1" source="officialSource" page="63">Subs. by the Repealing and Amending Act, 1927 (10 of 1927), s. 2 and Sch. I, for “or sailor”.</leg:sourceNote>
+   <leg:sourceNote id="vii-134-2" marker="2" source="officialSource" page="63">Subs. ibid., for “or Navy”.</leg:sourceNote>
+   <leg:sourceNote id="vii-134-3" marker="3" source="officialSource" page="63">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vii-135-1" marker="1" source="officialSource" page="63">Subs. by the Repealing and Amending Act, 1927 (10 of 1927), s. 2 and Sch. I, for “or sailor”.</leg:sourceNote>
+   <leg:sourceNote id="vii-135-2" marker="2" source="officialSource" page="63">Subs. ibid., for “or Navy”.</leg:sourceNote>
+   <leg:sourceNote id="vii-135-3" marker="3" source="officialSource" page="63">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vii-136-1" marker="1" source="officialSource" page="63">Subs. by the Repealing and Amending Act, 1927 (10 of 1927), s. 2 and Sch. I, for “or sailor”.</leg:sourceNote>
+   <leg:sourceNote id="vii-136-2" marker="2" source="officialSource" page="63">Subs. ibid., for “or Navy”.</leg:sourceNote>
+   <leg:sourceNote id="vii-136-3" marker="3" source="officialSource" page="63">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vii-137-1" marker="1" source="officialSource" page="63">Subs. by the Repealing and Amending Act, 1927 (10 of 1927), s. 2 and Sch. I, for “or Navy”.</leg:sourceNote>
+   <leg:sourceNote id="vii-137-2" marker="2" source="officialSource" page="63">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vii-137-3" marker="3" source="officialSource" page="63">Subs. by Ordinance LXXXVI of 2002, Sch. I, for “five hundred rupees”.</leg:sourceNote>
+   <leg:sourceNote id="vii-138-1" marker="1" source="officialSource" page="63">Subs. by the Repealing and Amending Act, 1927 (10 of 1927), s. 2 and Sch. I, for “or sailor”.</leg:sourceNote>
+   <leg:sourceNote id="vii-138-2" marker="2" source="officialSource" page="63">Subs. ibid., for “or Navy”.</leg:sourceNote>
+   <leg:sourceNote id="vii-138-3" marker="3" source="officialSource" page="63">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vii-138a-1" marker="1" source="officialSource" page="64">Repealed by the Amending Act, 1934 (XXXV of 1934), s. 2 and Sch.</leg:sourceNote>
+   <leg:sourceNote id="vii-139-1" marker="1" source="officialSource" page="64">Section 139 inserted by the Pakistan-adaptation amendment shown in the official text; collate the precise amending instrument against the Gazette before legal reliance.</leg:sourceNote>
+   <leg:sourceNote id="vii-140-1" marker="1" source="officialSource" page="64">Section 140 penalty text includes the printed amended maximum fine of one thousand five hundred rupees; verify the exact amending citation against the Gazette.</leg:sourceNote>
+  </leg:sourceNotes>
+ </leg:provenance>
+ <leg:chapter number="VII" title="OF OFFENCES RELATING TO THE ARMY, NAVY AND AIR FORCE">
+  <leg:section number="131" sourceNote="vii-131-1 vii-131-2 vii-131-3 vii-131-4 vii-131-5 vii-131-6 vii-131-7">
+   <leg:title>Abetting mutiny, or attempting to seduce a soldier, sailor or airman from his duty.</leg:title>
+   <leg:body>
+    <leg:p>Whoever abets the committing of mutiny by an officer, soldier, [sailor or airman], in the Army, [Navy or Air Force] of [Pakistan], or attempts to seduce any such officer, soldier, [sailor or airman] from his allegiance or his duty, shall be punished with [imprisonment for life] or with imprisonment of either description for a term which may extend to ten years, and shall also be liable to fine.</leg:p>
+    <leg:explanation>In this section, the words “officer”, “soldier”, “sailor” or “airman” include any person subject to the Pakistan Army Act, 1952 (XXXIX of 1952) or the Pakistan Navy Ordinance, 1961 (XXXV of 1961) or the Pakistan Air Force Act, 1953 (VI of 1953), as the case may be.</leg:explanation>
+   </leg:body>
+  </leg:section>
+  <leg:section number="132" sourceNote="vii-132-1 vii-132-2 vii-132-3 vii-132-4">
+   <leg:title>Abetment of mutiny, if mutiny is committed in consequence thereof.</leg:title>
+   <leg:body><leg:p>Whoever abets the committing of mutiny by an officer, soldier, [sailor or airman], in the Army [Navy or Air Force] of [Pakistan], shall, if mutiny be committed in consequence of that abetment, be punished with death or with [imprisonment for life], or imprisonment of either description for a term which may extend to ten years, and shall also be liable to fine.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="133" sourceNote="vii-133-1 vii-133-2 vii-133-3">
+   <leg:title>Abetment of assault by soldier, sailor or airman on his superior officer, when in execution of his office.</leg:title>
+   <leg:body><leg:p>Whoever abets an assault by an officer, soldier, [sailor or airman], in the Army, [Navy or Air Force] of [Pakistan], on any superior officer being in the execution of his office, shall be punished with imprisonment of either description for a term which may extend to three years, and shall also be liable to fine.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="134" sourceNote="vii-134-1 vii-134-2 vii-134-3">
+   <leg:title>Abetment of such assault, if the assault is committed.</leg:title>
+   <leg:body><leg:p>Whoever abets an assault by an officer, soldier, [sailor or airman], in the Army, [Navy or Air Force] of [Pakistan], on any superior officer being in the execution of his office, shall, if such assault be committed in consequence of that abetment, be punished with imprisonment of either description for a term which may extend to seven years, and shall also be liable to fine.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="135" sourceNote="vii-135-1 vii-135-2 vii-135-3">
+   <leg:title>Abetment of desertion of soldier, sailor or airman.</leg:title>
+   <leg:body><leg:p>Whoever abets the desertion of any officer, soldier, [sailor or airman], in the Army, [Navy or Air Force] of [Pakistan], shall be punished with imprisonment of either description for a term which may extend to two years, or with fine, or with both.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="136" sourceNote="vii-136-1 vii-136-2 vii-136-3">
+   <leg:title>Harbouring deserter.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, except as hereinafter excepted, knowing or having reason to believe that an officer, soldier, [sailor or airman], in the Army, [Navy or Air Force] of [Pakistan], has deserted, harbours such officer, soldier, [sailor or airman], shall be punished with imprisonment of either description for a term which may extend to two years, or with fine, or with both.</leg:p>
+    <leg:exception>This provision does not extend to the case in which the harbour is given by a wife to her husband.</leg:exception>
+   </leg:body>
+  </leg:section>
+  <leg:section number="137" sourceNote="vii-137-1 vii-137-2 vii-137-3">
+   <leg:title>Deserter concealed on board merchant vessel through negligence of master.</leg:title>
+   <leg:body><leg:p>The master or person in charge of a merchant vessel, on board of which any deserter from the Army, [Navy or Air Force] of [Pakistan] is concealed, shall, though ignorant of such concealment, be liable to a penalty not exceeding [one thousand five hundred rupees], if he might have known of such concealment but for some neglect of his duty as such master or person in charge, or but for some want of discipline on board of the vessel.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="138" sourceNote="vii-138-1 vii-138-2 vii-138-3">
+   <leg:title>Abetment of act of insubordination by soldier, sailor or airman.</leg:title>
+   <leg:body><leg:p>Whoever abets what he knows to be an act of insubordination by an officer, soldier, [sailor or airman], in the Army, [Navy or Air Force] of [Pakistan], shall, if such act of insubordination be committed in consequence of that abetment, be punished with imprisonment of either description for a term which may extend to six months, or with fine, or with both.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="138A" status="repealed" sourceNote="vii-138a-1">
+   <leg:title>[Application of foregoing sections to the Indian Marine Service.]</leg:title>
+   <leg:repeal>Repealed by the Amending Act, 1934 (XXXV of 1934), section 2 and Schedule.</leg:repeal>
+  </leg:section>
+  <leg:section number="139" sourceNote="vii-139-1">
+   <leg:title>Persons subject to certain Acts.</leg:title>
+   <leg:body><leg:p>No person subject to the Pakistan Army Act, 1952 (XXXIX of 1952), the Pakistan Air Force Act, 1953 (VI of 1953) or the Pakistan Navy Ordinance, 1961 (XXXV of 1961) is subject to punishment under this Code for any of the offences defined in this Chapter.</leg:p></leg:body>
+  </leg:section>
+  <leg:section number="140" sourceNote="vii-140-1">
+   <leg:title>Wearing garb or carrying token used by soldier, sailor or airman.</leg:title>
+   <leg:body><leg:p>Whoever, not being a soldier, [sailor or airman] in the Military, [Naval or Air] service of [Pakistan], wears any garb or carries any token resembling any garb or token used by such a soldier [sailor or airman], with the intention that it may be believed that he is such a soldier, [sailor or airman], shall be punished with imprisonment of either description for a term which may extend to three months, or with fine which may extend to [one thousand five hundred rupees], or with both.</leg:p></leg:body>
+  </leg:section>
+ </leg:chapter>
+ <leg:editorialNote>All bracketed phrases are transcription notation for amendment or adaptation wording visible in the reference edition, not a definitive consolidated amendment history. Source notes for sections 139 and 140 require Gazette-level citation collation; the official PDF text alone is not treated as proof of the precise amendment instrument. Section 138A is retained as a repealed provision rather than silently dropped. Verify all wording and current legal status before any legal or public-facing use. Status remains machine-transcribed-unreviewed.</leg:editorialNote>
+</leg:legislationBatch>
