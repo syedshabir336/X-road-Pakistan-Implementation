@@ -146,3 +146,14 @@ Validate locally:
 xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd \\
   apps/federal/pakistan-code/data/ppc-batches/chapter-06-sections-121-130.xml
 ```
+
+
+## PPC Chapters V–VII staging batches
+
+The following additional batches are available under `data/ppc-batches/`:
+
+- `chapter-05-sections-107-120.xml` — Chapter V, including section 108A and structured explanation/proviso/illustration content.
+- `chapter-06-sections-121-130.xml` — Chapter VI, with amendment/source-note references and explicit editorial caveats for section 124 and section 121 illustration layout.
+- `chapter-07-sections-131-140.xml` — Chapter VII, including section 138A retained as repealed, the explanation to section 131 and the exception in section 136.
+
+All three remain `machine-transcribed-unreviewed`. The Chapter VII staging schema now represents exception and repeal nodes explicitly. The source-note apparatus for sections 139–140 still requires Gazette-level collation; the Chapter VI section 124 text and section 121 illustration layout require verbatim source correction. XML schema validity is structural only and does not establish textual accuracy, amendment completeness, commencement or current legal effect.
