@@ -174,3 +174,12 @@ All three remain `machine-transcribed-unreviewed`. The Chapter VII staging schem
 - `data/ppc-batches/chapter-10-sections-172-175.xml` begins Chapter X, “Of Contempts of the Lawful Authority of Public Servants”, with sections 172–175, including the section 174 illustrations and amendment/source-note annotations.
 - This is a partial chapter batch, not the complete Chapter X. It is cross-read against official Ministry PDF pages 74–75 and carries official-source plus secondary-transcription provenance. All text remains machine-transcribed and unreviewed; amendment brackets and historic amounts must not be treated as a verified current penalty schedule.
 - CI validates the interim staging XML structure only. It does not establish transcription accuracy, amendment completeness, commencement, territorial application or current legal effect.
+
+
+## PPC Chapter X sections 176–180 transcription batch
+
+- `data/ppc-batches/chapter-10-sections-176-180.xml` stages sections 176–180, including both illustrations and the shared explanation under section 177, plus amendment/source-note references.
+- The working transcription is cross-read against official Ministry PDF pages 76–77 and the searchable secondary transcription. It remains machine-transcribed and unreviewed; the Ministry source is marked **Under Review**.
+- A discrepancy was identified in section 176: the official PDF shows the bracketed amount in its final paragraph as **three thousand rupees**, while the consulted searchable secondary transcription displays **one thousand rupees**. The staging batch follows the official PDF reading and explicitly flags the discrepancy for visual page-image and Gazette review; neither rendering is treated as a verified current penalty.
+- The section 177 explanation retains the historical territorial wording as printed, with the source-note trail recorded separately. Section 178's inserted affirmation wording and the monetary amendment notes for sections 176–180 are also represented.
+- CI validates this batch against the interim staging XSD. This establishes XML structure only, not textual accuracy, amendment completeness, commencement, territorial application or current legal effect.
