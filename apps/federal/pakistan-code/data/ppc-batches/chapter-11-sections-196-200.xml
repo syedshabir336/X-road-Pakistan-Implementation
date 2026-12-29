@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+ instrument="PK-FED-ACT-1860-XLV" batch="PPC-CH11-196-200"
+ status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
+ <leg:provenance>
+  <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Printed document date 2025-11-30; Ministry listing Under Review" role="official-reference"/>
+  <leg:transcriptionSource uri="https://www.pakistancode.gov.pk/pdffiles/administratoracbdabf2b79c8956d6ea4804fcceb92d%281%29.pdf" retrieved="2026-12-29" role="searchable-secondary-transcription" warning="Secondary searchable transcription; amendment status, punctuation, territorial application and current legal effect require verification against official Gazette instruments."/>
+  <leg:verification>Working transcription of Chapter XI, sections 196–200, cross-read against the official Ministry PDF page 82 and a separately searchable Pakistan Code PDF transcription. Sections 196–200 are transcribed as individual operative provisions; section 200's explanation concerning declarations inadmissible for informality is retained. No separate amendment footnote marker for these five sections was identified in the consulted official PDF extract. Visual page-image review, Gazette-level collation and legal review remain outstanding. Machine-transcribed and unreviewed; not an authoritative consolidated text or proof of current law.</leg:verification>
+ </leg:provenance>
+ <leg:chapter number="XI" title="OF FALSE EVIDENCE AND OFFENCES AGAINST PUBLIC JUSTICE">
+  <leg:section number="196">
+   <leg:title>Using evidence known to be false.</leg:title>
+   <leg:body>
+    <leg:p>Whoever corruptly uses or attempts to use as true or genuine evidence any evidence which he knows to be false or fabricated, shall be punished in the same manner as if he gave or fabricated false evidence.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="197">
+   <leg:title>Issuing or signing false certificate.</leg:title>
+   <leg:body>
+    <leg:p>Whoever issues or signs any certificate required by law to be given or signed, or relating to any fact of which such certificate is by law admissible in evidence, knowing or believing that such certificate is false in any material point, shall be punished in the same manner as if he gave false evidence.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="198">
+   <leg:title>Using as true a certificate known to be false.</leg:title>
+   <leg:body>
+    <leg:p>Whoever corruptly uses or attempts to use any such certificate as a true certificate, knowing the same to be false in any material point, shall be punished in the same manner as if he gave false evidence.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="199">
+   <leg:title>False statement made in declaration which is by law receivable as evidence.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, in any declaration made or subscribed by him, which declaration any Court of Justice, or any public servant or other person, is bound or authorized by law to receive as evidence of any fact, makes any statement which is false, and which he either knows or believes to be false or does not believe to be true, touching any point material to the object for which the declaration is made or used, shall be punished in the same manner as if he gave false evidence.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="200">
+   <leg:title>Using as true such declaration knowing it to be false.</leg:title>
+   <leg:body>
+    <leg:p>Whoever corruptly uses or attempts to use as true any such declaration, knowing the same to be false in any material point, shall be punished in the same manner as if he gave false evidence.</leg:p>
+    <leg:explanation>A declaration which is inadmissible merely upon the ground of some informality, is a declaration within the meaning of sections 199 and 200.</leg:explanation>
+   </leg:body>
+  </leg:section>
+ </leg:chapter>
+ <leg:editorialNote>This batch covers Chapter XI sections 196–200 only. Section 200's explanation is attached to section 200 as printed in the consulted source. The official PDF extraction and a separately searchable Pakistan Code transcription were cross-read for the operative text; punctuation and capitalization may be normalized for staging. No amendment note is asserted where none was visible in the consulted extract. Gazette collation and visual page-image review remain outstanding. The text is machine-transcribed and unreviewed; schema validity does not establish accuracy, amendment completeness, commencement, territorial application or current legal effect.</leg:editorialNote>
+</leg:legislationBatch>
