@@ -81,6 +81,8 @@ jobs:
         run: xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-11-sections-191-195.xml
       - name: Validate PPC Chapter XI sections 196-200 batch
         run: xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-11-sections-196-200.xml
+      - name: Validate PPC Chapter XI sections 201-205 batch
+        run: xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd apps/federal/pakistan-code/data/ppc-batches/chapter-11-sections-201-205.xml
       - name: Verify required non-authoritative notice
         run: |
           grep -q "not an official source" apps/federal/pakistan-code/README.md
