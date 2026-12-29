@@ -167,3 +167,10 @@ All three remain `machine-transcribed-unreviewed`. The Chapter VII staging schem
 - The working transcription is cross-read against the official Ministry PDF pages 72–74 and carries separate official-source and searchable-secondary-transcription provenance. It remains machine-transcribed and unreviewed; bracketed amendment text and historical monetary amounts are source transcription, not a verified current penalty schedule.
 - Source notes are linked for the printed amendment note to section 171H and insertion note for section 171J. Exact footnote marker placement, brackets and punctuation require visual page-image collation and Gazette-level review. The Ministry lists the source as **Under Review**.
 - CI validates the interim staging XML structure only. It does not establish textual accuracy, amendment completeness, commencement, territorial application or current legal effect.
+
+
+## PPC Chapter X transcription batches
+
+- `data/ppc-batches/chapter-10-sections-172-175.xml` begins Chapter X, “Of Contempts of the Lawful Authority of Public Servants”, with sections 172–175, including the section 174 illustrations and amendment/source-note annotations.
+- This is a partial chapter batch, not the complete Chapter X. It is cross-read against official Ministry PDF pages 74–75 and carries official-source plus secondary-transcription provenance. All text remains machine-transcribed and unreviewed; amendment brackets and historic amounts must not be treated as a verified current penalty schedule.
+- CI validates the interim staging XML structure only. It does not establish transcription accuracy, amendment completeness, commencement, territorial application or current legal effect.
