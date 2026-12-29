@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 SCHEMA="apps/federal/pakistan-code/schemas/pakistan-profile.xsd"
+CLML_PACKAGE_SCHEMA="apps/federal/pakistan-code/schemas/clml-package-manifest.xsd"
 FIXTURES="apps/federal/pakistan-code/schemas/fixtures"
 for fixture in \
   "$FIXTURES/federal-synthetic.xml" \
@@ -18,4 +19,5 @@ if xmllint --noout --schema "$SCHEMA" "$FIXTURES/invalid-unknown-jurisdiction.xm
   echo "Negative fixture unexpectedly passed schema validation" >&2
   exit 1
 fi
-echo "Pakistan profile XML validation passed (8 synthetic jurisdictions, 1 PPC metadata record, 1 rejected negative fixture)."
+xmllint --noout --schema "$CLML_PACKAGE_SCHEMA" "$FIXTURES/clml-package-synthetic.xml"
+echo "Pakistan profile and CLML package manifest validation passed (8 synthetic jurisdictions, 1 PPC metadata record, 1 rejected negative fixture, 1 synthetic CLML package)."
