@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+ instrument="PK-FED-ACT-1860-XLV" batch="PPC-CH10-172-175"
+ status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
+ <leg:provenance>
+  <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Printed document date 2025-11-30; Ministry listing Under Review" role="official-reference"/>
+  <leg:transcriptionSource uri="https://pakistani.org/pakistan/legislation/1860/actXLVof1860.html" retrieved="2026-12-29" role="searchable-secondary-transcription" warning="Secondary transcription; amendments, territorial application, punctuation and current legal effect require verification against official Gazette instruments."/>
+  <leg:verification>Working transcription of Chapter X, sections 172–175, cross-read against the official Ministry PDF pages 74–75 (PDF page numbering). The official PDF contains superscript amendment markers, bracketed insertions, legacy terminology and line-flow artefacts. Machine-transcribed and unreviewed; collate text, punctuation, footnote placement and illustration labels against the page images and Gazette instruments before legal use. This batch is not an authoritative consolidated text or proof of current law.</leg:verification>
+  <leg:sourceNotes>
+   <leg:sourceNote id="x-172-1" marker="1" source="officialSource" page="74">Section 172 monetary amounts substituted by Ordinance No. 86 of 2002, section 2 and Schedule I; the printed note identifies the former amount as “five hundred rupees”.</leg:sourceNote>
+   <leg:sourceNote id="x-173-1" marker="1" source="officialSource" page="74">Section 173 monetary amounts substituted by Ordinance No. 86 of 2002, section 2 and Schedule I.</leg:sourceNote>
+   <leg:sourceNote id="x-174-1" marker="1" source="officialSource" page="75">Section 174 monetary amounts substituted by Ordinance No. 86 of 2002, section 2 and Schedule I.</leg:sourceNote>
+   <leg:sourceNote id="x-174-2" marker="2" source="officialSource" page="75">New paragraph added by the Law Reforms Ordinance, 1972 (12 of 1972), section 2 and Schedule.</leg:sourceNote>
+   <leg:sourceNote id="x-174-3" marker="3" source="officialSource" page="75">New paragraph added by the Law Reforms Ordinance, 1972 (12 of 1972), section 2 and Schedule.</leg:sourceNote>
+   <leg:sourceNote id="x-174-4" marker="4" source="officialSource" page="75">Substituted by the Federal Laws (Revision and Declaration) Act, 1951 (26 of 1951), section 4 and Third Schedule, for “Supreme Court at Calcutta”.</leg:sourceNote>
+   <leg:sourceNote id="x-174-5" marker="5" source="officialSource" page="75">Substituted by the Federal Laws (Revision and Declaration) Ordinance, 1981 (27 of 1981), section 3 and Second Schedule, for “East Pakistan”, previously substituted by A.O., 1961, Article 2, for “East Bengal”.</leg:sourceNote>
+   <leg:sourceNote id="x-175-1" marker="1" source="officialSource" page="75">Monetary amounts substituted by Ordinance No. 86 of 2002, section 2 and Schedule I.</leg:sourceNote>
+  </leg:sourceNotes>
+ </leg:provenance>
+ <leg:chapter number="X" title="OF CONTEMPTS OF THE LAWFUL AUTHORITY OF PUBLIC SERVANTS">
+  <leg:section number="172" sourceNote="x-172-1">
+   <leg:title>Absconding to avoid service of summons or other proceeding.</leg:title>
+   <leg:body>
+    <leg:p>Whoever absconds in order to avoid being served with a summons, notice or order proceeding from any public servant legally competent, as such public servant, to issue such summons, notice or order, shall be punished with simple imprisonment for a term which may extend to one month, or with fine which may extend to [one thousand five hundred rupees], or with both;</leg:p>
+    <leg:p>or, if the summons or notice or order is to attend in person or by agent, or to produce a document in a Court of Justice, with simple imprisonment for a term which may extend to six months, or with fine which may extend to [three thousand rupees], or with both.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="173" sourceNote="x-173-1">
+   <leg:title>Preventing service of summons or other proceeding, or preventing publication thereof.</leg:title>
+   <leg:body>
+    <leg:p>Whoever in any manner intentionally prevents the serving on himself, or on any other person, of any summons, notice or order proceeding from any public servant legally competent as such public servant, to issue such summons, notice or order,</leg:p>
+    <leg:p>or intentionally prevents the lawful affixing to any place of any such summons, notice or order,</leg:p>
+    <leg:p>or intentionally removes any such summons, notice or order, from any place to which it is lawfully affixed,</leg:p>
+    <leg:p>or intentionally prevents the lawful making of any proclamation, under the authority of any public servant legally competent, as such public servant, to direct such proclamation to be made,</leg:p>
+    <leg:p>shall be punished with simple imprisonment for a term which may extend to one month, or with fine which may extend to [one thousand five hundred rupees], or with both;</leg:p>
+    <leg:p>or, if the summons, notice, order or proclamation is to attend in person or by agent, or to produce a document in a Court of Justice, with simple imprisonment for a term which may extend to six months, or with fine which may extend to [three thousand rupees], or with both.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="174" sourceNote="x-174-1 x-174-2 x-174-3 x-174-4 x-174-5">
+   <leg:title>Non-attendance in obedience to an order from public servant.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, being legally bound to attend in person or by an agent at a certain place and time in obedience to a summons, notice, order or proclamation proceeding from any public servant legally competent, as such public servant, to issue the same, intentionally omits to attend at that place or time, or departs from the place where he is bound to attend before the time at which it is lawful for him to depart, shall be punished with simple imprisonment for a term which may extend to one month, or with fine which may extend to [one thousand five hundred rupees], or with both;</leg:p>
+    <leg:p>or, if the summons, notice, order or proclamation is to attend in person or by agent in a Court of Justice, with simple imprisonment for a term which may extend to six months, or with fine which may extend to [three thousand rupees], or with both;</leg:p>
+    <leg:p>[or, if the proclamation be under section 87 of the Code of Criminal Procedure, 1898, with imprisonment which may extend to three years, or with fine, or with both.]</leg:p>
+    <leg:illustrations>
+     <leg:illustration label="a">A, being legally bound to appear before the [High Court of [Sind]] in obedience to a subpoena issuing from that Court, intentionally omits to appear. A has committed the offence defined in this section.</leg:illustration>
+     <leg:illustration label="b">A, being legally bound to appear before a Zila Judge, as a witness, in obedience to a summons issued by that Zila Judge, intentionally omits to appear. A has committed the offence defined in this section.</leg:illustration>
+    </leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="175" sourceNote="x-175-1">
+   <leg:title>Omission to produce document to public servant by person legally bound to produce it.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, being legally bound to produce or deliver up any document to any public servant, as such, intentionally omits so to produce or deliver up the same, shall be punished with simple imprisonment for a term which may extend to one month, or with fine which may extend to [one thousand five hundred rupees], or with both;</leg:p>
+    <leg:p>or, if the document is to be produced or delivered up to a Court of Justice, with simple imprisonment for a term which may extend to six months, or with fine which may extend to [three thousand rupees], or with both.</leg:p>
+    <leg:illustrations><leg:illustration label="example">A, being legally bound to produce a document before a Zila Court, intentionally omits to produce the same. A has committed the offence defined in this section.</leg:illustration></leg:illustrations>
+   </leg:body>
+  </leg:section>
+ </leg:chapter>
+ <leg:editorialNote>This batch covers only sections 172–175. The printed source has multiple superscript notes and amendment brackets; section 174 has layered substitutions in an illustration and a separately inserted paragraph. XML grouping and line breaks are editorial structure, not source typography. Monetary amounts reproduce the bracketed official PDF text and are not asserted to be current penalties. Exact source collation and Gazette verification remain outstanding.</leg:editorialNote>
+</leg:legislationBatch>
