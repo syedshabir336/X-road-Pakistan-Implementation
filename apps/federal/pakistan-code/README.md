@@ -8,6 +8,8 @@ A citizen-facing legislative information and discovery platform, inspired by the
 - Federal and provincial jurisdiction model, with room for territorial/Islamabad Capital Territory instruments and source-authority metadata.
 - Data-model and XML interchange design based on the reusable structural concepts in Crown Legislation Markup Language (CLML).
 - A versioned Pakistan companion metadata XSD in `schemas/pakistan-profile.xsd`, with offline positive and negative XML conformance fixtures.
+- A Pakistan CLML package-manifest XSD in `schemas/clml-package-manifest.xsd`, linking a CLML 2.6 document URI to the Pakistan metadata sidecar without modifying the upstream CLML grammar.
+- A portal format-status panel distinguishing available Pakistan metadata, CLML package staging, and full CLML validation (not yet available).
 - A source-linked Pakistan Penal Code, 1860 catalogue entry and companion metadata record at `data/pakistan-penal-code-1860.xml`. The record links to the Ministry of Law and Justice's English PDF and preserves its "Under Review" status.
 - PPC Chapter I sections 1–5 transcribed as the first explicitly unreviewed structured batch at `data/ppc-batches/chapter-01-sections-001-005.xml`, validated against a separate staging schema.
 - Clear provenance, version, commencement, amendment and legal-status fields in the proposed data contract.
@@ -16,7 +18,7 @@ A citizen-facing legislative information and discovery platform, inspired by the
 
 Other sample catalogue entries and all jurisdiction XML fixtures remain fictional; only the Pakistan Penal Code source-linked metadata and the explicitly unreviewed PPC staging batches are presented as source-derived.
 
-The portal remains a proof-of-concept catalogue. It has no API, database, automated document ingestion, amendment engine, official source feed, authentication or publication workflow. The Pakistan Penal Code entry is **metadata plus a link to the official source**, accompanied by limited staging batches; it is not a complete conversion of the Act into CLML. The companion XSD validates Pakistan profile metadata only; the separate legislation staging XSD validates the project's interim batch format, not CLML. Do not rely on this prototype for legal advice or compliance.
+The portal remains a proof-of-concept catalogue. It has no API, database, automated document ingestion, amendment engine, official source feed, authentication or publication workflow. The Pakistan Penal Code entry is **metadata plus a link to the official source**, accompanied by limited staging batches; it is not a complete conversion of the Act into CLML. The companion XSD validates Pakistan profile metadata only; the CLML package-manifest XSD validates the sidecar linkage only; the separate legislation staging XSD validates the project's interim batch format. None currently validates a CLML legislation document. Do not rely on this prototype for legal advice or compliance.
 
 ## Pakistan Penal Code source record
 
@@ -33,7 +35,7 @@ The portal remains a proof-of-concept catalogue. It has no API, database, automa
 
 - The upstream CLML schema is reusable under the Open Government Licence v3.0 (OGL v3.0), according to the official legislation.gov.uk reuse statement. Any redistributed CLML schema files or adaptations must retain Crown copyright/source attribution, link to OGL v3.0, and identify changes.
 - CLML was designed for UK legislation. It is used here as an interoperability/structural foundation only; it is not treated as a complete Pakistan legal ontology. Pakistan-specific jurisdiction, issuing authority, gazette citation, assent, commencement, territorial extent, language, amendment and legal-status semantics must be modelled explicitly.
-- CLML 2.6 is pinned in `schemas/README.md`, but the complete upstream schema distribution is **not yet vendored**. Its modular include/import graph and all third-party components must be inventoried and licence-reviewed before copying. The current CI validates only the separate Pakistan metadata profile and the project's interim PPC staging format.
+- CLML 2.6 is pinned in `schemas/README.md`, but the complete upstream schema distribution is **not yet vendored**. Its modular include/import graph and all third-party components must be inventoried and licence-reviewed before copying. The current CI validates the Pakistan metadata profile, a synthetic CLML package manifest, and the project's interim PPC staging format. It does not yet validate CLML legislation documents.
 - Required attribution for copied or adapted CLML material is recorded in `docs/clml-licensing-and-pakistan-profile.md`. Do not copy UK legislation content as if it were Pakistani law.
 - Pakistan legislative texts and Gazette reproductions must be sourced from the relevant official authority and reviewed for applicable Pakistani copyright, publication and reuse terms. The UK OGL does not license Pakistani source material.
 - Never present a generated or consolidated text as authoritative. Each text must retain its source, publication citation, source file checksum, ingest timestamp, version basis, and review status.
@@ -80,7 +82,7 @@ This creates a staging XML document in `urn:pakistan-code:source-extraction:0.1`
 
 All PPC batches use a separate interim schema in `schemas/legislation-staging.xsd` and is likewise **not CLML**. Each batch follows the same narrow, source-cited, unreviewed convention, with independent collation against the official PDF and Gazette materials before any legal publication.
 
-The complete text conversion remains pending. The repository does not yet contain a full-text CLML-compatible schema, a rights-cleared CLML dependency closure, or a verified consolidated PPC text. Do not publish staging batches as law.
+The complete text conversion remains pending. The repository does not yet contain a rights-cleared CLML dependency closure, offline upstream CLML validation, a Pakistan-specific full-text CLML mapping, or a verified consolidated PPC text. The package manifest is not a substitute for those components. Do not publish staging batches as law.
 
 ## PPC Chapter II transcription batches
 
