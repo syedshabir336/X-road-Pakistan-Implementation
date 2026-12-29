@@ -29,7 +29,8 @@ jobs:
           python -m py_compile apps/federal/pakistan-code/tools/extract_ppc_source.py
           xmllint --noout apps/federal/pakistan-code/schemas/source-extraction.xsd
           xmllint --noout apps/federal/pakistan-code/schemas/legislation-staging.xsd
-      - name: Validate Pakistan profile XML fixtures
+          xmllint --noout apps/federal/pakistan-code/schemas/clml-package-manifest.xsd
+      - name: Validate Pakistan profile and CLML package fixtures
         run: sh apps/federal/pakistan-code/schemas/validate-fixtures.sh
       - name: Validate PPC Chapter I batch 1
         run: |
