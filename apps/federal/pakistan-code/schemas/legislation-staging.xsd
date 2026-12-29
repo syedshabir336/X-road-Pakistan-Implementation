@@ -61,6 +61,8 @@
                             </xs:complexType>
                           </xs:element>
                           <xs:element name="explanation" type="xs:string"/>
+                          <xs:element name="exception" type="xs:string"/>
+                          <xs:element name="repeal" type="xs:string"/>
                           <xs:element name="proviso">
                             <xs:complexType mixed="true">
                               <xs:attribute name="label" type="xs:token" use="required"/>
