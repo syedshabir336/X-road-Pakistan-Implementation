@@ -4,6 +4,7 @@
  status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
  <leg:provenance>
   <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Printed document date 2025-11-30; Ministry listing Under Review" role="official-reference"/>
+  <leg:transcriptionSource uri="https://law.legum.pk/Penal-Code/" retrieved="2026-12-29" role="searchable-secondary-transcription" warning="This digital edition is undergoing a provision-by-provision review; transcription, amendment and territorial differences may remain."/>
   <leg:verification>Working text transcribed from Chapter VII in the official Ministry PDF (PDF pages 63–64). Section 138A is represented as repealed with the printed repeal citation. Source-note markers are retained as structured annotations. This is not Gazette verification, a complete amendment audit, legal advice, or proof of current law. Machine-transcribed and unreviewed; independently collate all text, punctuation, amendment brackets and citations before legal use.</leg:verification>
   <leg:sourceNotes>
    <leg:sourceNote id="vii-131-1" marker="1" source="officialSource" page="63">Subs. by the Law Reforms Ordinance, 1972 (12 of 1972), s. 2 and Sch., for “transportation for life”.</leg:sourceNote>
