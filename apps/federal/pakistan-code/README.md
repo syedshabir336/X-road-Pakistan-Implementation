@@ -183,3 +183,12 @@ All three remain `machine-transcribed-unreviewed`. The Chapter VII staging schem
 - A discrepancy was identified in section 176: the official PDF shows the bracketed amount in its final paragraph as **three thousand rupees**, while the consulted searchable secondary transcription displays **one thousand rupees**. The staging batch follows the official PDF reading and explicitly flags the discrepancy for visual page-image and Gazette review; neither rendering is treated as a verified current penalty.
 - The section 177 explanation retains the historical territorial wording as printed, with the source-note trail recorded separately. Section 178's inserted affirmation wording and the monetary amendment notes for sections 176–180 are also represented.
 - CI validates this batch against the interim staging XSD. This establishes XML structure only, not textual accuracy, amendment completeness, commencement, territorial application or current legal effect.
+
+
+## PPC Chapter X sections 181–185 transcription batch
+
+- `data/ppc-batches/chapter-10-sections-181-185.xml` stages sections 181–185, including section 182's lettered clauses and all three illustrations, plus the visible amendment/source-note apparatus.
+- The working transcription is cross-read against the official Ministry PDF pages 77–78 and searchable secondary material. It remains machine-transcribed and unreviewed; the Ministry listing marks the source **Under Review**.
+- Section 182's substituted punishment formula is marked in the official PDF as substituted by Act No. IV of 2017, section 2. The PDF text extraction has irregular wording/spacing in that formula; the batch preserves the extracted wording with normalized line breaks and flags it for visual page-image and Gazette collation rather than silently treating an editorial repair as authoritative.
+- The Oaths Act, 1873 insertion note for section 181 and the printed 2002 monetary substitution notes for sections 182–185 are represented as structured source notes. Bracketed amounts remain historical source notation, not a verified current penalty schedule.
+- CI validates this batch against the interim staging XSD. This establishes XML structure only, not textual accuracy, amendment completeness, commencement, territorial application or current legal effect.
