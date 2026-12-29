@@ -129,3 +129,19 @@ Validate the Chapter V batch from the repository root with:
 xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd \
   apps/federal/pakistan-code/data/ppc-batches/chapter-05-sections-107-120.xml
 ```
+
+
+## PPC Chapter VI transcription batch
+
+- `data/ppc-batches/chapter-06-sections-121-130.xml` stages Chapter VI, sections 121–130, including inserted sections 121A, 123A, 123B and 124A.
+- The working transcription is based on the official Ministry PDF pages 59–62. Amendment/source notes visible in the official PDF are represented as structured `sourceNote` entries linked to affected sections.
+- This batch is machine-transcribed and unreviewed. **It contains explicit editorial placeholders and non-verbatim passages**, notably the historical office-holder wording in section 124 and the layout/labels around section 121 illustrations. These must be replaced by verbatim source-collated text before legal use. Bracketed text is transcription notation, not a claim that brackets are part of the operative statutory wording.
+- The Ministry source is marked **Under Review**. Gazette copies, amendment completeness, commencement and territorial application have not been independently verified. CI checks XML structure only.
+- The batch deliberately makes no statement about current enforceability or legal effect of any provision.
+
+Validate locally:
+
+```sh
+xmllint --noout --schema apps/federal/pakistan-code/schemas/legislation-staging.xsd \\
+  apps/federal/pakistan-code/data/ppc-batches/chapter-06-sections-121-130.xml
+```
