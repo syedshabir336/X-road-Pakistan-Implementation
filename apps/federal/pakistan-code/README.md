@@ -201,3 +201,12 @@ All three remain `machine-transcribed-unreviewed`. The Chapter VII staging schem
 - Section 186's 2016 amendment structure (Act XLIV of 2016, section 4) and the printed 2002 monetary substitution notes for sections 186–188 are recorded as structured source notes. Gazette collation and visual page-image review remain outstanding.
 - Bracketed monetary amounts are retained as source transcription notation, not a verified current penalty schedule. Sections 189–190 have no monetary source-note marker in the consulted extract.
 - CI validates this batch against the interim staging XSD. This establishes XML structure only, not textual accuracy, amendment completeness, commencement, territorial application or current legal effect.
+
+
+## PPC Chapter XI sections 191–195 transcription batch
+
+- `data/ppc-batches/chapter-11-sections-191-195.xml` stages sections 191–195, including section 191's two explanations and five illustrations, section 192's three illustrations, section 193's three explanations and surviving illustration, and the relevant illustration and alternative consequence in sections 194–195.
+- The working text is cross-read against the official Ministry PDF pages 80–81 and searchable secondary material. The Ministry lists the PPC as **Under Review**; this batch remains machine-transcribed and unreviewed.
+- Section 193's omitted historical illustration is not recreated. The omission and the historical wording deletion in Explanation 1 are recorded in structured source notes.
+- Historical amendment notes for sections 194–195 (including the Law Reforms Ordinance, 1972 substitutions) are recorded from the official PDF footnote apparatus. These notes are not a substitute for Gazette-level collation or a current-law determination.
+- CI validates this batch against the interim staging XSD. This establishes XML structure only, not textual accuracy, amendment completeness, commencement, territorial application or current legal effect.
