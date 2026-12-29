@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<leg:legislationBatch xmlns:leg="urn:pakistan-code:legislation-staging:0.1"
+ instrument="PK-FED-ACT-1860-XLV" batch="PPC-CH10-181-185"
+ status="machine-transcribed-unreviewed" semantic-status="staging-structure-only">
+ <leg:provenance>
+  <leg:officialSource uri="https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf" sourceEditionLabel="Printed document date 2025-11-30; Ministry listing Under Review" role="official-reference"/>
+  <leg:transcriptionSource uri="https://pakistani.org/pakistan/legislation/1860/actXLVof1860.html" retrieved="2026-12-29" role="searchable-secondary-transcription" warning="Secondary transcription; amendment status, punctuation, territorial application and current legal effect require verification against official Gazette instruments."/>
+  <leg:verification>Working transcription of Chapter X, sections 181–185, cross-read against the official Ministry PDF pages 77–78 (PDF page numbering) and searchable secondary material. Section 182 contains a substituted punishment formula marked in the official PDF as inserted by Act No. IV of 2017, section 2; the PDF transcription itself contains typographical irregularities in the formula. This batch preserves the printed wording with only obvious line-wrap normalization and flags it for visual and Gazette collation. Monetary bracketed amounts are retained as source notation and are not represented as verified current penalties. Machine-transcribed and unreviewed; not an authoritative consolidated text or proof of current law.</leg:verification>
+  <leg:sourceNotes>
+   <leg:sourceNote id="x-181-1" marker="3" source="officialSource" page="77">The words “or affirmation” inserted by the Oaths Act, 1873 (10 of 1873), section 15.</leg:sourceNote>
+   <leg:sourceNote id="x-182-1" marker="1" source="officialSource" page="78">Substituted by Act No. IV of 2017, section 2. The official PDF's extracted text has irregular wording and spacing in the substituted punishment formula; collate visually with the page image and Gazette text.</leg:sourceNote>
+   <leg:sourceNote id="x-182-2" marker="2" source="officialSource" page="78">Monetary amount substitution note: Ordinance No. 86 of 2002, section 2 and Schedule I, as printed in the Ministry PDF apparatus.</leg:sourceNote>
+   <leg:sourceNote id="x-183-1" marker="2" source="officialSource" page="78">Monetary amount substituted by Ordinance No. 86 of 2002, section 2 and Schedule I.</leg:sourceNote>
+   <leg:sourceNote id="x-184-1" marker="2" source="officialSource" page="78">Monetary amount substituted by Ordinance No. 86 of 2002, section 2 and Schedule I.</leg:sourceNote>
+   <leg:sourceNote id="x-185-1" marker="2" source="officialSource" page="78">Monetary amount substituted by Ordinance No. 86 of 2002, section 2 and Schedule I.</leg:sourceNote>
+  </leg:sourceNotes>
+ </leg:provenance>
+ <leg:chapter number="X" title="OF CONTEMPTS OF THE LAWFUL AUTHORITY OF PUBLIC SERVANTS">
+  <leg:section number="181" sourceNote="x-181-1">
+   <leg:title>False statement on oath or affirmation to public servant or person authorised to administer an oath or affirmation.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, being legally bound by an oath [or affirmation] to state the truth on any subject to any public servant or other person authorized by law to administer such oath [or affirmation], makes, to such public servant or other person as aforesaid, touching that subject, any statement which is false, and which he either knows or believes to be false or does not believe to be true, shall be punished with imprisonment of either description for a term which may extend to three years, and shall also be liable to fine.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="182" sourceNote="x-182-1 x-182-2">
+   <leg:title>False information with intent to cause public servant to use his lawful power to the injury of another person.</leg:title>
+   <leg:body>
+    <leg:p>Whoever gives to any public servant any information which he knows or believes to be false, intending thereby to cause, or knowing it to be likely that he will thereby cause, such public servant—</leg:p>
+    <leg:subparagraph number="a">to do or omit anything which such public servant ought not to do or omit if the true state of facts respecting which such information is given were known by him, or</leg:subparagraph>
+    <leg:subparagraph number="b">to use the lawful power of such public servant to the injury or annoyance of any person,</leg:subparagraph>
+    <leg:p>shall be punished with imprisonment of either description for a term which may [extend to—</leg:p>
+    <leg:subparagraph number="a" sourceNote="x-182-1">seven years in case the offence in which false information is given is punishable with death;</leg:subparagraph>
+    <leg:subparagraph number="b" sourceNote="x-182-1">five years in case the offence in which false information is given is punishable with imprisonment for life; or</leg:subparagraph>
+    <leg:subparagraph number="c" sourceNote="x-182-1">one-fourth of the longest term of imprisonment or with fine as is provided for the offence in which false information is given and such offence is not covered under clause (a) or clause (b).]</leg:subparagraph>
+    <leg:illustrations>
+     <leg:illustration label="a">A informs a Magistrate that Z, a police-officer, subordinate to such Magistrate, has been guilty of neglect of duty or misconduct, knowing such information to be false, and knowing it to be likely that the information will cause the Magistrate to dismiss Z. A has committed the offence defined in this section.</leg:illustration>
+     <leg:illustration label="b">A falsely informs a public servant that Z has contraband salt in a secret place, knowing such information to be false, and knowing that it is likely that the consequence of the information will be a search of Z’s premises, attended with annoyance to Z. A has committed the offence defined in this section.</leg:illustration>
+     <leg:illustration label="c">A falsely informs a policeman that he has been assaulted and robbed in the neighbourhood of a particular village. He does not mention the name of any person as one of his assailants, but knows it to be likely that in consequence of this information the police will make enquiries and institute searches in the village to the annoyance of the villagers or some of them. A has committed an offence under this section.</leg:illustration>
+    </leg:illustrations>
+   </leg:body>
+  </leg:section>
+  <leg:section number="183" sourceNote="x-183-1">
+   <leg:title>Resistance to the taking of property by the lawful authority of a public servant.</leg:title>
+   <leg:body>
+    <leg:p>Whoever offers any resistance to the taking of any property by the lawful authority of any public servant, knowing or having reason to believe that he is such public servant, shall be punished with imprisonment of either description for a term which may extend to six months, or with fine which may extend to [three thousand rupees], or with both.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="184" sourceNote="x-184-1">
+   <leg:title>Obstructing sale of property offered for sale by authority of public servant.</leg:title>
+   <leg:body>
+    <leg:p>Whoever intentionally obstructs any sale of property offered for sale by the lawful authority of any public servant, as such, shall be punished with imprisonment of either description for a term which may extend to one month, or with fine which may extend to [one thousand five hundred rupees], or with both.</leg:p>
+   </leg:body>
+  </leg:section>
+  <leg:section number="185" sourceNote="x-185-1">
+   <leg:title>Illegal purchase or bid for property offered for sale by authority of public servant.</leg:title>
+   <leg:body>
+    <leg:p>Whoever, at any sale of property held by the lawful authority of a public servant, as such, purchases or bids for any property on account of any person, whether himself or any other, whom he knows to be under a legal incapacity to purchase that property at that sale, or bids for such property not intending to perform the obligations under which he lays himself by such bidding, shall be punished with imprisonment of either description for a term which may extend to one month, or with fine which may extend to [six hundred rupees], or with both.</leg:p>
+   </leg:body>
+  </leg:section>
+ </leg:chapter>
+ <leg:editorialNote>This batch covers sections 181–185 only. Section 182 retains the three illustrations and two lettered conduct clauses, as well as the substituted punishment formula shown in the official PDF. The extracted PDF wording in that formula is typographically irregular; it is flagged for visual page-image and Gazette collation, not silently corrected as authoritative law. Bracketed amendment text and historic monetary amounts are source transcription notation, not a verified current penalty schedule. XML grouping and normalized line breaks are editorial structure. All text remains machine-transcribed and unreviewed; schema validity does not establish accuracy, amendment completeness, commencement, territorial application or current legal effect.</leg:editorialNote>
+</leg:legislationBatch>
