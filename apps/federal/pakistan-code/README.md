@@ -210,3 +210,11 @@ All three remain `machine-transcribed-unreviewed`. The Chapter VII staging schem
 - Section 193's omitted historical illustration is not recreated. The omission and the historical wording deletion in Explanation 1 are recorded in structured source notes.
 - Historical amendment notes for sections 194–195 (including the Law Reforms Ordinance, 1972 substitutions) are recorded from the official PDF footnote apparatus. These notes are not a substitute for Gazette-level collation or a current-law determination.
 - CI validates this batch against the interim staging XSD. This establishes XML structure only, not textual accuracy, amendment completeness, commencement, territorial application or current legal effect.
+
+
+## PPC Chapter XI sections 196–200 transcription batch
+
+- `data/ppc-batches/chapter-11-sections-196-200.xml` stages sections 196–200, covering use of known false evidence, false certificates, false declarations and use of such declarations.
+- The working text is cross-read against the official Ministry PDF page 82 and a separately searchable Pakistan Code PDF transcription. Section 200's explanation concerning declarations inadmissible for informality is retained.
+- This batch is machine-transcribed and unreviewed. Visual page-image review, Gazette-level collation, amendment completeness, commencement and territorial application remain outstanding; the Ministry lists the PPC as **Under Review**.
+- CI validates the XML against the interim staging XSD. This establishes structure only, not textual accuracy or current legal effect.
