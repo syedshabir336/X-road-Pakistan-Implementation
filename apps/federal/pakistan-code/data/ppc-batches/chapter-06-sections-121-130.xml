@@ -39,8 +39,8 @@
    <leg:sourceNote id="vi-124a-9" marker="9" source="officialSource" page="61">The original words have successively been amended by A.O., 1937, A.O., 1949, Sch., the Central Laws (Statute Reform) Ordinance, 1960 (21 of 1960), s. 3 and 2nd Sch. (w.e.f. 14th October, 1955), and A.O., 1961, Art. 2 and Sch. (w.e.f. 23rd March, 1956), to read as above.</leg:sourceNote>
    <leg:sourceNote id="vi-124a-10" marker="10" source="officialSource" page="61">Subs. by the Federal Adaptation of Laws Order, 1975 (P.O. No. 4 of 1975), Art. 2 and Table, for “Central”.</leg:sourceNote>
    <leg:sourceNote id="vi-124a-11" marker="11" source="officialSource" page="61">Subs. by the Law Reforms Ordinance, 1972 (12 of 1972), s. 2 and Sch., for “transportation for life”.</leg:sourceNote>
-   <leg:sourceNote id="vi-124a-12" marker="12" source="officialSource" page="61">Omitted by Act No. II of 1988, s. 2.</leg:sourceNote>
-   <leg:sourceNote id="vi-124a-13" marker="13" source="officialSource" page="61">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
+   <leg:sourceNote id="vi-125-12" marker="12" source="officialSource" page="61">Omitted by Act No. II of 1988, s. 2.</leg:sourceNote>
+   <leg:sourceNote id="vi-125-13" marker="13" source="officialSource" page="61">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
    <leg:sourceNote id="vi-126-13" marker="13" source="officialSource" page="62">Subs. by A.O., 1961, Art. 2 and Sch., for “the Queen” (w.e.f. 23rd March, 1956).</leg:sourceNote>
    <leg:sourceNote id="vi-128-1" marker="1" source="officialSource" page="62">Subs. by the Law Reforms Ordinance, 1972 (12 of 1972), s. 2 and Sch., for “transportation for life”.</leg:sourceNote>
    <leg:sourceNote id="vi-130-1" marker="1" source="officialSource" page="62">Subs. by the Law Reforms Ordinance, 1972 (12 of 1972), s. 2 and Sch., for “transportation for life”.</leg:sourceNote>
@@ -52,7 +52,7 @@
    <leg:title>Waging or attempting to wage war or abetting waging of war against Pakistan.</leg:title>
    <leg:body>
     <leg:p>Whoever wages war against [Pakistan], or attempts to wage such war, or abets the waging of such war, shall be punished with death, or [imprisonment for life], [and shall also be liable to fine].</leg:p>
-    <leg:illustrations><leg:illustration label="Illustration" sourceNote="vi-121-4 vi-121-5">[The source prints one retained illustration; the following omitted illustration marker is recorded separately.]</leg:illustration><leg:illustration label="(a)" sourceNote="vi-121-5">A joins an insurrection against [Pakistan]. A has committed the offence defined in this section.</leg:illustration><leg:illustration label="(b)" status="omitted" sourceNote="vi-121-6">[Illustration (b) omitted by the source's stated amendment note.]</leg:illustration></leg:illustrations>
+    <leg:illustrations><leg:illustration label="Illustration" sourceNote="vi-121-4 vi-121-5">A joins an insurrection against [Pakistan]. A has committed the offence defined in this section.</leg:illustration><leg:illustration label="(b)" status="omitted" sourceNote="vi-121-6">[Illustration (b) omitted by the source's stated amendment note.]</leg:illustration></leg:illustrations>
    </leg:body>
   </leg:section>
   <leg:section number="121A" sourceNote="vi-121a-7 vi-121a-8 vi-121a-9 vi-121a-10 vi-121a-11 vi-121a-12 vi-121a-13 vi-121a-14">
@@ -84,9 +84,9 @@
   </leg:section>
   <leg:section number="124" sourceNote="vi-124-7 vi-124-1 vi-124-2 vi-124-3 vi-124-4 vi-124-5 vi-124-6 vi-124-7a">
    <leg:title>Assaulting President, Governor, etc., with intent to compel or restrain the exercise of any lawful power.</leg:title>
-   <leg:body><leg:p>Whoever, with the intention of inducing or compelling the [President] of [Pakistan], or the Governor of any [Province], [or other former office-holders described in the source's omitted text], to exercise or refrain from exercising in any manner any of the lawful powers of [the President] [or Governor], assaults, or wrongfully restrains, or attempts wrongfully to restrain, or overawes, by means of criminal force or the show of criminal force, [the President] [or Governor], shall be punished with imprisonment of either description for a term which may extend to seven years, and shall also be liable to fine.</leg:p></leg:body>
+   <leg:body><leg:p>Whoever, with the intention of inducing or compelling the [President] of [Pakistan], or the Governor of any [Province], [* * *] [* *] [* * *], to exercise or refrain from exercising in any manner any of the lawful powers of [the President] [or Governor], assaults, or wrongfully restrains, or attempts wrongfully to restrain, or overawes, by means of criminal force or the show of criminal force, [the President] [or Governor], shall be punished with imprisonment of either description for a term which may extend to seven years, and shall also be liable to fine.</leg:p></leg:body>
   </leg:section>
-  <leg:section number="124A" sourceNote="vi-124a-8 vi-124a-9 vi-124a-10 vi-124a-11 vi-124a-12 vi-124a-13">
+  <leg:section number="124A" sourceNote="vi-124a-8 vi-124a-9 vi-124a-10 vi-124a-11">
    <leg:title>Sedition.</leg:title>
    <leg:body>
     <leg:p>Whoever by words, either spoken or written, or by signs, or by visible representation, or otherwise, brings or attempts to bring into hatred or contempt, or excites or attempts to excite disaffection towards, [the Federal or Provincial Government established by law] shall be punished with [imprisonment for life], to which fine may be added, or with imprisonment which may extend to three years, to which fine may be added, or with fine.</leg:p>
@@ -95,7 +95,7 @@
     <leg:explanation>Explanation 3. Comments expressing disapprobation of the administrative or other action of the Government without exciting or attempting to excite hatred, contempt or disaffection, do not constitute an offence under this section.</leg:explanation>
    </leg:body>
   </leg:section>
-  <leg:section number="125" sourceNote="vi-124a-12 vi-124a-13">
+  <leg:section number="125" sourceNote="vi-125-12 vi-125-13">
    <leg:title>Waging war against any Power in alliance with Pakistan.</leg:title>
    <leg:body><leg:p>Whoever wages war against the Government of any Power in alliance or at peace with [Pakistan] or attempts to wage such war, or abets the waging of such war, shall be punished with [imprisonment for life], to which fine may be added, or with imprisonment of either description for a term which may extend to seven years, to which fine may be added, or with fine.</leg:p></leg:body>
   </leg:section>
